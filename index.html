@@ -645,6 +645,13 @@ function renderMensagens() {
     <label for="msg-ausente">🙏 Sentimos a sua falta</label>
     <textarea id="msg-ausente" style="min-height:120px">${esc(estado.modelos.ausente)}</textarea>` : ''}
     <div class="acoes"><button class="btn btn-pri" id="msg-salvar">Salvar textos</button></div>
+    ${estado.souAdmin ? `<h2>E-mail das 7h</h2>
+    <p class="dica">Todo dia às 7h sai um resumo (aniversários, visitantes para contatar, pedidos de oração novos, quem sumiu). Ele vai para o Anderson e para quem estiver aqui. A pessoa não precisa ter login no app.</p>
+    <div id="resumo-dest"></div>
+    <div class="card"><div class="grade">
+      <div><label for="rd-nome">Nome</label><input id="rd-nome"></div>
+      <div><label for="rd-email">E-mail</label><input id="rd-email" type="email"></div>
+    </div><div class="acoes"><button class="btn btn-pri" id="rd-incluir">Incluir no e-mail das 7h</button></div></div>` : ''}
     <h2>Acessos</h2>
     <p class="dica">Quem está nesta lista pode entrar no app${estado.souAdmin ? '. Para liberar um secretário, coloque o e-mail dele aqui. Depois ele abre o app, toca em <b>Primeiro acesso</b> e cria a própria senha.' : '. Só os administradores podem mudar a lista.'}</p>
     <div id="acessos"></div>
@@ -655,6 +662,7 @@ function renderMensagens() {
       <div class="inteiro oculto" id="ac-tes-bloco"><label class="check"><input type="checkbox" id="ac-tes"> Pode ver e lançar na Tesouraria (tesoureiro)</label></div>
     </div><div class="acoes"><button class="btn btn-pri" id="ac-incluir">Liberar acesso</button></div></div>` : ''}`;
   renderAcessos();
+  if (estado.souAdmin) renderResumoDest();
   $('#msg-salvar').onclick = async () => {
     const linhas = ['aniversario', 'casamento', ...ETAPAS.map((e) => 'visitante_' + e.id), ...($('#msg-ausente') ? ['ausente'] : [])].map((tipo) => ({ tipo, texto: $('#msg-' + tipo).value.trim() }));
     if (linhas.some((l) => !l.texto)) return toast('Os textos não podem ficar vazios.');
@@ -662,6 +670,34 @@ function renderMensagens() {
     if (error) return toast('Erro ao salvar: ' + error.message);
     linhas.forEach((l) => (estado.modelos[l.tipo] = l.texto));
     toast('Textos salvos.');
+  };
+}
+
+async function renderResumoDest() {
+  const el = $('#resumo-dest'); if (!el) return;
+  const { data, error } = await sb.from('resumo_destinatarios').select('*').order('nome');
+  if (error) { el.innerHTML = '<div class="aviso">Falta rodar o SQL 2026-11-28-RODAR-TUDO.sql no Supabase para escolher quem recebe.</div>'; $('#rd-incluir').disabled = true; return; }
+  el.innerHTML = data.map((d) => `<div class="card linha"><div class="info"><div class="nome">${esc(d.nome || d.email)}</div><div class="sub">${esc(d.email)}${d.ativo ? '' : ' · pausado'}</div></div>
+    <button class="btn btn-sec" data-rd-pausar="${esc(d.email)}" data-valor="${d.ativo ? '' : '1'}">${d.ativo ? 'Pausar' : 'Voltar a enviar'}</button>
+    <button class="btn btn-perigo" data-rd-remover="${esc(d.email)}">Remover</button></div>`).join('') || '<div class="card vazio">Por enquanto só o Anderson recebe.</div>';
+  el.querySelectorAll('[data-rd-pausar]').forEach((b) => (b.onclick = async () => {
+    const { error: e } = await sb.from('resumo_destinatarios').update({ ativo: !!b.dataset.valor }).eq('email', b.dataset.rdPausar);
+    if (e) return toast('Erro: ' + e.message);
+    renderResumoDest();
+  }));
+  el.querySelectorAll('[data-rd-remover]').forEach((b) => (b.onclick = async () => {
+    if (!confirm(`Tirar ${b.dataset.rdRemover} do e-mail das 7h?`)) return;
+    const { error: e } = await sb.from('resumo_destinatarios').delete().eq('email', b.dataset.rdRemover);
+    if (e) return toast('Erro: ' + e.message);
+    renderResumoDest();
+  }));
+  $('#rd-incluir').onclick = async () => {
+    const email = $('#rd-email').value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Digite um e-mail válido.');
+    const { error: e } = await sb.from('resumo_destinatarios').insert({ email, nome: $('#rd-nome').value.trim().slice(0, 120) });
+    if (e) return toast(e.code === '23505' ? 'Esse e-mail já está na lista.' : 'Erro: ' + e.message);
+    $('#rd-email').value = ''; $('#rd-nome').value = '';
+    toast('Incluído. Recebe a partir do próximo e-mail das 7h.'); renderResumoDest();
   };
 }
 
