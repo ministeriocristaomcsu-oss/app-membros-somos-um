@@ -249,7 +249,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="agenda.js?v=20261128"></script>
-<script src="tesouraria.js?v=20261128"></script>
+<script src="tesouraria.js?v=20261128b"></script>
 <script src="escalas.js?v=20261128"></script>
 <script src="oracao.js?v=20261128"></script>
 <script>
@@ -511,6 +511,7 @@ function renderProximos() {
 function renderMembros() {
   const busca = ($('#mb-busca')?.value || '').toLowerCase();
   const filtro = $('#mb-filtro')?.value || 'ativo';
+  if (filtro === 'incompletos') return renderMutirao(busca);
   const lista = estado.membros.filter((m) => (filtro === 'todos' || m.situacao === filtro) && (!busca || m.nome.toLowerCase().includes(busca) || (m.telefone || '').includes(busca)));
   const foco = document.activeElement?.id;
   $('#aba-membros').innerHTML = `
@@ -519,7 +520,8 @@ function renderMembros() {
     <div class="barra"><select id="mb-filtro">
       <option value="ativo" ${filtro === 'ativo' ? 'selected' : ''}>Ativos</option>
       <option value="inativo" ${filtro === 'inativo' ? 'selected' : ''}>Inativos</option>
-      <option value="todos" ${filtro === 'todos' ? 'selected' : ''}>Todos</option></select>
+      <option value="todos" ${filtro === 'todos' ? 'selected' : ''}>Todos</option>
+      <option value="incompletos">🧩 Mutirão: cadastros incompletos</option></select>
       <a class="btn btn-sec" href="listagem.html">📋 Listagem</a>
       <button class="btn btn-sec" id="mb-importar">Importar planilha</button></div>
     <p class="dica">${lista.length} ${lista.length === 1 ? 'pessoa' : 'pessoas'}</p>
@@ -531,6 +533,59 @@ function renderMembros() {
   $('#mb-filtro').onchange = renderMembros;
   $('#mb-novo').onclick = () => abrirForm(null);
   $('#mb-importar').onclick = abrirImportacao;
+  if (foco === 'mb-busca') { const i = $('#mb-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
+// ---------- Mutirão de cadastros incompletos ----------
+// Lista quem (ativo) tem algo faltando e manda o link pessoal pelo WhatsApp, um por um.
+// "Pedido em" fica guardado só neste aparelho, para a secretaria saber em quem já mandou.
+const MUT_CHAVE = 'mutirao_pedidos';
+function mutLer() { try { return JSON.parse(localStorage.getItem(MUT_CHAVE) || '{}'); } catch (e) { return {}; } }
+function mutMarcar(id) { const m = mutLer(); m[id] = new Date().toISOString(); try { localStorage.setItem(MUT_CHAVE, JSON.stringify(m)); } catch (e) { /* sem localStorage */ } }
+function renderMutirao(busca) {
+  const foco = document.activeElement?.id;
+  const ativos = estado.membros.filter((m) => m.situacao === 'ativo');
+  const comFalta = ativos.map((m) => ({ m, f: faltando(m) })).filter((x) => x.f.length);
+  const filtroItem = $('#mut-item')?.value || '';
+  const contagem = {};
+  comFalta.forEach((x) => x.f.forEach((i) => (contagem[i] = (contagem[i] || 0) + 1)));
+  // WhatsApps repetidos entre ativos (pode ser família usando o mesmo número, ou cadastro duplicado)
+  const porTel = {};
+  ativos.forEach((m) => { const t = telefoneWa(m.telefone); if (t) (porTel[t] = porTel[t] || []).push(m); });
+  const repetidos = Object.values(porTel).filter((g) => g.length > 1);
+  const pedidos = mutLer();
+  const lista = comFalta.filter((x) => (!filtroItem || x.f.includes(filtroItem)) && (!busca || x.m.nome.toLowerCase().includes(busca)))
+    .sort((a, b) => !!pedidos[a.m.id] - !!pedidos[b.m.id] || b.f.length - a.f.length || a.m.nome.localeCompare(b.m.nome));
+  const feitos = comFalta.filter((x) => pedidos[x.m.id]).length;
+  $('#aba-membros').innerHTML = `
+    <div class="barra"><input id="mb-busca" placeholder="Buscar por nome" value="${esc(busca)}"></div>
+    <div class="barra"><select id="mb-filtro">
+      <option value="ativo">Ativos</option><option value="inativo">Inativos</option><option value="todos">Todos</option>
+      <option value="incompletos" selected>🧩 Mutirão: cadastros incompletos</option></select></div>
+    <div class="card">
+      <div class="nome">🧩 Mutirão do cadastro</div>
+      <p class="dica" style="margin:6px 0 10px">${comFalta.length} de ${ativos.length} cadastros ativos estão incompletos. Toque em <b>Pedir</b>: o WhatsApp abre com uma mensagem e um link que mostra só o que falta para aquela pessoa. A resposta chega em <a href="#" data-ir-aba="pedidos">Pedidos</a>.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${Object.entries(contagem).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button class="btn ${filtroItem === k ? 'btn-pri' : 'btn-sec'}" style="padding:6px 10px;font-size:13px" data-mut-item="${esc(k)}">sem ${esc(k)}: ${n}</button>`).join('')}</div>
+      <p class="dica" style="margin:10px 0 0">Pedidos enviados deste celular: <b>${feitos}</b> de ${comFalta.length}.</p>
+      <input type="hidden" id="mut-item" value="${esc(filtroItem)}">
+    </div>
+    ${repetidos.length ? `<div class="card"><div class="nome">📱 WhatsApp repetido (${repetidos.length})</div>
+      <p class="dica" style="margin:6px 0">O mesmo número em mais de um cadastro. Pode ser família usando o mesmo celular (tudo bem) ou cadastro duplicado (aí vale juntar). Toque no nome para abrir.</p>
+      ${repetidos.map((g) => `<div class="sub" style="margin-top:6px">${esc(g[0].telefone)}: ${g.map((m) => `<a href="#" data-editar="${m.id}">${esc(m.nome)}</a>`).join(', ')}</div>`).join('')}</div>` : ''}
+    <p class="dica">${lista.length} ${lista.length === 1 ? 'pessoa' : 'pessoas'}${filtroItem ? ' sem ' + esc(filtroItem) : ''}</p>
+    ${lista.map(({ m, f }) => `<div class="card linha clicavel" data-editar="${m.id}">${avatar(m)}<div class="info">
+      <div class="nome">${esc(m.nome)}</div>
+      <div class="sub">Falta: ${esc(f.join(', '))}</div>
+      ${pedidos[m.id] ? `<div class="sub" style="color:var(--green)">✓ pedido em ${new Date(pedidos[m.id]).toLocaleDateString('pt-BR')}</div>` : ''}
+      </div>${telefoneWa(m.telefone) ? `<button class="btn ${pedidos[m.id] ? 'btn-sec' : 'btn-wa'}" data-mut-pedir="${m.id}">${pedidos[m.id] ? 'De novo' : 'Pedir'}</button>` : '<span class="sub">sem WhatsApp</span>'}</div>`).join('') || '<div class="card vazio">Tudo completo por aqui! 🙌</div>'}`;
+  $('#mb-busca').oninput = renderMembros;
+  $('#mb-filtro').onchange = renderMembros;
+  document.querySelectorAll('[data-mut-item]').forEach((b) => (b.onclick = () => { $('#mut-item').value = $('#mut-item').value === b.dataset.mutItem ? '' : b.dataset.mutItem; renderMutirao(busca); }));
+  document.querySelectorAll('[data-mut-pedir]').forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    const m = estado.membros.find((x) => x.id === b.dataset.mutPedir);
+    pedirDados(m); mutMarcar(m.id); renderMutirao(busca);
+  }));
   if (foco === 'mb-busca') { const i = $('#mb-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 
