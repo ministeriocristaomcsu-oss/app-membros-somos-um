@@ -1,4 +1,4 @@
-// Resumo diário de aniversários, bodas, visitantes para contatar e membros sumidos (3 semanas sem presença), enviado por e-mail (Resend) às 7h.
+// Resumo diário de aniversários, bodas, visitantes para contatar, pedidos de oração novos e membros sumidos (3 semanas sem presença), enviado por e-mail (Resend) às 7h.
 // Chamado pelo pg_cron. Manda no máximo um e-mail por dia (tabela resumos_enviados),
 // então uma chamada repetida não gera e-mails extras.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -126,9 +126,11 @@ function nomeEvento(ev: Evento) {
 Deno.serve(async () => {
   const chave = Deno.env.get("RESEND_API_KEY");
   if (!chave) return Response.json({ ok: false, motivo: "RESEND_API_KEY não configurada" });
-  const para = (Deno.env.get("RESUMO_PARA") || "polako.danesi@gmail.com").split(",").map((s) => s.trim());
-
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Quem recebe: o endereço fixo (RESUMO_PARA) + a lista de Ajustes → "E-mail das 7h" (tabela resumo_destinatarios)
+  const fixos = (Deno.env.get("RESUMO_PARA") || "polako.danesi@gmail.com").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const { data: extras } = await sb.from("resumo_destinatarios").select("email").eq("ativo", true);
+  const para = [...new Set([...fixos, ...(extras || []).map((x) => String(x.email).toLowerCase())])].slice(0, 45);
   const hoje = hojeSaoPaulo();
   const dia = hoje.toISOString().slice(0, 10);
 
@@ -152,12 +154,15 @@ Deno.serve(async () => {
     sb.from("ausencias_contatos").select("membro_id,feito_em").gte("feito_em", new Date(+hoje - 60 * 86400000).toISOString()).order("feito_em"),
   ]);
   const sumidos = u.error || rp.error || c.error ? [] : ausentes(membros as Membro[], u.data as Ultima[], (rp.data || []).map((x) => x.data), c.data || [], hoje);
+  // Pedidos de oração que chegaram nas últimas 24h (sem a tabela, o resumo segue sem esta parte)
+  const po = await sb.from("pedidos_oracao").select("nome,pedido,sigilo,quer_contato,telefone").eq("situacao", "novo").gte("criado_em", new Date(Date.now() - 86400000).toISOString()).order("criado_em");
+  const oracoes = po.error ? [] : po.data || [];
   // Sumidos sozinhos só disparam o e-mail na segunda-feira (depois do culto de domingo), para não repetir todo dia
   const segunda = hoje.getUTCDay() === 1;
-  if (!deHoje.length && !visitas.length && !(segunda && sumidos.length)) return Response.json({ ok: true, enviado: false, motivo: "nada para hoje" });
+  if (!deHoje.length && !visitas.length && !oracoes.length && !(segunda && sumidos.length)) return Response.json({ ok: true, enviado: false, motivo: "nada para hoje" });
 
   // Trava de um e-mail por dia
-  const { error: trava } = await sb.from("resumos_enviados").insert({ dia, quantidade: deHoje.length + visitas.length + sumidos.length });
+  const { error: trava } = await sb.from("resumos_enviados").insert({ dia, quantidade: deHoje.length + visitas.length + sumidos.length + oracoes.length });
   if (trava) return Response.json({ ok: true, enviado: false, motivo: "resumo de hoje já enviado" });
 
   const textos = Object.fromEntries((modelos || []).map((x) => [x.tipo, x.texto]));
@@ -194,6 +199,12 @@ Deno.serve(async () => {
     return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee"><div style="font-weight:600">🙏 ${esc(m.nome)} · ${Math.floor(dias / 7)} semanas sem vir</div><div style="color:#666;font-size:13px">última presença em ${p.d}/${p.m}</div>${botao}</td></tr>`;
   };
 
+  // Pedido particular: no e-mail só aparece que chegou; o texto fica no app
+  const linhaOracao = (o: { nome: string; pedido: string; sigilo: boolean; quer_contato: boolean; telefone: string }) =>
+    `<tr><td style="padding:12px 0;border-bottom:1px solid #eee"><div style="font-weight:600">🙏 ${esc(o.nome || "Sem nome")}${o.quer_contato ? " · quer conversar" : ""}</div>
+    <div style="color:#444;font-size:14px;white-space:pre-wrap">${o.sigilo ? "🔒 Pedido particular: leia no app." : esc(o.pedido.length > 300 ? o.pedido.slice(0, 300) + "…" : o.pedido)}</div>
+    ${o.quer_contato && telefoneWa(o.telefone) ? `<a href="https://wa.me/${telefoneWa(o.telefone)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>` : ""}</td></tr>`;
+
   const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:560px;color:#1b1b1b">
     <div style="color:#666;margin-bottom:12px">${hoje.getUTCDate()} de ${MESES[hoje.getUTCMonth()]} · Ministério Cristão Somos Um</div>
     ${deHoje.length ? `<h2 style="margin:0 0 4px">Aniversariantes de hoje</h2>
@@ -202,6 +213,8 @@ Deno.serve(async () => {
     <table style="width:100%;border-collapse:collapse">${visitas.map(linhaVisitante).join("")}</table>` : ""}
     ${sumidos.length ? `<h2 style="margin:${deHoje.length || visitas.length ? "20px" : "0"} 0 4px">Sentimos falta (3 semanas sem vir)</h2>
     <table style="width:100%;border-collapse:collapse">${sumidos.map(linhaSumido).join("")}</table>` : ""}
+    ${oracoes.length ? `<h2 style="margin:${deHoje.length || visitas.length || sumidos.length ? "20px" : "0"} 0 4px">Pedidos de oração novos</h2>
+    <table style="width:100%;border-collapse:collapse">${oracoes.map(linhaOracao).join("")}</table>` : ""}
     <p style="font-size:13px;color:#666">Toque no botão verde: o WhatsApp abre com a mensagem pronta. Depois marque como feito no <a href="${APP_URL}">app</a>.</p>
     ${semana.length ? `<h3 style="margin:20px 0 6px">Próximos dias</h3><ul style="padding-left:18px;margin:0">${semana.map(linhaSemana).join("")}</ul>` : ""}
   </div>`;
@@ -216,6 +229,7 @@ Deno.serve(async () => {
         deHoje.length ? `🎉 ${deHoje.length} ${deHoje.length === 1 ? "aniversário" : "aniversários"} hoje: ${deHoje.map(nomeEvento).join(", ")}` : "",
         visitas.length ? `🙋 ${visitas.length} ${visitas.length === 1 ? "visitante" : "visitantes"} para contatar` : "",
         sumidos.length ? `🙏 ${sumidos.length} sem vir há 3 semanas` : "",
+        oracoes.length ? `🙏 ${oracoes.length} ${oracoes.length === 1 ? "pedido" : "pedidos"} de oração` : "",
       ].filter(Boolean).join(" · "),
       html,
     }),
@@ -224,5 +238,5 @@ Deno.serve(async () => {
     await sb.from("resumos_enviados").delete().eq("dia", dia); // libera para tentar de novo
     return Response.json({ ok: false, erro: await r.text() }, { status: 502 });
   }
-  return Response.json({ ok: true, enviado: true, aniversarios: deHoje.length, visitantes: visitas.length, sumidos: sumidos.length });
+  return Response.json({ ok: true, enviado: true, aniversarios: deHoje.length, visitantes: visitas.length, sumidos: sumidos.length, oracoes: oracoes.length, destinatarios: para.length });
 });
