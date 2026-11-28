@@ -189,14 +189,21 @@ function renderTesouraria() {
     <h2>Fechamento por forma de pagamento</h2>
     <div class="card"><div class="sub">Entradas</div>${tsBarras(t.formaE, 'var(--green)')}<div class="sub" style="margin-top:10px">Saídas</div>${tsBarras(t.formaS, 'var(--red)')}</div>
     ${tsDizimosHtml()}
-    <div class="acoes"><button class="btn btn-sec" id="ts-copiar">Copiar relatório</button><button class="btn btn-pri" id="ts-pdf">Baixar PDF</button></div>` : ''}`;
+    <div class="acoes"><button class="btn btn-sec" id="ts-copiar">Copiar relatório</button><button class="btn btn-pri" id="ts-pdf">Baixar PDF</button></div>
+    <h2>Prestação de contas para a igreja</h2>
+    <div class="card">
+      <p class="dica" style="margin-top:0">Resumo para mostrar à liderança ou à igreja: só os totais por categoria e o saldo. <b>Não aparece nenhum nome nem lançamento individual</b> (dízimos ficam em sigilo).</p>
+      <div class="acoes" style="margin-top:8px"><button class="btn btn-sec" id="ts-pub-copiar">Copiar resumo</button><button class="btn btn-pri" id="ts-pub-pdf">PDF da prestação de contas</button></div>
+    </div>` : ''}`;
 
   $('#ts-ant').onclick = () => { ts.mes = tsMudaMes(ts.mes, -1); ts.lanc = null; ts.form = null; renderTesouraria(); };
   $('#ts-prox').onclick = () => { ts.mes = tsMudaMes(ts.mes, 1); ts.lanc = null; ts.form = null; renderTesouraria(); };
   if ($('#ts-novo')) $('#ts-novo').onclick = () => { ts.form = { tipo: 'entrada', fixa: false, data: ts.mes === tsHojeIso().slice(0, 7) ? tsHojeIso() : ts.mes + '-01', categoria: 'Ofertas', forma_pagamento: 'Dinheiro' }; renderTesouraria(); $('#tsf-desc').focus(); };
   if ($('#ts-nova-fixa')) $('#ts-nova-fixa').onclick = () => { ts.formFixa = true; renderTesouraria(); $('#tsx-nome').focus(); };
   if ($('#ts-copiar')) $('#ts-copiar').onclick = () => navigator.clipboard.writeText(tsRelatorioTexto()).then(() => toast('Relatório copiado.'), () => toast('Não foi possível copiar.'));
-  if ($('#ts-pdf')) $('#ts-pdf').onclick = tsBaixarPdf;
+  if ($('#ts-pdf')) $('#ts-pdf').onclick = () => tsBaixarPdf(false);
+  if ($('#ts-pub-pdf')) $('#ts-pub-pdf').onclick = () => tsBaixarPdf(true);
+  if ($('#ts-pub-copiar')) $('#ts-pub-copiar').onclick = () => navigator.clipboard.writeText(tsResumoPublico()).then(() => toast('Resumo copiado. Não tem nenhum nome.'), () => toast('Não foi possível copiar.'));
   if (ts.form) tsLigarForm();
   if (ts.formFixa) tsLigarFormFixa();
   el.querySelectorAll('[data-ts-editar]').forEach((c) => (c.onclick = () => {
@@ -289,6 +296,17 @@ function tsRelatorioTexto() {
     ...tsOrdenado().map((x) => `${tsData(x.data)}  ${x.tipo === 'entrada' ? '+' : '-'}${tsMoeda(x.valor)}  ${x.descricao} (${x.categoria}${x.fixa ? ', fixa' : ', variável'}${x.forma_pagamento ? ', ' + x.forma_pagamento : ''})`)].join('\n');
 }
 
+// Prestação de contas: só totais por categoria, sem descrição, sem nome (dízimo é sigiloso)
+function tsSaldoCaixa() { const t = tsTotais(ts.lanc); return ts.saldoAnt.dinheiro + ts.saldoAnt.banco + t.dinheiro + t.banco; }
+function tsResumoPublico() {
+  const t = tsTotais(ts.lanc);
+  const lista = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `• ${k}: ${tsMoeda(v)}`).join('\n') || '• (nenhuma)';
+  return [`📊 *Prestação de contas — ${tsMesNome(ts.mes)}*`, 'Ministério Cristão Somos Um', '',
+    `*Entradas: ${tsMoeda(t.e)}*`, lista(t.catE), '', `*Saídas: ${tsMoeda(t.s)}*`, lista(t.catS), '',
+    `*Saldo do mês: ${tsMoeda(t.e - t.s)}*`, `Saldo em caixa no fim do mês: ${tsMoeda(tsSaldoCaixa())}`, '',
+    'Obrigado a cada um que contribui com fidelidade. "Deus ama quem dá com alegria." (2 Co 9:7) 🙏'].join('\n');
+}
+
 function tsCarregarScript(src) {
   return new Promise((ok, falha) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
 }
@@ -296,7 +314,7 @@ function tsImagem(url) {
   return fetch(url).then((r) => r.blob()).then((b) => new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(b); })).catch(() => null);
 }
 
-async function tsBaixarPdf() {
+async function tsBaixarPdf(publico) {
   try {
     if (!window.jspdf) await tsCarregarScript('lib/jspdf-2.5.1.umd.min.js');
   } catch (e) { return toast('Não foi possível gerar o PDF. Use "Copiar relatório".'); }
@@ -312,13 +330,20 @@ async function tsBaixarPdf() {
   let tx = mx;
   if (logo) { try { doc.addImage(logo, 'PNG', mx, y - 11, 16, 16); tx = mx + 21; } catch (e) { /* sem logo */ } }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor('#c4161c'); doc.text('Ministério Cristão Somos Um', tx, y - 3);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor('#555555'); doc.text('Relatório de caixa — ' + tsMesNome(ts.mes), tx, y + 3);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor('#555555'); doc.text((publico ? 'Prestação de contas — ' : 'Relatório de caixa — ') + tsMesNome(ts.mes), tx, y + 3);
   y += 9; linha();
   texto('Entradas: ' + tsMoeda(t.e), { bold: true, cor: '#1f7a3d' });
   texto('Saídas: ' + tsMoeda(t.s), { bold: true });
-  texto('Saldo do mês: ' + tsMoeda(saldo), { bold: true, cor: saldo >= 0 ? '#1f7a3d' : '#c4161c', gap: 9 });
+  texto('Saldo do mês: ' + tsMoeda(saldo), { bold: true, cor: saldo >= 0 ? '#1f7a3d' : '#c4161c', gap: publico ? 6 : 9 });
+  if (publico) texto('Saldo em caixa no fim do mês: ' + tsMoeda(tsSaldoCaixa()), { gap: 9 });
   const secao = (nome, o) => { titulo(nome); const e = Object.entries(o).sort((a, b) => b[1] - a[1]); if (!e.length) texto('Nenhum registro.', { cor: '#777777' }); e.forEach(([k, v]) => texto(`${k}:  ${tsMoeda(v)}`)); y += 3; };
   secao('Entradas por categoria', t.catE); secao('Saídas por categoria', t.catS);
+  if (publico) {
+    y += 4; texto('Obrigado a cada um que contribui com fidelidade.', { cor: '#555555' });
+    texto('"Cada um dê conforme determinou em seu coração... pois Deus ama quem dá com alegria." (2 Coríntios 9:7)', { cor: '#555555', size: 9.5, gap: 10 });
+    texto('Ministério Cristão Somos Um · Colombo – PR · CNPJ 50.959.252/0001-10', { cor: '#777777', size: 8.5 });
+    return doc.save('prestacao-de-contas-' + ts.mes + '.pdf');
+  }
   secao('Entradas por forma de pagamento', t.formaE); secao('Saídas por forma de pagamento', t.formaS);
   titulo('Lançamentos');
   espaco(7); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor('#777777');
