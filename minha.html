@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minha Somos Um</title>
+<meta name="description" content="Sua página no Ministério Cristão Somos Um: escalas, agenda, Pix e pedido de oração.">
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333; --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #111; color: #fff; padding: 22px 16px; text-align: center; }
+  header img { width: 56px; height: 56px; }
+  header h1 { margin: 6px 0 0; font-size: 21px; }
+  header p { margin: 6px 0 0; color: #ccc; font-size: 14px; }
+  main { max-width: 520px; margin: 0 auto; padding: 16px 16px 60px; }
+  h2 { font-size: 14px; margin: 22px 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .esc { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .esc:first-child { border-top: 0; padding-top: 0; }
+  .dt { flex: none; width: 54px; text-align: center; background: var(--red-soft); color: var(--red); border-radius: 10px; padding: 6px 0; font-weight: 700; line-height: 1.1; }
+  .dt small { display: block; font-size: 11px; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .ev { padding: 6px 0; } .ev b { color: var(--red); margin-right: 6px; }
+  .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .atalho { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 8px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px; }
+  .atalho span { font-size: 28px; }
+  .alerta { background: var(--red-soft); border-color: transparent; }
+  .alerta a { display: block; margin-top: 10px; background: var(--red); color: #fff; text-align: center; padding: 12px; border-radius: 10px; text-decoration: none; font-weight: 600; }
+  .ok { background: var(--green-soft); color: var(--green); border-color: transparent; }
+  .vazio { color: var(--muted); }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
+  footer a { color: var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <img src="icone-192.png" alt="">
+  <h1 id="ola">Minha Somos Um</h1>
+  <p>Ministério Cristão Somos Um · Colombo-PR</p>
+</header>
+<main>
+  <div id="aniver"></div>
+  <div id="cadastro"></div>
+  <div id="bloco-escalas" hidden><h2>Minhas escalas</h2><div class="card" id="escalas"></div></div>
+  <h2>Esta semana na igreja</h2>
+  <div class="card" id="semana"><span class="vazio">Carregando…</span></div>
+  <div class="grade">
+    <a class="atalho" href="agenda.html"><span>📅</span>Agenda completa</a>
+    <a class="atalho" href="pix.html"><span>💝</span>Dízimos e ofertas</a>
+    <a class="atalho" href="oracao.html"><span>🙏</span>Pedido de oração</a>
+    <a class="atalho" href="https://www.instagram.com/mcsomosum" target="_blank" rel="noopener"><span>📸</span>Instagram</a>
+  </div>
+  <p class="sub" style="text-align:center;margin-top:16px" id="dica-salvar">Dica: salve esta página na tela inicial do celular (menu do navegador → "Adicionar à tela inicial").</p>
+  <footer>Este link é só seu. Não compartilhe.<br>Somos um em Cristo Jesus. 🙌</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="agenda.js"></script>
+<script>
+const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const FUNCOES = { abertura: 'Abertura', recepcao: 'Recepção', apoio_recepcao: 'Apoio Recepção', oferta: 'Oferta', palco: 'Apoio de Palco', geral: 'Apoio Geral',
+  estac: 'Estacionamento', encerramento: 'Encerramento', leitura: 'Leitura do Texto', oracao: 'Oração Elementos', distribuicao: 'Distribuição' };
+const NOMES_FALTA = { nascimento: 'data de nascimento', casamento: 'data de casamento', endereco: 'endereço', foto: 'foto', imagem: 'autorização de imagem', email: 'e-mail' };
+const hoje = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+
+// Guarda o link pessoal neste aparelho: quem salvar "minha.html" na tela inicial volta para a própria página
+const params = new URLSearchParams(location.search);
+let id = /^[0-9a-f-]{36}$/i.test(params.get('p') || '') ? params.get('p') : null;
+try { if (id) localStorage.setItem('minha_id', id); else id = localStorage.getItem('minha_id'); } catch (e) { /* sem localStorage */ }
+
+async function carregarPessoa() {
+  if (!id) return;
+  const { data, error } = await sb.rpc('minha_somos_um', { p_id: id });
+  if (error || !data) return;
+  const primeiro = data.nome.split(' ')[0];
+  $('#ola').textContent = `Olá, ${primeiro}! 👋`;
+  document.title = `${primeiro} · Minha Somos Um`;
+  const h = hoje(), dm = `${String(h.getDate()).padStart(2, '0')}/${String(h.getMonth() + 1).padStart(2, '0')}`;
+  if (data.aniversario === dm) $('#aniver').innerHTML = `<div class="card ok" style="text-align:center;font-size:17px">🎉 <b>Feliz aniversário, ${esc(primeiro)}!</b><br><span style="font-size:14px">Toda a família Somos Um celebra a sua vida hoje.</span></div>`;
+  const falta = (data.falta || []).filter((f) => NOMES_FALTA[f]);
+  if (falta.length) {
+    const lista = falta.map((f) => NOMES_FALTA[f]);
+    const txt = lista.length > 1 ? lista.slice(0, -1).join(', ') + ' e ' + lista.at(-1) : lista[0];
+    const link = `atualizar.html?p=${id}&nome=${encodeURIComponent(data.nome)}&f=${falta.join(',')}`;
+    $('#cadastro').innerHTML = `<div class="card alerta"><b>Seu cadastro está quase completo</b><div class="sub">Falta: ${esc(txt)}. Leva 1 minuto.</div><a href="${esc(link)}">Completar meu cadastro</a></div>`;
+  }
+  if (data.voluntario) {
+    $('#bloco-escalas').hidden = false;
+    const lista = data.escalas || [];
+    $('#escalas').innerHTML = lista.length ? lista.map((e) => {
+      const d = agDia(e.data);
+      return `<div class="esc"><div class="dt">${d.getDate()}<small>${MESES_AG[d.getMonth()].slice(0, 3)}</small></div>
+        <div><b>${esc(FUNCOES[e.funcao] || e.funcao)}</b><div class="sub">${esc(AG_DIAS_SEMANA[d.getDay()])} · ${esc(e.culto || 'Culto')}${e.hora ? ' · ' + esc(agHora(e.hora)) : ''}</div></div></div>`;
+    }).join('') + '<p class="sub" style="margin:10px 0 0">Chegue 30 minutos antes. Não pode ir? Avise a Diaconia o quanto antes. 🙏</p>'
+      : '<span class="vazio">Você não está escalado nos próximos dias.</span>';
+  }
+}
+
+async function carregarSemana() {
+  const { data, error } = await sb.rpc('agenda_publica');
+  if (error || !data) { $('#semana').innerHTML = '<span class="vazio">Não foi possível carregar agora.</span>'; return; }
+  const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
+  $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
+}
+carregarPessoa(); carregarSemana();
+</script>
+</body>
+</html>
