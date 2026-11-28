@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dízimos e ofertas · Somos Um</title>
+<meta name="description" content="Pix para dízimos e ofertas do Ministério Cristão Somos Um, Colombo-PR.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333; --red: #ef4b50; --red-soft: #3a1c1d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #111; color: #fff; padding: 22px 16px; text-align: center; }
+  header h1 { margin: 0; font-size: 20px; }
+  header h1 span { color: #ff5a5f; }
+  header p { margin: 6px 0 0; color: #ccc; font-size: 14px; }
+  main { max-width: 480px; margin: 0 auto; padding: 16px 16px 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .verso { font-style: italic; color: var(--muted); text-align: center; font-size: 15px; margin: 6px 0 16px; }
+  .qr { background: #fff; border-radius: 10px; padding: 10px; width: 240px; max-width: 100%; margin: 0 auto; }
+  .qr svg { display: block; width: 100%; height: auto; }
+  .chave { text-align: center; margin-top: 12px; }
+  .chave b { font-size: 19px; letter-spacing: .02em; }
+  .chave small { display: block; color: var(--muted); margin-top: 2px; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+  input { width: 100%; font: inherit; font-size: 17px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+  .btn { display: flex; align-items: center; justify-content: center; width: 100%; border-radius: 10px; padding: 14px; font-size: 16px; font-weight: 600; border: 0; cursor: pointer; font-family: inherit; text-decoration: none; margin-top: 10px; }
+  .btn-pri { background: var(--red); color: #fff; }
+  .btn-sec { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .dica { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 8px 0 0; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  ul { margin: 0; padding-left: 20px; line-height: 1.55; }
+  .aviso { background: var(--red-soft); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 99px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
+  footer a { color: var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dízimos e ofertas <span>·</span> Somos Um</h1>
+  <p>Ministério Cristão Somos Um · Colombo-PR</p>
+</header>
+<main>
+  <p class="verso">"Cada um dê conforme determinou em seu coração, não com pesar ou por obrigação, pois Deus ama quem dá com alegria." (2 Coríntios 9:7)</p>
+  <div class="card">
+    <div class="qr" id="qr"></div>
+    <div class="chave"><b id="chave"></b><small id="chave-info"></small></div>
+    <label for="valor">Valor (opcional)</label>
+    <input id="valor" inputmode="decimal" placeholder="Ex.: 50,00" autocomplete="off">
+    <p class="dica">Se preencher, o valor já vai no QR code e no copia e cola. Se deixar em branco, você digita o valor no app do banco.</p>
+    <button class="btn btn-pri" id="copiar">Copiar Pix copia e cola</button>
+    <button class="btn btn-sec" id="copiar-chave">Copiar só a chave (CNPJ)</button>
+    <div class="aviso">Confira no banco: o nome deve aparecer como <b>Ministério Cristão Somos Um</b>.</div>
+  </div>
+  <div class="card">
+    <h2>Outras formas</h2>
+    <ul>
+      <li>Cartão de débito ou crédito (à vista ou parcelado) na maquininha, durante os cultos.</li>
+      <li>A oferta do 1º domingo do mês (Culto de Santa Ceia) vai para os missionários que a igreja ajuda.</li>
+    </ul>
+    <p class="dica">Dúvidas ou comprovantes: tesouraria, <a id="whats" target="_blank" rel="noopener" style="color:var(--red)">WhatsApp (41) 99643-0189</a>.</p>
+  </div>
+  <footer><a href="agenda.html">Ver a agenda da igreja</a></footer>
+</main>
+<div class="toast" id="toast"></div>
+<script src="lib/qrcode-generator-1.4.4.js"></script>
+<script src="pix.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 2200); };
+$('#chave').textContent = PIX_IGREJA.chaveMostrar;
+$('#chave-info').textContent = `Chave Pix ${PIX_IGREJA.tipo} · ${PIX_IGREJA.banco}`;
+$('#whats').href = 'https://wa.me/5541996430189';
+
+function valor() {
+  const t = $('#valor').value.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+  const n = Math.round(parseFloat(t) * 100) / 100;
+  return n > 0 && n < 1000000 ? n : 0;
+}
+function desenhar() {
+  const qr = qrcode(0, 'M'); qr.addData(pixCopiaECola(valor())); qr.make();
+  $('#qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+}
+async function copiar(txt, msg) {
+  try { await navigator.clipboard.writeText(txt); toast(msg); }
+  catch (e) { prompt('Copie o texto abaixo:', txt); }
+}
+$('#valor').oninput = desenhar;
+$('#copiar').onclick = () => copiar(pixCopiaECola(valor()), 'Copiado! Abra o app do banco e escolha "Pix copia e cola".');
+$('#copiar-chave').onclick = () => copiar(PIX_IGREJA.chave, 'Chave copiada!');
+desenhar();
+</script>
+</body>
+</html>

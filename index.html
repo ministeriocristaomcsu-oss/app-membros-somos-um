@@ -202,6 +202,7 @@
     <button data-aba="visitantes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5M19 7v6M16 10h6"/></svg><span>Visitantes</span> <span id="badge-visitantes" class="tag oculto"></span></button>
     <button data-aba="presenca"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 2.5v3M15 2.5v3M8.5 13l2.5 2.5 4.5-5"/></svg><span>Presença</span> <span id="badge-presenca" class="tag oculto"></span></button>
     <button data-aba="painel" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Painel</span></button>
+    <button data-aba="oracao" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M12 10.5v5M9.5 13h5"/></svg><span>Oração</span> <span id="badge-oracao" class="tag oculto"></span></button>
     <button data-aba="pedidos" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg><span>Pedidos</span> <span id="badge-pedidos" class="tag oculto"></span></button>
     <button data-aba="agenda" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3v3h-3z"/></svg><span>Agenda</span></button>
     <button data-aba="certificados" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.3 7 21l5-2.5 5 2.5-1.5-7.7"/><path d="m10 9 1.4 1.4L14.2 7.6"/></svg><span>Certificados</span></button>
@@ -212,6 +213,7 @@
   </nav>
   <div id="menu-mais" class="oculto"><div class="folha">
     <button data-aba="proximos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Próximos aniversários</span></button>
+    <button data-aba="oracao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M12 10.5v5M9.5 13h5"/></svg><span>Pedidos de oração</span> <span id="badge-oracao2" class="tag oculto"></span></button>
     <button data-aba="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg><span>Pedidos de atualização</span> <span id="badge-pedidos2" class="tag oculto"></span></button>
     <button data-aba="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Painel do pastor (gráficos)</span></button>
     <button data-aba="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3v3h-3z"/></svg><span>Agenda da igreja</span></button>
@@ -239,6 +241,7 @@
     <section id="aba-painel" class="oculto"></section>
     <section id="aba-tesouraria" class="oculto"></section>
     <section id="aba-escalas" class="oculto"></section>
+    <section id="aba-oracao" class="oculto"></section>
   </main>
 </div>
 <div id="toast"></div>
@@ -248,6 +251,7 @@
 <script src="agenda.js?v=20261128"></script>
 <script src="tesouraria.js?v=20261128"></script>
 <script src="escalas.js?v=20261128"></script>
+<script src="oracao.js?v=20261128"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -407,6 +411,7 @@ async function carregar() {
   if (estado.presencaOk) atualizarBadgePresenca();
   await Promise.all([carregarFotos(), carregarAgenda()]);
   render();
+  oraCarregar(); // pedidos de oração: só para o número de novos no menu
 }
 
 // Agenda: tabela agenda (tudo, inclusive o que é só da equipe) + cultos da escala (data, hora e nome)
@@ -1780,6 +1785,9 @@ function renderAgenda() {
       ${i.publico === false ? '<span class="tag">só equipe</span>' : ''}</div>`).join('') || '<div class="card vazio">Nenhum culto fixo cadastrado.</div>'}
     <div class="acoes" style="margin-top:4px"><button class="btn btn-sec" id="ag-novo-fixo">+ Culto ou atividade fixa</button></div>
     ${passados ? `<p class="dica" style="margin-top:14px">${passados} ${passados === 1 ? 'evento que já passou fica guardado' : 'eventos que já passaram ficam guardados'} no histórico.</p>` : ''}
+    <h2>Pix de dízimos e ofertas</h2>
+    <p class="dica">Página pública com o QR code e o copia e cola da igreja (CNPJ, PagBank). O botão também aparece na agenda dos membros.</p>
+    <div class="barra"><a class="btn btn-sec" style="flex:1" href="pix.html" target="_blank">Ver página do Pix</a><button class="btn btn-sec" id="ag-pix-link">Copiar link</button><a class="btn btn-sec" href="cartaz-pix.html" target="_blank">Cartaz</a></div>
     <h2>Instagram</h2>
     <a class="card linha clicavel" style="text-decoration:none;color:inherit" href="${AG_INSTAGRAM.url}" target="_blank" rel="noopener">
       <div class="avatar" style="background:linear-gradient(45deg,#f58529,#dd2a7b 45%,#8134af 75%,#515bd4)">${ICONE_INSTAGRAM}</div>
@@ -1789,6 +1797,7 @@ function renderAgenda() {
   $('#ag-dias').onchange = (e) => { sec.dataset.dias = e.target.value; renderAgenda(); };
   $('#ag-copiar').onclick = () => navigator.clipboard.writeText(textoAgendaWhats(expandirAgenda(estado.agenda.filter((i) => i.publico !== false), estado.cultosEscala, hoje(), 7), 'Agenda da semana'))
     .then(() => toast('Agenda da semana copiada. É só colar no grupo do WhatsApp.'), () => toast('Não foi possível copiar.'));
+  $('#ag-pix-link').onclick = () => navigator.clipboard.writeText(new URL('pix.html', location.href).href).then(() => toast('Link do Pix copiado.'), () => toast('Não foi possível copiar.'));
   $('#ag-link').onclick = () => navigator.clipboard.writeText(LINK_AGENDA).then(() => toast('Link da agenda copiado.'), () => toast('Não foi possível copiar.'));
   sec.querySelectorAll('[data-ag-editar]').forEach((b) => (b.onclick = () => { estado.agendaEditando = { ...estado.agenda.find((i) => i.id === b.dataset.agEditar) }; renderAgenda(); window.scrollTo(0, 0); }));
   if (ed) ligarFormAgenda(ed);
@@ -2223,7 +2232,7 @@ function mostrarAba(aba) {
   estado.aba = aba;
   document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('oculto', s.id !== 'aba-' + aba));
   document.querySelectorAll('nav button[data-aba], #menu-mais button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
-  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas'].includes(aba));
+  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas', 'oracao'].includes(aba));
   $('#menu-mais').classList.add('oculto');
   if (aba !== 'form') render();
 }
@@ -2241,6 +2250,7 @@ function render() {
   if (estado.aba === 'painel') renderPainel();
   if (estado.aba === 'tesouraria') renderTesouraria();
   if (estado.aba === 'escalas') renderEscalas();
+  if (estado.aba === 'oracao') renderOracao();
 }
 document.querySelectorAll('nav button[data-aba], #menu-mais button[data-aba]').forEach((b) => (b.onclick = () => { mostrarAba(b.dataset.aba); window.scrollTo(0, 0); }));
 document.querySelectorAll('#menu-mais button[data-link]').forEach((b) => (b.onclick = () => { $('#menu-mais').classList.add('oculto'); window.open(b.dataset.link, '_blank', 'noopener'); }));

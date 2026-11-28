@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pedido de oração · Somos Um</title>
+<meta name="description" content="Envie o seu pedido de oração ao Ministério Cristão Somos Um.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333; --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #111; color: #fff; padding: 22px 16px; text-align: center; }
+  header h1 { margin: 0; font-size: 20px; }
+  header h1 span { color: #ff5a5f; }
+  header p { margin: 6px 0 0; color: #ccc; font-size: 14px; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 4px; }
+  label:first-child { margin-top: 0; }
+  input, select, textarea { width: 100%; min-width: 0; max-width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; background: var(--card); color: var(--ink); font-family: inherit; }
+  textarea { min-height: 90px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 14px; color: var(--ink); }
+  .check input { width: 22px; height: 22px; flex: none; margin: 0; }
+  button { width: 100%; border: 0; border-radius: 10px; padding: 14px; font-size: 16px; font-weight: 600; background: var(--red); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; }
+  .aviso { background: var(--red-soft); color: var(--red); border-radius: 8px; padding: 10px; font-size: 14px; margin-bottom: 12px; }
+  .ok { background: var(--green-soft); color: var(--green); border-radius: 12px; padding: 24px 16px; text-align: center; font-size: 16px; }
+  .dica { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .oculto { display: none !important; }
+  .links-igreja { display: grid; gap: 10px; margin: 22px 0 10px; }
+  .links-igreja a { display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 600; text-decoration: none; }
+  .lk-agenda { color: var(--ink); border: 1px solid var(--line); background: var(--card); }
+  .lk-insta { color: #fff; background: linear-gradient(45deg, #f58529, #dd2a7b 45%, #8134af 75%, #515bd4); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pedido de oração <span>·</span> Somos Um</h1>
+  <p>Ministério Cristão Somos Um · Colombo-PR</p>
+</header>
+<main>
+  <div id="formulario">
+    <div class="card">
+      <p style="margin:0">"Não andem ansiosos por coisa alguma, mas em tudo, pela oração e súplicas, e com ação de graças, apresentem seus pedidos a Deus." (Filipenses 4:6)</p>
+      <p class="dica" style="margin-top:10px">Conte para a gente como podemos orar por você. A nossa equipe de intercessão vai orar pelo seu pedido.</p>
+    </div>
+    <div class="card">
+      <label for="pedido">Seu pedido de oração *</label>
+      <textarea id="pedido" maxlength="2000" style="min-height:130px"></textarea>
+      <label for="nome">Seu nome (opcional)</label>
+      <input id="nome" autocomplete="name" maxlength="120">
+      <label for="telefone">WhatsApp com DDD (opcional)</label>
+      <input id="telefone" type="tel" inputmode="tel" placeholder="41 99999-9999" autocomplete="tel">
+      <label class="check"><input type="checkbox" id="quer_contato"> Gostaria que alguém da igreja falasse comigo.</label>
+      <label class="check"><input type="checkbox" id="sigilo"> É um pedido particular: só o pastor e a liderança podem ler.</label>
+    </div>
+    <div id="erro" class="aviso oculto"></div>
+    <button id="enviar">Enviar pedido</button>
+    <p class="dica" style="text-align:center;margin-top:12px">Seu pedido fica visível apenas para a liderança e a equipe de intercessão. Ao informar nome e telefone, você autoriza a igreja a guardar estes dados para fins pastorais (LGPD).</p>
+  </div>
+  <div id="sucesso" class="ok oculto">
+    <div style="font-size:40px">🙏</div>
+    <p><b>Recebemos o seu pedido!</b></p>
+    <p style="font-size:14px">Vamos orar por você. Deus está no controle e cuida de cada detalhe da sua vida.</p>
+    <button id="outro" style="margin-top:10px;background:transparent;color:var(--green);border:1px solid var(--green)">Enviar outro pedido</button>
+  </div>
+  <div class="links-igreja">
+    <a href="agenda.html" class="lk-agenda">📅 Agenda de cultos e eventos</a>
+    <a href="https://www.instagram.com/mcsomosum" target="_blank" rel="noopener" class="lk-insta"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg> Siga no Instagram @mcsomosum</a>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
+const $ = (s) => document.querySelector(s);
+
+$('#enviar').onclick = async () => {
+  const v = (id) => $('#' + id).value.trim();
+  const digitos = v('telefone').replace(/\D/g, '');
+  const erros = [];
+  if (v('pedido').length < 3) erros.push('Escreva o seu pedido de oração.');
+  if (digitos && (digitos.length < 10 || digitos.length > 13)) erros.push('Confira o WhatsApp: DDD + número, por exemplo 41 99999-9999 (ou deixe em branco).');
+  if ($('#quer_contato').checked && !digitos) erros.push('Para alguém falar com você, informe o seu WhatsApp.');
+  const erro = $('#erro');
+  if (erros.length) { erro.innerHTML = erros.join('<br>'); erro.classList.remove('oculto'); return; }
+  erro.classList.add('oculto');
+
+  const btn = $('#enviar'); btn.disabled = true; btn.textContent = 'Enviando...';
+  // Sem .select(): o público só pode enviar, não ler.
+  const { error } = await sb.from('pedidos_oracao').insert({
+    pedido: v('pedido').slice(0, 2000), nome: v('nome').replace(/\s+/g, ' ').slice(0, 120), telefone: v('telefone').slice(0, 20),
+    quer_contato: $('#quer_contato').checked, sigilo: $('#sigilo').checked,
+  });
+  btn.disabled = false; btn.textContent = 'Enviar pedido';
+  if (error) { erro.textContent = 'Não foi possível enviar agora. Tente de novo em instantes.'; erro.classList.remove('oculto'); return; }
+  $('#formulario').classList.add('oculto');
+  $('#sucesso').classList.remove('oculto');
+  window.scrollTo(0, 0);
+};
+$('#outro').onclick = () => {
+  ['pedido', 'nome', 'telefone'].forEach((id) => ($('#' + id).value = ''));
+  ['quer_contato', 'sigilo'].forEach((id) => ($('#' + id).checked = false));
+  $('#sucesso').classList.add('oculto'); $('#formulario').classList.remove('oculto');
+};
+</script>
+</body>
+</html>
