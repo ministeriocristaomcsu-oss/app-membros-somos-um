@@ -1965,12 +1965,14 @@ const IDADE_MIN_AUSENCIA = 12; // crianças vêm com os pais: não entram no avi
 async function carregarPresenca() {
   const h = hoje();
   const desde = (dias) => { const d = new Date(h); d.setDate(d.getDate() - dias); return isoDe(d); };
-  const [a, u, r, c] = await Promise.all([
+  const [a, u, r, c, cel] = await Promise.all([
     sb.from('atividades').select('*').order('tipo').order('nome'),
     sb.from('ultima_presenca').select('*'),
     sb.from('presencas_resumo').select('*').gte('data', desde(180)).order('data', { ascending: false }),
     sb.from('ausencias_contatos').select('*').gte('feito_em', desde(60)).order('feito_em'),
+    sb.from('celula_membros').select('membro_id').limit(1),
   ]);
+  estado.celulasOk = !cel.error; // SQL das células já rodado?
   estado.presencaOk = !(a.error || u.error || r.error || c.error);
   if (!estado.presencaOk) return;
   estado.atividades = a.data; estado.resumo = r.data; estado.ausContatos = c.data;
@@ -2188,17 +2190,23 @@ function abrirAtividade(id, tipo) {
       <div><label for="at-dia">Dia da semana</label><select id="at-dia"><option value="">Qualquer dia</option>${DIAS_SEMANA.map((d, i) => `<option value="${i}" ${i === a.dia_semana ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
       <div><label for="at-horario">Horário</label><input id="at-horario" value="${esc(a.horario)}" placeholder="19:30"></div>
       <div><label for="at-lider">Líder</label><input id="at-lider" value="${esc(a.lider)}"></div>
+      ${estado.celulasOk ? `<div class="inteiro so-celula"><label for="at-lider-email">E-mail do líder (para ele entrar no app e ver só a célula dele)</label><input id="at-lider-email" type="email" value="${esc(a.lider_email || '')}" placeholder="lider@gmail.com"></div>` : ''}
       <div class="inteiro"><label for="at-local">Local (bairro ou casa)</label><input id="at-local" value="${esc(a.local)}"></div>
       <div class="inteiro"><label class="check"><input type="checkbox" id="at-ativa" ${a.ativa ? 'checked' : ''}> Ativo (o QR code funciona)</label></div>
     </div>
     <p class="dica">Com o dia da semana escolhido, o QR code só aceita presença nesse dia. Escolha "Qualquer dia" para células que mudam de dia.</p></div>
     <div id="at-erro" class="aviso oculto"></div>
     <div class="acoes"><button class="btn btn-pri" id="at-salvar">Salvar</button><button class="btn btn-sec" id="at-voltar">Voltar</button></div>
+    ${id && a.tipo === 'celula' ? '<div id="at-celula"></div>' : ''}
     ${id ? '<div class="acoes"><button class="btn btn-perigo" id="at-excluir">Excluir (apaga as presenças dele)</button></div>' : ''}`;
+  const mostraEmail = () => { const e = $('#at-lider-email'); if (e) e.closest('.so-celula').classList.toggle('oculto', $('#at-tipo').value !== 'celula'); };
+  $('#at-tipo').onchange = mostraEmail; mostraEmail();
+  if (id && a.tipo === 'celula') carregarCelulaAdmin(a);
   $('#at-voltar').onclick = () => mostrarAba('presenca');
   $('#at-salvar').onclick = async () => {
     const dados = { nome: $('#at-nome').value.trim(), tipo: $('#at-tipo').value, dia_semana: $('#at-dia').value === '' ? null : Number($('#at-dia').value),
       horario: $('#at-horario').value.trim(), lider: $('#at-lider').value.trim(), local: $('#at-local').value.trim(), ativa: $('#at-ativa').checked };
+    if ($('#at-lider-email') && estado.celulasOk) dados.lider_email = dados.tipo === 'celula' ? $('#at-lider-email').value.trim().toLowerCase() : '';
     if (!dados.nome) { $('#at-erro').textContent = 'Preencha o nome.'; return $('#at-erro').classList.remove('oculto'); }
     const { error } = id ? await sb.from('atividades').update(dados).eq('id', id) : await sb.from('atividades').insert(dados);
     if (error) { $('#at-erro').textContent = 'Erro ao salvar: ' + error.message; return $('#at-erro').classList.remove('oculto'); }
@@ -2214,6 +2222,43 @@ function abrirAtividade(id, tipo) {
     await carregar();
     mostrarAba('presenca');
   };
+}
+
+// ---------- Células: pessoas e relatórios (visão da secretaria) ----------
+async function carregarCelulaAdmin(a) {
+  const el = $('#at-celula'); if (!el) return;
+  const [cm, rel] = await Promise.all([
+    sb.from('celula_membros').select('membro_id').eq('atividade_id', a.id),
+    sb.from('celula_relatorios').select('*').eq('atividade_id', a.id).order('data', { ascending: false }).limit(8),
+  ]);
+  if (cm.error) { el.innerHTML = '<div class="aviso">Para ligar pessoas e o líder à célula, falta rodar o SQL das células (2026-11-28-RODAR-TUDO.sql) no Supabase.</div>'; return; }
+  const ids = new Set(cm.data.map((x) => x.membro_id));
+  const naCelula = estado.membros.filter((m) => ids.has(m.id)).sort((x, y) => x.nome.localeCompare(y.nome));
+  const fora = estado.membros.filter((m) => m.situacao === 'ativo' && !ids.has(m.id)).sort((x, y) => x.nome.localeCompare(y.nome));
+  const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  el.innerHTML = `
+    <h2>Pessoas da célula (${naCelula.length})</h2>
+    <div class="card">
+      ${a.lider_email ? `<p class="dica" style="margin-top:0">O líder entra em <b>${esc(new URL('index.html', location.href).host)}</b> com <b>${esc(a.lider_email)}</b> ("Primeiro acesso" na primeira vez) e cai direto na página da célula.</p>` : '<p class="dica" style="margin-top:0">Preencha o e-mail do líder acima para ele ter acesso à célula.</p>'}
+      ${naCelula.map((m) => `<div class="linha" style="margin-top:8px">${avatar(m)}<div class="info"><div class="nome">${esc(m.nome)}</div></div><button class="btn btn-sec" data-cel-tirar="${m.id}">Tirar</button></div>`).join('') || '<p class="dica">Ninguém ainda.</p>'}
+      <div class="barra" style="margin:12px 0 0"><select id="cel-add"><option value="">+ Colocar pessoa na célula…</option>${fora.map((m) => `<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></div>
+    </div>
+    <h2>Relatórios do líder</h2>
+    ${rel.error ? '' : rel.data.map((r) => `<div class="card"><div class="nome">${fmtIso(r.data)}</div>
+      <div class="sub">👥 ${r.visitantes} visitante(s) · ✝️ ${r.decisoes} decisão(ões) · 💰 ${brl(r.oferta)}</div>
+      ${r.observacoes ? `<div style="white-space:pre-wrap;margin-top:6px">${esc(r.observacoes)}</div>` : ''}
+      ${r.pedidos_oracao ? `<div class="sub" style="white-space:pre-wrap;margin-top:6px">🙏 ${esc(r.pedidos_oracao)}</div>` : ''}</div>`).join('') || '<div class="card vazio">Nenhum relatório ainda.</div>'}`;
+  $('#cel-add').onchange = async (e) => {
+    if (!e.target.value) return;
+    const { error } = await sb.from('celula_membros').insert({ atividade_id: a.id, membro_id: e.target.value });
+    if (error && error.code !== '23505') return toast('Erro: ' + error.message);
+    carregarCelulaAdmin(a);
+  };
+  el.querySelectorAll('[data-cel-tirar]').forEach((b) => (b.onclick = async () => {
+    const { error } = await sb.from('celula_membros').delete().eq('atividade_id', a.id).eq('membro_id', b.dataset.celTirar);
+    if (error) return toast('Erro: ' + error.message);
+    carregarCelulaAdmin(a);
+  }));
 }
 
 // ---------- Envio pelo WhatsApp ----------
@@ -2452,6 +2497,10 @@ async function mostrarTela(logado, sessao) {
     estado.email = (sessao?.user?.email || (await sb.auth.getUser()).data.user?.email || '').toLowerCase();
     const { data } = await sb.from('usuarios_autorizados').select('*').eq('email', estado.email);
     liberado = !!data?.length; estado.souAdmin = !!data?.[0]?.administrador; estado.souTesoureiro = !!data?.[0]?.tesoureiro;
+    if (!liberado) { // Líder de célula (sem acesso geral): vai para a página da célula dele
+      const cel = await sb.from('atividades').select('id').eq('tipo', 'celula').eq('lider_email', estado.email).limit(1);
+      if (cel.data?.length) { location.href = 'lider.html'; return; }
+    }
     ['#nav-tesouraria', '#mais-tesouraria'].forEach((b) => $(b).classList.toggle('oculto', !estado.souTesoureiro));
     $('#sem-acesso-email').textContent = estado.email;
   }

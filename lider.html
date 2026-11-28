@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minha célula · Somos Um</title>
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; --wa: #1f9d55; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333; --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #111; color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 17px; margin: 0; }
+  header h1 small { display: block; font-size: 11px; font-weight: 600; color: #ff5a5f; text-transform: uppercase; letter-spacing: .08em; margin-top: 2px; }
+  header button { background: none; border: 1px solid #555; color: #ddd; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  main { max-width: 600px; margin: 0 auto; padding: 16px 16px 80px; }
+  h2 { font-size: 14px; margin: 22px 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .linha { display: flex; align-items: center; gap: 12px; }
+  .info { flex: 1; min-width: 0; }
+  .nome { font-weight: 600; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; background: #111; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+  .btn { border: 0; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; text-decoration: none; display: inline-block; text-align: center; }
+  .btn-pri { background: var(--red); color: #fff; } .btn-sec { background: transparent; color: var(--ink); border: 1px solid var(--line); } .btn-wa { background: var(--wa); color: #fff; }
+  .acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; } .acoes .btn { flex: 1; }
+  input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; background: var(--card); color: var(--ink); font-family: inherit; }
+  textarea { min-height: 70px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .grade { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 10px; }
+  .presente { border-color: var(--green); background: var(--green-soft); }
+  .ok { background: var(--green-soft); color: var(--green); border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--red-soft); color: var(--red); font-weight: 600; }
+  .vazio { color: var(--muted); text-align: center; padding: 20px 8px; }
+  .aviso { background: var(--red-soft); color: var(--red); border-radius: 8px; padding: 10px; font-size: 14px; }
+  .clicavel { cursor: pointer; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; display: none; z-index: 20; max-width: 90vw; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Minha célula<small>Ministério Cristão Somos Um</small></h1>
+  <button id="sair" hidden>Sair</button>
+</header>
+<main id="tela"><div class="card vazio">Carregando…</div></main>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// Página do líder de célula. Entra com o mesmo login do app (index.html); o banco só mostra a célula dele.
+const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 2600); }
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const deIso = (s) => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };
+const hoje = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const iniciais = (n) => { const t = String(n || '').trim().split(/\s+/); return ((t[0] || '')[0] || '') + (t.length > 1 ? t[t.length - 1][0] : ''); };
+const primeiro = (n) => String(n || '').trim().split(/\s+/)[0];
+function telWa(t) { let d = String(t || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (!d.startsWith('55')) d = '55' + d; return d; }
+function ultimoDia(c) { const d = hoje(); if (c.dia_semana != null) d.setDate(d.getDate() - ((d.getDay() - c.dia_semana + 7) % 7)); return iso(d); }
+
+const st = { email: '', celulas: [], cel: null, data: null, membros: [], presencas: [], relatorio: null, busca: [], erro: null };
+
+async function iniciar(sessao) {
+  if (!sessao) {
+    $('#tela').innerHTML = `<div class="card" style="text-align:center"><div style="font-size:40px">🏠</div><p><b>Área do líder de célula</b></p>
+      <p class="sub">Entre com o seu e-mail e senha na tela de entrada do app. Primeira vez? Use "Primeiro acesso" com o e-mail que a secretaria cadastrou na sua célula.</p>
+      <div class="acoes"><a class="btn btn-pri" href="index.html">Ir para a entrada</a></div></div>`;
+    return;
+  }
+  st.email = (sessao.user?.email || '').toLowerCase();
+  $('#sair').hidden = false;
+  const { data, error } = await sb.from('atividades').select('*').eq('tipo', 'celula').eq('ativa', true).order('nome');
+  st.celulas = (data || []).filter((c) => (c.lider_email || '').toLowerCase() === st.email);
+  if (error || !st.celulas.length) {
+    $('#tela').innerHTML = `<div class="card" style="text-align:center"><div style="font-size:40px">🔒</div>
+      <p><b>Nenhuma célula ligada a este e-mail.</b></p><p class="sub">${esc(st.email)}</p>
+      <p class="sub">Peça para a secretaria colocar este e-mail como "e-mail do líder" na sua célula (app → Presença → Editar a célula). Depois é só abrir esta página de novo.</p></div>`;
+    return;
+  }
+  await abrirCelula(st.celulas[0].id);
+}
+
+async function abrirCelula(id, data) {
+  st.cel = st.celulas.find((c) => c.id === id);
+  st.data = data || ultimoDia(st.cel);
+  const [cm, p, r] = await Promise.all([
+    sb.from('celula_membros').select('membro_id').eq('atividade_id', id),
+    sb.from('presencas').select('*').eq('atividade_id', id).eq('data', st.data),
+    sb.from('celula_relatorios').select('*').eq('atividade_id', id).eq('data', st.data),
+  ]);
+  st.erro = cm.error || p.error || r.error;
+  const ids = (cm.data || []).map((x) => x.membro_id);
+  const m = ids.length ? await sb.from('membros').select('id,nome,telefone,nascimento,situacao').in('id', ids).order('nome') : { data: [] };
+  st.membros = (m.data || []).filter((x) => x.situacao !== 'inativo');
+  st.presencas = p.data || [];
+  st.relatorio = (r.data || [])[0] || null;
+  render();
+}
+
+function render() {
+  const c = st.cel;
+  if (st.erro) { $('#tela').innerHTML = `<div class="aviso">Erro ao carregar: ${esc(st.erro.message)}</div>`; return; }
+  const presentes = new Set(st.presencas.map((p) => p.membro_id).filter(Boolean));
+  const mesAtual = hoje().getMonth();
+  const aniversariantes = st.membros.filter((m) => m.nascimento && deIso(m.nascimento).getMonth() === mesAtual)
+    .sort((a, b) => deIso(a.nascimento).getDate() - deIso(b.nascimento).getDate());
+  const r = st.relatorio || {};
+  const link = new URL('presenca.html?c=' + encodeURIComponent(c.codigo), location.href).href;
+  $('#tela').innerHTML = `
+    ${st.celulas.length > 1 ? `<select id="cel">${st.celulas.map((x) => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>` : ''}
+    <div class="card" style="background:#111;color:#fff;border-color:#111;margin-top:${st.celulas.length > 1 ? 10 : 0}px">
+      <div style="font-size:19px;font-weight:700">${esc(c.nome)}</div>
+      <div style="opacity:.8;font-size:14px;margin-top:4px">${c.dia_semana != null ? DIAS[c.dia_semana] : 'Dia livre'}${c.horario ? ' · ' + esc(c.horario) : ''}${c.local ? ' · ' + esc(c.local) : ''}</div>
+      <div style="opacity:.8;font-size:14px;margin-top:2px">${st.membros.length} ${st.membros.length === 1 ? 'pessoa' : 'pessoas'} na célula</div>
+    </div>
+
+    <h2>Encontro</h2>
+    <div class="card"><label for="data" style="margin-top:0">Dia do encontro</label><input id="data" type="date" value="${st.data}" max="${iso(hoje())}">
+      <p class="nome" style="margin:12px 0 0">✅ ${presentes.size} ${presentes.size === 1 ? 'presente' : 'presentes'}${st.presencas.some((p) => !p.membro_id) ? ` + ${st.presencas.filter((p) => !p.membro_id).length} pelo QR sem cadastro` : ''}</p>
+      <p class="sub">Toque em cada pessoa para marcar quem veio. Ou deixe o QR code na mesa e cada um marca pelo celular.</p>
+      <div class="acoes"><a class="btn btn-sec" href="cartaz-presenca.html?c=${encodeURIComponent(c.codigo)}" target="_blank">QR code da célula</a><button class="btn btn-sec" id="copiar-qr">Copiar link do QR</button></div>
+    </div>
+    ${st.membros.map((m) => `<div class="card linha clicavel ${presentes.has(m.id) ? 'presente' : ''}" data-marcar="${m.id}">
+      <div class="avatar">${esc(iniciais(m.nome))}</div><div class="info"><div class="nome">${esc(m.nome)}</div></div>
+      ${presentes.has(m.id) ? '<span class="ok">✓ Veio</span>' : '<span class="btn btn-sec">Marcar</span>'}</div>`).join('') || '<div class="card vazio">Ninguém na célula ainda. Adicione as pessoas lá embaixo, em "Pessoas da célula".</div>'}
+
+    <h2>Relatório do encontro</h2>
+    <div class="card">
+      <div class="grade">
+        <div><label for="r-vis">Visitantes</label><input id="r-vis" type="number" min="0" inputmode="numeric" value="${r.visitantes ?? 0}"></div>
+        <div><label for="r-dec">Aceitaram Jesus</label><input id="r-dec" type="number" min="0" inputmode="numeric" value="${r.decisoes ?? 0}"></div>
+        <div><label for="r-ofe">Oferta (R$)</label><input id="r-ofe" inputmode="decimal" value="${r.oferta ? Number(r.oferta).toFixed(2).replace('.', ',') : ''}" placeholder="0,00"></div>
+      </div>
+      <label for="r-obs">Como foi o encontro?</label><textarea id="r-obs" maxlength="2000" placeholder="Tema, testemunhos, quem precisa de visita…">${esc(r.observacoes || '')}</textarea>
+      <label for="r-ora">Pedidos de oração</label><textarea id="r-ora" maxlength="2000">${esc(r.pedidos_oracao || '')}</textarea>
+      <div class="acoes"><button class="btn btn-pri" id="r-salvar">${st.relatorio ? 'Atualizar relatório' : 'Enviar relatório'}</button></div>
+      ${st.relatorio ? `<p class="sub" style="margin-top:8px">Enviado em ${new Date(st.relatorio.atualizado_em || st.relatorio.criado_em).toLocaleString('pt-BR')}.</p>` : ''}
+    </div>
+
+    ${aniversariantes.length ? `<h2>Aniversariantes de ${MESES[mesAtual]} 🎉</h2>
+    ${aniversariantes.map((m) => `<div class="card linha"><div class="avatar">${deIso(m.nascimento).getDate()}</div><div class="info"><div class="nome">${esc(m.nome)}</div></div>
+      ${telWa(m.telefone) ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${telWa(m.telefone)}?text=${encodeURIComponent(`Feliz aniversário, ${primeiro(m.nome)}! 🎉 Que Deus abençoe a sua vida. Com carinho, ${c.nome}.`)}">Parabéns</a>` : ''}</div>`).join('')}` : ''}
+
+    <h2>Pessoas da célula</h2>
+    ${st.membros.map((m) => `<div class="card linha"><div class="avatar">${esc(iniciais(m.nome))}</div><div class="info"><div class="nome">${esc(m.nome)}</div>
+      <div class="sub">${m.nascimento ? '🎂 ' + deIso(m.nascimento).getDate() + ' de ' + MESES[deIso(m.nascimento).getMonth()] : ''}</div></div>
+      ${telWa(m.telefone) ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${telWa(m.telefone)}">WhatsApp</a>` : ''}
+      <button class="btn btn-sec" data-tirar="${m.id}" aria-label="Tirar da célula">✕</button></div>`).join('')}
+    <div class="card"><label for="busca" style="margin-top:0">Adicionar pessoa (cadastrada na igreja)</label>
+      <input id="busca" placeholder="Digite pelo menos 3 letras do nome" autocomplete="off">
+      <div id="resultados"></div>
+      <p class="sub">Não achou? A pessoa ainda não tem cadastro: peça para ela preencher o cadastro da igreja, ou avise a secretaria.</p></div>`;
+
+  if ($('#cel')) $('#cel').onchange = () => abrirCelula($('#cel').value);
+  $('#data').onchange = () => $('#data').value && abrirCelula(c.id, $('#data').value);
+  $('#copiar-qr').onclick = () => navigator.clipboard.writeText(link).then(() => toast('Link copiado. Mande no grupo da célula.'), () => toast(link));
+  document.querySelectorAll('[data-marcar]').forEach((b) => (b.onclick = () => marcar(b.dataset.marcar)));
+  document.querySelectorAll('[data-tirar]').forEach((b) => (b.onclick = () => tirar(b.dataset.tirar)));
+  $('#r-salvar').onclick = salvarRelatorio;
+  let t; $('#busca').oninput = () => { clearTimeout(t); t = setTimeout(buscar, 300); };
+}
+
+async function marcar(id) {
+  const ja = st.presencas.find((p) => p.membro_id === id);
+  if (ja) {
+    const { error } = await sb.from('presencas').delete().eq('id', ja.id);
+    if (error) return toast('Erro: ' + error.message);
+    st.presencas = st.presencas.filter((p) => p.id !== ja.id);
+  } else {
+    const { data, error } = await sb.from('presencas').insert({ atividade_id: st.cel.id, data: st.data, membro_id: id, origem: 'chamada', registrado_por: st.email }).select().single();
+    if (error && error.code !== '23505') return toast('Erro: ' + error.message);
+    if (data) st.presencas.push(data);
+  }
+  render();
+}
+
+async function salvarRelatorio() {
+  const n = (id) => Math.max(0, Math.min(200, parseInt($(id).value, 10) || 0));
+  const oferta = Math.max(0, Math.round(parseFloat(($('#r-ofe').value || '0').replace(/\./g, '').replace(',', '.')) * 100) / 100 || 0);
+  const dados = { atividade_id: st.cel.id, data: st.data, visitantes: n('#r-vis'), decisoes: n('#r-dec'), oferta,
+    observacoes: $('#r-obs').value.trim().slice(0, 2000), pedidos_oracao: $('#r-ora').value.trim().slice(0, 2000), enviado_por: st.email, atualizado_em: new Date().toISOString() };
+  const { data, error } = await sb.from('celula_relatorios').upsert(dados, { onConflict: 'atividade_id,data' }).select().single();
+  if (error) return toast('Erro ao enviar: ' + error.message);
+  st.relatorio = data || dados; toast('Relatório enviado. Obrigado, líder! 🙌'); render();
+}
+
+async function buscar() {
+  const termo = $('#busca').value.trim();
+  if (termo.length < 3) { $('#resultados').innerHTML = ''; return; }
+  const { data, error } = await sb.rpc('celula_buscar_membro', { p_atividade: st.cel.id, p_nome: termo });
+  if (error) { $('#resultados').innerHTML = `<p class="sub">Erro: ${esc(error.message)}</p>`; return; }
+  const ja = new Set(st.membros.map((m) => m.id));
+  $('#resultados').innerHTML = (data || []).map((p) => `<div class="linha" style="margin-top:10px"><div class="info">${esc(p.nome)}</div>
+    ${ja.has(p.id) ? '<span class="sub">já está</span>' : `<button class="btn btn-sec" data-add="${p.id}">Adicionar</button>`}</div>`).join('') || '<p class="sub">Ninguém com esse nome.</p>';
+  document.querySelectorAll('[data-add]').forEach((b) => (b.onclick = async () => {
+    const { error: e } = await sb.from('celula_membros').insert({ atividade_id: st.cel.id, membro_id: b.dataset.add });
+    if (e && e.code !== '23505') return toast('Erro: ' + e.message);
+    toast('Adicionado à célula.'); abrirCelula(st.cel.id, st.data);
+  }));
+}
+
+async function tirar(id) {
+  const m = st.membros.find((x) => x.id === id);
+  if (!confirm(`Tirar ${m ? m.nome : 'esta pessoa'} da célula? O cadastro na igreja continua.`)) return;
+  const { error } = await sb.from('celula_membros').delete().eq('atividade_id', st.cel.id).eq('membro_id', id);
+  if (error) return toast('Erro: ' + error.message);
+  abrirCelula(st.cel.id, st.data);
+}
+
+$('#sair').onclick = async () => { await sb.auth.signOut(); location.href = 'index.html'; };
+sb.auth.getSession().then(({ data }) => iniciar(data.session));
+</script>
+</body>
+</html>
