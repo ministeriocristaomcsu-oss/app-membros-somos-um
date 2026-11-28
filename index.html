@@ -516,6 +516,7 @@ function renderMembros() {
   const busca = ($('#mb-busca')?.value || '').toLowerCase();
   const filtro = $('#mb-filtro')?.value || 'ativo';
   if (filtro === 'incompletos') return renderMutirao(busca);
+  if (filtro === 'minha') return renderEnvioMinha(busca);
   const lista = estado.membros.filter((m) => (filtro === 'todos' || m.situacao === filtro) && (!busca || m.nome.toLowerCase().includes(busca) || (m.telefone || '').includes(busca)));
   const foco = document.activeElement?.id;
   $('#aba-membros').innerHTML = `
@@ -525,7 +526,8 @@ function renderMembros() {
       <option value="ativo" ${filtro === 'ativo' ? 'selected' : ''}>Ativos</option>
       <option value="inativo" ${filtro === 'inativo' ? 'selected' : ''}>Inativos</option>
       <option value="todos" ${filtro === 'todos' ? 'selected' : ''}>Todos</option>
-      <option value="incompletos">🧩 Mutirão: cadastros incompletos</option></select>
+      <option value="incompletos">🧩 Mutirão: cadastros incompletos</option>
+      <option value="minha">📱 Enviar o link "Minha Somos Um"</option></select>
       <a class="btn btn-sec" href="listagem.html">📋 Listagem</a>
       <button class="btn btn-sec" id="mb-importar">Importar planilha</button></div>
     <p class="dica">${lista.length} ${lista.length === 1 ? 'pessoa' : 'pessoas'}</p>
@@ -590,6 +592,40 @@ function renderMutirao(busca) {
     const m = estado.membros.find((x) => x.id === b.dataset.mutPedir);
     pedirDados(m); mutMarcar(m.id); renderMutirao(busca);
   }));
+  if (foco === 'mb-busca') { const i = $('#mb-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
+// ---------- Minha Somos Um (página pessoal do membro) ----------
+const LINK_MINHA = new URL('minha.html', location.href).href;
+function textoMinha(m) {
+  return `Olá, ${primeiroNome(m.nome)}! 🙌 Este é o seu link pessoal da *Minha Somos Um*: suas escalas, a agenda da semana, o Pix da igreja e o pedido de oração, tudo num lugar só. Salve na tela inicial do celular: ${LINK_MINHA}?p=${m.id}\n\nO link é só seu, não compartilhe. Ministério Cristão Somos Um ❤️`;
+}
+function enviarMinha(m) { window.open(`https://wa.me/${telefoneWa(m.telefone)}?text=${encodeURIComponent(textoMinha(m))}`, '_blank'); minhaMarcar(m.id); }
+function minhaLer() { try { return JSON.parse(localStorage.getItem('minha_enviados') || '{}'); } catch (e) { return {}; } }
+function minhaMarcar(id) { const m = minhaLer(); m[id] = new Date().toISOString(); try { localStorage.setItem('minha_enviados', JSON.stringify(m)); } catch (e) { /* sem localStorage */ } }
+function renderEnvioMinha(busca) {
+  const foco = document.activeElement?.id;
+  const env = minhaLer();
+  const lista = estado.membros.filter((m) => m.situacao === 'ativo' && telefoneWa(m.telefone) && (idade(m) ?? 99) >= 12 && (!busca || m.nome.toLowerCase().includes(busca)))
+    .sort((a, b) => !!env[a.id] - !!env[b.id] || a.nome.localeCompare(b.nome));
+  const feitos = lista.filter((m) => env[m.id]).length;
+  $('#aba-membros').innerHTML = `
+    <div class="barra"><input id="mb-busca" placeholder="Buscar por nome" value="${esc(busca)}"></div>
+    <div class="barra"><select id="mb-filtro">
+      <option value="ativo">Ativos</option><option value="inativo">Inativos</option><option value="todos">Todos</option>
+      <option value="incompletos">🧩 Mutirão: cadastros incompletos</option>
+      <option value="minha" selected>📱 Enviar o link "Minha Somos Um"</option></select></div>
+    <div class="card">
+      <div class="nome">📱 Minha Somos Um</div>
+      <p class="dica" style="margin:6px 0">Cada membro tem uma página só dele, sem senha: as escalas dele, a agenda da semana, o Pix, o pedido de oração e o aviso do que falta no cadastro. Toque em <b>Enviar</b> para mandar o link pessoal pelo WhatsApp.</p>
+      <p class="dica" style="margin:0">Enviados deste celular: <b>${feitos}</b> de ${lista.length}. <a href="minha.html" target="_blank">Ver como fica</a></p>
+    </div>
+    ${lista.map((m) => `<div class="card linha clicavel" data-editar="${m.id}">${avatar(m)}<div class="info"><div class="nome">${esc(m.nome)}</div>
+      ${env[m.id] ? `<div class="sub" style="color:var(--green)">✓ enviado em ${new Date(env[m.id]).toLocaleDateString('pt-BR')}</div>` : `<div class="sub">${esc(m.telefone)}</div>`}</div>
+      <button class="btn ${env[m.id] ? 'btn-sec' : 'btn-wa'}" data-minha-enviar="${m.id}">${env[m.id] ? 'De novo' : 'Enviar'}</button></div>`).join('') || '<div class="card vazio">Ninguém encontrado.</div>'}`;
+  $('#mb-busca').oninput = renderMembros;
+  $('#mb-filtro').onchange = renderMembros;
+  document.querySelectorAll('[data-minha-enviar]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); enviarMinha(estado.membros.find((x) => x.id === b.dataset.minhaEnviar)); renderEnvioMinha(busca); }));
   if (foco === 'mb-busca') { const i = $('#mb-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 
@@ -717,6 +753,7 @@ function abrirForm(id, novo = {}) {
       <div class="sub">${esc(faltando(m).join(', '))}</div>
       ${telefoneWa(m.telefone) ? '<div class="acoes"><button class="btn btn-wa" id="f-pedir">📲 Pedir ao membro pelo WhatsApp</button></div>' : '<p class="dica">Sem WhatsApp cadastrado para mandar o pedido.</p>'}
     </div>` : ''}
+    ${id && telefoneWa(m.telefone) ? `<div class="acoes" style="margin:0 0 10px"><button class="btn btn-sec" id="f-minha">📱 Enviar o link "Minha Somos Um"</button></div>` : ''}
     <div class="card foto-bloco">
       <div id="f-foto-prev">${avatar(m.nome ? m : { nome: '?' }, 'grande')}</div>
       <input type="file" id="f-foto" accept="image/*" class="oculto">
@@ -853,6 +890,7 @@ function abrirForm(id, novo = {}) {
   $('#f-salvar').onclick = () => salvarMembro(id);
   if (id) $('#f-excluir').onclick = () => excluirMembro(id);
   if ($('#f-pedir')) $('#f-pedir').onclick = () => pedirDados(m);
+  if ($('#f-minha')) $('#f-minha').onclick = () => { enviarMinha(m); toast('Link marcado como enviado.'); };
   window.scrollTo(0, 0);
 }
 
