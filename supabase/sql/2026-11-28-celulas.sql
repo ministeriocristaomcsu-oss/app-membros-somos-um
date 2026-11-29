@@ -78,3 +78,7 @@ create policy "lider ve membros da celula" on public.membros for select to authe
 
 grant select, insert, update, delete on public.celula_membros, public.celula_relatorios to authenticated;
 create index if not exists celula_relatorios_ativ_idx on public.celula_relatorios (atividade_id, data desc);
+
+-- 2026-11-29: o Supabase dá EXECUTE ao anon por padrão; quem não tem login não precisa destas funções.
+revoke execute on function public.celula_buscar_membro(uuid, text) from anon;
+revoke execute on function public.usuario_lider_celula(uuid) from anon;
