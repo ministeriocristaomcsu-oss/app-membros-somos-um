@@ -120,8 +120,8 @@
     </div>
     <div class="card foto" data-c="foto">
       <div id="foto-prev"><div class="vazia">📷</div></div>
-      <input type="file" id="foto" accept="image/*" class="oculto">
-      <button type="button" class="btn-sec" id="foto-escolher">Colocar minha foto *</button>
+      <p style="margin:0 0 10px"><b id="foto-titulo">Sua foto *</b></p>
+      <div id="foto-botoes"></div>
       <p class="dica" style="margin:6px 0">A foto é obrigatória: ela fica só no cadastro interno da igreja, para os pastores e a secretaria reconhecerem você.</p>
       <label class="check" style="text-align:left"><input type="checkbox" id="consentimento_imagem"> Autorizo o uso da minha foto no cadastro da igreja.</label>
     </div>
@@ -150,6 +150,7 @@
   </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="foto.js?v=20261129"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);
@@ -170,7 +171,7 @@ if (parcial) {
   if (campos.includes('casamento')) { $('#estado_civil').value = 'casado'; $('#casal').classList.remove('oculto'); }
   const lista = campos.map((c) => NOMES[c]);
   $('#saudacao').textContent = `Olá, ${params.get('nome').split(' ')[0]}! 👋 Seu cadastro está quase completo. Falta só: ${lista.length > 1 ? lista.slice(0, -1).join(', ') + ' e ' + lista.at(-1) : lista[0]}.`;
-  $('#foto-escolher').textContent = 'Colocar minha foto';
+  $('#foto-titulo').textContent = 'Sua foto';
   document.querySelectorAll('[data-c="cpf"] label, [data-c="rg"] label').forEach((l) => (l.textContent += ' *'));
 }
 
@@ -197,23 +198,15 @@ $('#cep').onblur = async () => {
 };
 $('#cpf').onblur = () => { const d = $('#cpf').value.replace(/\D/g, ''); if (d.length === 11) $('#cpf').value = fmtCpf(d); };
 
-// Foto: reduzida no próprio celular antes de enviar
+// Foto: câmera ou galeria, reduzida no próprio celular antes de enviar (foto.js)
 let foto = null;
-async function reduzirFoto(arquivo, lado = 512) {
-  const img = await createImageBitmap(arquivo);
-  const k = Math.min(1, lado / Math.max(img.width, img.height));
-  const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-  return new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.82));
-}
-$('#foto-escolher').onclick = () => $('#foto').click();
-$('#foto').onchange = async (ev) => {
-  const arq = ev.target.files[0]; if (!arq) return;
-  try { foto = await reduzirFoto(arq); } catch { foto = null; return; }
+montarBotoesFoto('#foto-botoes', { camera: 'user', aoEscolher: (b) => {
+  foto = b;
   $('#foto-prev').innerHTML = `<img src="${URL.createObjectURL(foto)}" alt="">`;
-  $('#foto-escolher').textContent = 'Trocar foto';
+  $('#foto-titulo').textContent = 'Foto escolhida ✓ (pode trocar)';
   $('#consentimento_imagem').checked = true;
-};
+} });
+const rasc = rascunhoFormulario('#formulario');
 
 $('#enviar').onclick = async () => {
   const v = (id) => $('#' + id).value.trim();
@@ -230,7 +223,7 @@ $('#enviar').onclick = async () => {
   if (parcial && pede('cpf') && !cpf) erros.push('Preencha o CPF.');
   if (parcial && pede('rg') && !v('rg')) erros.push('Preencha o RG.');
   if (cpf && !cpfValido(cpf)) erros.push('O CPF não está correto. Confira os números.');
-  if (pede('foto') && !foto) erros.push('A foto é obrigatória. Toque em "Colocar minha foto" para tirar ou escolher uma.');
+  if (pede('foto') && !foto) erros.push('A foto é obrigatória. Toque em "Tirar foto" ou "Da galeria".');
   const imagem = document.querySelector('input[name=imagem]:checked')?.value;
   if (pede('imagem') && !imagem) erros.push('Responda se autoriza o uso da sua imagem em fotos, vídeos e lives.');
   if (pede('lgpd') && !$('#lgpd').checked) erros.push('Para enviar, marque a autorização da LGPD.');
@@ -270,6 +263,7 @@ $('#enviar').onclick = async () => {
     return;
   }
   if ((pede('cpf') && cpf) || (pede('rg') && v('rg'))) await sb.from('atualizacoes_documentos').insert({ pedido_id: id, cpf: pede('cpf') && cpf ? fmtCpf(cpf) : '', rg: pede('rg') ? v('rg') : '' });
+  rasc.apagar();
   $('#formulario').classList.add('oculto');
   $('#sucesso').classList.remove('oculto');
   window.scrollTo(0, 0);
