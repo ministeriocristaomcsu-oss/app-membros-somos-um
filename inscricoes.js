@@ -1,7 +1,7 @@
 // Inscrições em eventos (ex.: Jantar de encerramento): aba "Inscrições" do app.
 // O público se inscreve pela página inscricao.html?e=<codigo> (sem login).
 // Usa do index.html: sb, estado, $, esc, toast, telefoneWa.
-const ins = { eventos: null, lista: [], erro: null, atual: null, busca: '', aberto: null, editando: false };
+const ins = { eventos: null, lista: [], erro: null, atual: null, busca: '', filtroPago: 'todos', aberto: null, editando: false };
 const insLink = (cod) => new URL('inscricao.html?e=' + encodeURIComponent(cod), location.href).href;
 const insTz = { timeZone: 'America/Sao_Paulo' };
 // prazo guardado como 00:00 do dia seguinte; na tela mostramos o último dia
@@ -30,7 +30,9 @@ function insTotais(lista) {
   const pessoas = lista.reduce((s, i) => s + insPessoas(i), 0);
   const criancas = lista.reduce((s, i) => s + insCriancas(i), 0);
   const valor = lista.reduce((s, i) => s + (eventoValor(i.evento, insPessoas(i)) || 0), 0);
-  return { inscricoes: lista.length, pessoas, criancas, adultos: pessoas - criancas, valor };
+  const pagos = lista.filter((i) => i.pago);
+  const recebido = pagos.reduce((s, i) => s + (eventoValor(i.evento, insPessoas(i)) || 0), 0);
+  return { inscricoes: lista.length, pessoas, criancas, adultos: pessoas - criancas, valor, pagos: pagos.length, recebido, falta: valor - recebido };
 }
 
 function renderInscricoes() {
@@ -49,7 +51,8 @@ function renderInscricoes() {
   const porTel = {};
   ins.lista.forEach((i) => { const n = telefoneWa(i.telefone); if (n) porTel[n] = (porTel[n] || 0) + 1; });
   const b = ins.busca.toLowerCase();
-  const lista = ins.lista.filter((i) => !b || [i.nome, i.telefone, ...(i.acompanhantes || []).map((a) => a.nome)].join(' ').toLowerCase().includes(b));
+  const temPago = ins.lista.length === 0 || 'pago' in ins.lista[0];
+  const lista = ins.lista.filter((i) => (ins.filtroPago === 'todos' || (ins.filtroPago === 'pagos') === !!i.pago)).filter((i) => !b || [i.nome, i.telefone, ...(i.acompanhantes || []).map((a) => a.nome)].join(' ').toLowerCase().includes(b));
 
   el.innerHTML = `
     <h2>Inscrições</h2>
@@ -76,13 +79,15 @@ function renderInscricoes() {
         <div><div class="nome" style="font-size:24px">${t.criancas}</div><div class="sub">crianças</div></div>
         <div><div class="nome" style="font-size:24px">${t.inscricoes}</div><div class="sub">inscrições</div></div>
       </div>
-      ${t.valor ? `<div class="sub" style="text-align:center;margin-top:10px">💰 Valor previsto das inscrições: <b>${reais(t.valor)}</b></div>` : ''}
+      ${t.valor ? `<div class="sub" style="text-align:center;margin-top:10px">💰 Valor previsto: <b>${reais(t.valor)}</b>${temPago ? `<br>✅ Recebido: <b>${reais(t.recebido)}</b> (${t.pagos} ${t.pagos === 1 ? 'família' : 'famílias'}) · ⏳ Falta receber: <b>${reais(t.falta)}</b>` : ''}</div>` : ''}
+      ${!temPago ? '<div class="aviso" style="margin-top:10px">Para marcar quem pagou, falta rodar uma vez o arquivo 2026-11-30-inscricoes-pago.sql no Supabase (SQL Editor).</div>' : ''}
       <div class="acoes">
         <button class="btn btn-pri" id="ins-imprimir" ${ins.lista.length ? '' : 'disabled'}>Imprimir lista</button>
         <button class="btn btn-sec" id="ins-planilha" ${ins.lista.length ? '' : 'disabled'}>Baixar planilha</button>
         <button class="btn btn-sec" id="ins-texto" ${ins.lista.length ? '' : 'disabled'}>Copiar lista</button>
       </div>
     </div>
+    ${temPago && ins.lista.length ? `<div class="barra">${[['todos', `Todos (${t.inscricoes})`], ['faltam', `Falta pagar (${t.inscricoes - t.pagos})`], ['pagos', `Pagaram (${t.pagos})`]].map(([k, tx]) => `<button class="btn ${ins.filtroPago === k ? 'btn-pri' : 'btn-sec'}" style="flex:1;min-width:0;padding:9px 4px;font-size:13px" data-ins-filtro="${k}">${tx}</button>`).join('')}</div>` : ''}
     ${ins.lista.length > 5 ? `<div class="barra"><input id="ins-busca" placeholder="Procurar nome..." value="${esc(ins.busca)}"></div>` : ''}
     ${lista.map((i, k) => insCard(i, ins.lista.indexOf(i) + 1, porTel)).join('') || `<div class="card vazio">${ins.lista.length ? 'Ninguém com esse nome.' : 'Ainda não há inscrições. Mande o link no WhatsApp!'}</div>`}
     <div class="acoes"><button class="btn btn-sec" id="ins-novo-evento">+ Criar outro evento com inscrição</button></div>`;
@@ -114,8 +119,17 @@ function renderInscricoes() {
     const txt = `*${ev.titulo}* · ${t.pessoas} pessoas (${t.adultos} adultos, ${t.criancas} crianças)\n\n` + ins.lista.map((i, k) => `${k + 1}. ${i.nome}${(i.acompanhantes || []).length ? ' + ' + i.acompanhantes.map((a) => a.nome + (a.crianca ? ' (criança)' : '')).join(', ') : ''} (${insPessoas(i)})`).join('\n') + (t.valor ? `\n\nValor previsto: ${reais(t.valor)}` : '');
     navigator.clipboard.writeText(txt).then(() => toast('Lista copiada.'), () => toast('Não foi possível copiar.'));
   };
+  el.querySelectorAll('[data-ins-filtro]').forEach((bt) => (bt.onclick = () => { ins.filtroPago = bt.dataset.insFiltro; renderInscricoes(); }));
   el.querySelectorAll('[data-ins]').forEach((card) => {
     const i = ins.lista.find((x) => x.id === card.dataset.ins);
+    const pg = card.querySelector('[data-ins-pago]');
+    if (pg) pg.onclick = async () => {
+      if (i.pago && !confirm(`Desmarcar o pagamento de ${i.nome}?`)) return;
+      const campos = { pago: !i.pago, pago_em: i.pago ? null : new Date().toISOString() };
+      const { error } = await sb.from('inscricoes_evento').update(campos).eq('id', i.id);
+      if (error) return toast(/pago/.test(error.message) ? 'Falta rodar o arquivo 2026-11-30-inscricoes-pago.sql no Supabase.' : 'Erro: ' + error.message);
+      Object.assign(i, campos); renderInscricoes(); toast(campos.pago ? `✅ ${i.nome}: pagamento marcado.` : 'Pagamento desmarcado.');
+    };
     card.querySelector('[data-ins-mais]').onclick = () => { ins.aberto = ins.aberto === i.id ? null : i.id; renderInscricoes(); };
     const sv = card.querySelector('[data-ins-salvar]');
     if (sv) sv.onclick = async () => {
@@ -141,11 +155,13 @@ function insCard(i, num, porTel) {
   const aberto = ins.aberto === i.id;
   return `<div class="card" data-ins="${i.id}">
     <div class="nome">${num}. ${esc(i.nome)} <span class="sub" style="font-weight:400">· ${n} ${n === 1 ? 'pessoa' : 'pessoas'}${eventoValor(i.evento, n) ? ' · ' + reais(eventoValor(i.evento, n)) : ''}</span></div>
+    ${i.pago ? `<div style="margin:6px 0"><span class="tag" style="background:var(--green-soft);color:var(--green)">✅ Pago${i.pago_em ? ' em ' + new Date(i.pago_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' }) : ''}</span></div>` : ''}
     ${tel && porTel[tel] > 1 ? '<div style="margin:6px 0"><span class="tag">⚠️ mesmo telefone em outra inscrição</span></div>' : ''}
     ${acomp.length ? `<div class="sub" style="margin-top:4px">+ ${acomp.map((a) => esc(a.nome) + (a.crianca ? ' <i>(criança)</i>' : '')).join(', ')}</div>` : ''}
-    <div class="sub" style="margin-top:4px">${esc(i.telefone)} · ${new Date(i.criado_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' })}</div>
+    <div class="sub" style="margin-top:4px">${[esc(i.telefone), 'inscrito em ' + new Date(i.criado_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' })].filter(Boolean).join(' · ')}</div>
     ${i.observacoes ? `<div class="sub" style="margin-top:4px">📝 ${esc(i.observacoes)}</div>` : ''}
     <div class="acoes" style="margin-top:10px">
+      ${'pago' in i ? `<button class="btn ${i.pago ? 'btn-sec' : 'btn-pri'}" data-ins-pago>${i.pago ? 'Desmarcar pago' : '💰 Marcar como pago'}</button>` : ''}
       ${tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}
       <button class="btn btn-sec" data-ins-mais>${aberto ? 'Fechar' : 'Mais'}</button>
     </div>
@@ -198,7 +214,7 @@ function insLigarForm(ev) {
 }
 
 function insLinhas() {
-  return ins.lista.map((i, k) => ({ num: k + 1, nome: i.nome, telefone: i.telefone, acomp: (i.acompanhantes || []).map((a) => a.nome + (a.crianca ? ' (criança)' : '')).join(', '), pessoas: insPessoas(i), valor: eventoValor(i.evento, insPessoas(i)), criancas: insCriancas(i), obs: i.observacoes || '' }));
+  return ins.lista.map((i, k) => ({ num: k + 1, nome: i.nome, telefone: i.telefone, acomp: (i.acompanhantes || []).map((a) => a.nome + (a.crianca ? ' (criança)' : '')).join(', '), pessoas: insPessoas(i), valor: eventoValor(i.evento, insPessoas(i)), criancas: insCriancas(i), pago: !!i.pago, obs: i.observacoes || '' }));
 }
 
 function insImprimir(ev) {
@@ -207,10 +223,10 @@ function insImprimir(ev) {
     <style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0}p{margin:4px 0 14px;color:#444}
     table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee}
     td.n{text-align:center;width:1%;white-space:nowrap}.ok{width:28px}@media print{button{display:none}}</style></head><body>
-    <h1>${esc(ev.titulo)}</h1><p>${esc(ev.quando)}${ev.local ? ' · ' + esc(ev.local) : ''}<br><b>${t.pessoas} pessoas</b> (${t.adultos} adultos, ${t.criancas} crianças) em ${t.inscricoes} inscrições${t.valor ? ' · valor previsto ' + reais(t.valor) : ''}</p>
+    <h1>${esc(ev.titulo)}</h1><p>${esc(ev.quando)}${ev.local ? ' · ' + esc(ev.local) : ''}<br><b>${t.pessoas} pessoas</b> (${t.adultos} adultos, ${t.criancas} crianças) em ${t.inscricoes} inscrições${t.valor ? ' · valor previsto ' + reais(t.valor) + ' · recebido ' + reais(t.recebido) + ' · falta ' + reais(t.falta) : ''}</p>
     <button onclick="print()" style="padding:10px 18px;margin-bottom:12px">Imprimir</button>
-    <table><thead><tr><th>#</th><th>Nome</th><th>Acompanhantes</th><th>Pessoas</th>${t.valor ? '<th>Valor</th>' : ''}<th>Telefone</th><th class="ok">✓</th></tr></thead><tbody>
-    ${insLinhas().map((l) => `<tr><td class="n">${l.num}</td><td>${esc(l.nome)}${l.obs ? `<br><small>${esc(l.obs)}</small>` : ''}</td><td>${esc(l.acomp)}</td><td class="n">${l.pessoas}</td>${t.valor ? `<td style="white-space:nowrap">${l.valor ? reais(l.valor) : ''}</td>` : ''}<td style="white-space:nowrap">${esc(l.telefone)}</td><td></td></tr>`).join('')}
+    <table><thead><tr><th>#</th><th>Nome</th><th>Acompanhantes</th><th>Pessoas</th>${t.valor ? '<th>Valor</th>' : ''}<th>Telefone</th><th>Pago</th></tr></thead><tbody>
+    ${insLinhas().map((l) => `<tr><td class="n">${l.num}</td><td>${esc(l.nome)}${l.obs ? `<br><small>${esc(l.obs)}</small>` : ''}</td><td>${esc(l.acomp)}</td><td class="n">${l.pessoas}</td>${t.valor ? `<td style="white-space:nowrap">${l.valor ? reais(l.valor) : ''}</td>` : ''}<td style="white-space:nowrap">${esc(l.telefone)}</td><td class="n">${l.pago ? '✅' : ''}</td></tr>`).join('')}
     </tbody></table><script>setTimeout(()=>print(),400)<\/script></body></html>`;
   const w = window.open('', '_blank');
   if (!w) return toast('Libere as janelas (pop-up) para imprimir.');
@@ -219,8 +235,8 @@ function insImprimir(ev) {
 
 function insPlanilha(ev) {
   const cel = (s) => '"' + String(s ?? '').replace(/"/g, '""') + '"';
-  const linhas = [['#', 'Nome', 'Telefone', 'Acompanhantes', 'Total de pessoas', 'Crianças', 'Valor (R$)', 'Anotação'].map(cel).join(';'),
-    ...insLinhas().map((l) => [l.num, l.nome, l.telefone, l.acomp, l.pessoas, l.criancas, l.valor ? l.valor.toFixed(2).replace('.', ',') : '', l.obs].map(cel).join(';'))];
+  const linhas = [['#', 'Nome', 'Telefone', 'Acompanhantes', 'Total de pessoas', 'Crianças', 'Valor (R$)', 'Pago', 'Anotação'].map(cel).join(';'),
+    ...insLinhas().map((l) => [l.num, l.nome, l.telefone, l.acomp, l.pessoas, l.criancas, l.valor ? l.valor.toFixed(2).replace('.', ',') : '', l.pago ? 'sim' : 'não', l.obs].map(cel).join(';'))];
   const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `inscritos-${ev.codigo}.csv`;
