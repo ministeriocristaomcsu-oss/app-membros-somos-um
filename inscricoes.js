@@ -17,11 +17,70 @@ async function insCarregar() {
   if (!ins.atual || !ins.eventos.some((e) => e.codigo === ins.atual)) ins.atual = (ins.eventos.find(insAberto) || ins.eventos[0])?.codigo || null;
   await insCarregarLista();
 }
+// Comprovantes de pagamento enviados pela página (foto ou PDF no Storage privado "comprovantes")
+async function insCarregarComprovantes() {
+  ins.comp = []; ins.compUrl = {};
+  const { data, error } = await sb.from('comprovantes_evento').select('*').eq('evento', ins.atual).order('criado_em');
+  ins.compOk = !error;
+  if (error) return;
+  ins.comp = data || [];
+  if (ins.comp.length) {
+    const r = await sb.storage.from('comprovantes').createSignedUrls(ins.comp.map((c) => c.arquivo), 3600);
+    (r.data || []).forEach((u) => { if (u.signedUrl) ins.compUrl[u.path] = u.signedUrl; });
+  }
+}
+const insNorm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\b(pr|pra|dc|dca|pb)\.?\s+/g, '').replace(/\s+/g, ' ').trim();
+// Família provável do comprovante: ligada pela página, ou nome igual, ou primeiro nome único
+function insFamiliaDoComprovante(c) {
+  if (c.inscricao_id && ins.lista.some((i) => i.id === c.inscricao_id)) return c.inscricao_id;
+  const n = insNorm(c.nome);
+  const igual = ins.lista.filter((i) => insNorm(i.nome) === n);
+  if (igual.length === 1) return igual[0].id;
+  const p1 = n.split(' ')[0];
+  const mesmo = ins.lista.filter((i) => insNorm(i.nome).split(' ')[0] === p1);
+  return mesmo.length === 1 ? mesmo[0].id : '';
+}
+function insCompCard(c) {
+  const url = ins.compUrl[c.arquivo];
+  const pdf = /\.pdf$/.test(c.arquivo);
+  const fam = insFamiliaDoComprovante(c);
+  const opcoes = [...ins.lista].sort((a, b) => (!!a.pago - !!b.pago) || a.nome.localeCompare(b.nome))
+    .map((i) => `<option value="${i.id}" ${i.id === fam ? 'selected' : ''}>${esc(i.nome)} · ${insPessoas(i)} pess.${eventoValor(i.evento, insPessoas(i)) ? ' · ' + reais(eventoValor(i.evento, insPessoas(i))) : ''}${i.pago ? ' (já pago)' : ''}</option>`).join('');
+  return `<div class="card" data-comp="${c.id}">
+    <div class="nome">${esc(c.nome)} <span class="sub" style="font-weight:400">· enviado ${new Date(c.criado_em).toLocaleString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>
+    ${c.telefone ? `<div class="sub">${esc(c.telefone)}</div>` : ''}
+    ${url ? (pdf ? `<a class="btn btn-sec" style="display:block;text-align:center;margin-top:10px" href="${url}" target="_blank" rel="noopener">📄 Abrir o PDF do comprovante</a>`
+      : `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="Comprovante" style="display:block;max-width:100%;max-height:340px;margin:10px auto 0;border-radius:8px;border:1px solid var(--line)"></a><div class="sub" style="text-align:center">Toque na imagem para ampliar</div>`)
+      : '<div class="sub" style="margin-top:8px">Não consegui abrir o arquivo.</div>'}
+    <label>De qual família é este pagamento?</label>
+    <select class="comp-fam"><option value="">— escolha a família —</option>${opcoes}</select>
+    <div class="acoes">
+      <button class="btn btn-pri" data-comp-ok>✅ Conferido: dar baixa</button>
+      <button class="btn btn-perigo" data-comp-recusar>Recusar</button>
+    </div>
+  </div>`;
+}
+async function insDarBaixa(c, idFamilia) {
+  const i = ins.lista.find((x) => x.id === idFamilia);
+  if (!i) return toast('Escolha de qual família é o pagamento.');
+  const agora = new Date().toISOString();
+  if (!i.pago) {
+    const r = await sb.from('inscricoes_evento').update({ pago: true, pago_em: agora }).eq('id', i.id);
+    if (r.error) return toast('Erro: ' + r.error.message);
+    Object.assign(i, { pago: true, pago_em: agora });
+  }
+  const r2 = await sb.from('comprovantes_evento').update({ situacao: 'conferido', inscricao_id: i.id, conferido_em: agora }).eq('id', c.id);
+  if (r2.error) return toast('Erro: ' + r2.error.message);
+  Object.assign(c, { situacao: 'conferido', inscricao_id: i.id, conferido_em: agora });
+  renderInscricoes(); toast(`✅ Baixa dada: ${i.nome}.`);
+}
+
 async function insCarregarLista() {
   ins.lista = [];
   if (ins.atual) {
     const { data, error } = await sb.from('inscricoes_evento').select('*').eq('evento', ins.atual).order('criado_em');
     if (error) ins.erro = error; else ins.lista = data || [];
+    await insCarregarComprovantes();
   }
   if (estado.aba === 'inscricoes') renderInscricoes();
 }
@@ -52,6 +111,7 @@ function renderInscricoes() {
   ins.lista.forEach((i) => { const n = telefoneWa(i.telefone); if (n) porTel[n] = (porTel[n] || 0) + 1; });
   const b = ins.busca.toLowerCase();
   const temPago = ins.lista.length === 0 || 'pago' in ins.lista[0];
+  const novos = (ins.comp || []).filter((c) => c.situacao === 'novo');
   const lista = ins.lista.filter((i) => (ins.filtroPago === 'todos' || (ins.filtroPago === 'pagos') === !!i.pago)).filter((i) => !b || [i.nome, i.telefone, ...(i.acompanhantes || []).map((a) => a.nome)].join(' ').toLowerCase().includes(b));
 
   el.innerHTML = `
@@ -87,6 +147,8 @@ function renderInscricoes() {
         <button class="btn btn-sec" id="ins-texto" ${ins.lista.length ? '' : 'disabled'}>Copiar lista</button>
       </div>
     </div>
+    ${ins.compOk === false && temPago ? '<div class="aviso">Para receber comprovantes pela página, falta rodar uma vez o arquivo 2026-11-30-comprovantes.sql no Supabase (SQL Editor).</div>' : ''}
+    ${novos.length ? `<h2>📎 Comprovantes para conferir (${novos.length})</h2><p class="dica">Confira se o valor e a data batem com o extrato do banco, escolha a família e dê baixa.</p>${novos.map(insCompCard).join('')}<h2>Famílias inscritas</h2>` : ''}
     ${temPago && ins.lista.length ? `<div class="barra">${[['todos', `Todos (${t.inscricoes})`], ['faltam', `Falta pagar (${t.inscricoes - t.pagos})`], ['pagos', `Pagaram (${t.pagos})`]].map(([k, tx]) => `<button class="btn ${ins.filtroPago === k ? 'btn-pri' : 'btn-sec'}" style="flex:1;min-width:0;padding:9px 4px;font-size:13px" data-ins-filtro="${k}">${tx}</button>`).join('')}</div>` : ''}
     ${ins.lista.length > 5 ? `<div class="barra"><input id="ins-busca" placeholder="Procurar nome..." value="${esc(ins.busca)}"></div>` : ''}
     ${lista.map((i, k) => insCard(i, ins.lista.indexOf(i) + 1, porTel)).join('') || `<div class="card vazio">${ins.lista.length ? 'Ninguém com esse nome.' : 'Ainda não há inscrições. Mande o link no WhatsApp!'}</div>`}
@@ -119,6 +181,16 @@ function renderInscricoes() {
     const txt = `*${ev.titulo}* · ${t.pessoas} pessoas (${t.adultos} adultos, ${t.criancas} crianças)\n\n` + ins.lista.map((i, k) => `${k + 1}. ${i.nome}${(i.acompanhantes || []).length ? ' + ' + i.acompanhantes.map((a) => a.nome + (a.crianca ? ' (criança)' : '')).join(', ') : ''} (${insPessoas(i)})`).join('\n') + (t.valor ? `\n\nValor previsto: ${reais(t.valor)}` : '');
     navigator.clipboard.writeText(txt).then(() => toast('Lista copiada.'), () => toast('Não foi possível copiar.'));
   };
+  el.querySelectorAll('[data-comp]').forEach((card) => {
+    const c = ins.comp.find((x) => x.id === card.dataset.comp);
+    card.querySelector('[data-comp-ok]').onclick = () => insDarBaixa(c, card.querySelector('.comp-fam').value);
+    card.querySelector('[data-comp-recusar]').onclick = async () => {
+      if (!confirm(`Recusar o comprovante enviado por ${c.nome}? (por exemplo: valor errado ou comprovante repetido)`)) return;
+      const r = await sb.from('comprovantes_evento').update({ situacao: 'recusado', conferido_em: new Date().toISOString() }).eq('id', c.id);
+      if (r.error) return toast('Erro: ' + r.error.message);
+      c.situacao = 'recusado'; renderInscricoes(); toast('Comprovante recusado.');
+    };
+  });
   el.querySelectorAll('[data-ins-filtro]').forEach((bt) => (bt.onclick = () => { ins.filtroPago = bt.dataset.insFiltro; renderInscricoes(); }));
   el.querySelectorAll('[data-ins]').forEach((card) => {
     const i = ins.lista.find((x) => x.id === card.dataset.ins);
@@ -156,6 +228,7 @@ function insCard(i, num, porTel) {
   return `<div class="card" data-ins="${i.id}">
     <div class="nome">${num}. ${esc(i.nome)} <span class="sub" style="font-weight:400">· ${n} ${n === 1 ? 'pessoa' : 'pessoas'}${eventoValor(i.evento, n) ? ' · ' + reais(eventoValor(i.evento, n)) : ''}</span></div>
     ${i.pago ? `<div style="margin:6px 0"><span class="tag" style="background:var(--green-soft);color:var(--green)">✅ Pago${i.pago_em ? ' em ' + new Date(i.pago_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' }) : ''}</span></div>` : ''}
+    ${(ins.comp || []).filter((c) => c.inscricao_id === i.id && c.situacao !== 'recusado' && ins.compUrl[c.arquivo]).map((c) => `<div style="margin:4px 0"><a href="${ins.compUrl[c.arquivo]}" target="_blank" rel="noopener">📎 Ver comprovante${c.situacao === 'novo' ? ' (a conferir)' : ''}</a></div>`).join('')}
     ${tel && porTel[tel] > 1 ? '<div style="margin:6px 0"><span class="tag">⚠️ mesmo telefone em outra inscrição</span></div>' : ''}
     ${acomp.length ? `<div class="sub" style="margin-top:4px">+ ${acomp.map((a) => esc(a.nome) + (a.crianca ? ' <i>(criança)</i>' : '')).join(', ')}</div>` : ''}
     <div class="sub" style="margin-top:4px">${[esc(i.telefone), 'inscrito em ' + new Date(i.criado_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' })].filter(Boolean).join(' · ')}</div>
