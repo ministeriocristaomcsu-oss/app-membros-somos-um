@@ -1,0 +1,226 @@
+// Inscrições em eventos (ex.: Jantar de encerramento): aba "Inscrições" do app.
+// O público se inscreve pela página inscricao.html?e=<codigo> (sem login).
+// Usa do index.html: sb, estado, $, esc, toast, telefoneWa.
+const ins = { eventos: null, lista: [], erro: null, atual: null, busca: '', aberto: null, editando: false };
+const insLink = (cod) => new URL('inscricao.html?e=' + encodeURIComponent(cod), location.href).href;
+const insTz = { timeZone: 'America/Sao_Paulo' };
+// prazo guardado como 00:00 do dia seguinte; na tela mostramos o último dia
+const insPrazoDia = (t) => { const d = new Date(new Date(t).getTime() - 1000); return d.toLocaleDateString('en-CA', insTz); }; // AAAA-MM-DD
+const insPrazoTexto = (t) => new Date(new Date(t).getTime() - 1000).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit', year: 'numeric' });
+const insAberto = (e) => e && e.ativo && Date.now() < new Date(e.prazo).getTime();
+const insPessoas = (i) => 1 + (i.acompanhantes || []).length;
+const insCriancas = (i) => (i.acompanhantes || []).filter((a) => a.crianca).length;
+
+async function insCarregar() {
+  const { data, error } = await sb.from('eventos_inscricao').select('*').order('prazo', { ascending: false });
+  ins.erro = error; ins.eventos = data || [];
+  if (!ins.atual || !ins.eventos.some((e) => e.codigo === ins.atual)) ins.atual = (ins.eventos.find(insAberto) || ins.eventos[0])?.codigo || null;
+  await insCarregarLista();
+}
+async function insCarregarLista() {
+  ins.lista = [];
+  if (ins.atual) {
+    const { data, error } = await sb.from('inscricoes_evento').select('*').eq('evento', ins.atual).order('criado_em');
+    if (error) ins.erro = error; else ins.lista = data || [];
+  }
+  if (estado.aba === 'inscricoes') renderInscricoes();
+}
+
+function insTotais(lista) {
+  const pessoas = lista.reduce((s, i) => s + insPessoas(i), 0);
+  const criancas = lista.reduce((s, i) => s + insCriancas(i), 0);
+  return { inscricoes: lista.length, pessoas, criancas, adultos: pessoas - criancas };
+}
+
+function renderInscricoes() {
+  const el = $('#aba-inscricoes'); if (!el) return;
+  if (ins.eventos === null) { el.innerHTML = '<h2>Inscrições</h2><div class="card vazio">Carregando…</div>'; insCarregar(); return; }
+  if (ins.erro) {
+    el.innerHTML = `<h2>Inscrições</h2><div class="aviso">${/does not exist|schema cache|relation/i.test(ins.erro.message) ? 'Falta rodar uma vez o arquivo 2026-11-30-inscricoes-eventos.sql no Supabase (SQL Editor). Depois disso, esta aba funciona.' : 'Erro ao carregar: ' + esc(ins.erro.message)}</div>`;
+    return;
+  }
+  const ev = ins.eventos.find((e) => e.codigo === ins.atual);
+  if (!ev || ins.editando === 'novo') { el.innerHTML = '<h2>Inscrições</h2>' + insFormEvento(null); insLigarForm(null); return; }
+
+  const link = insLink(ev.codigo);
+  const t = insTotais(ins.lista);
+  // mesmo telefone em mais de uma inscrição = possível repetida
+  const porTel = {};
+  ins.lista.forEach((i) => { const n = telefoneWa(i.telefone); if (n) porTel[n] = (porTel[n] || 0) + 1; });
+  const b = ins.busca.toLowerCase();
+  const lista = ins.lista.filter((i) => !b || [i.nome, i.telefone, ...(i.acompanhantes || []).map((a) => a.nome)].join(' ').toLowerCase().includes(b));
+
+  el.innerHTML = `
+    <h2>Inscrições</h2>
+    ${ins.eventos.length > 1 ? `<select id="ins-evento" style="margin-bottom:12px">${ins.eventos.map((e) => `<option value="${esc(e.codigo)}" ${e.codigo === ev.codigo ? 'selected' : ''}>${esc(e.titulo)}</option>`).join('')}</select>` : ''}
+    <div class="card">
+      <div class="nome">${esc(ev.titulo)}</div>
+      ${ev.quando ? `<div class="sub">📅 ${esc(ev.quando)}</div>` : ''}
+      ${ev.local ? `<div class="sub">📍 ${esc(ev.local)}</div>` : ''}
+      <div style="margin-top:8px">${insAberto(ev) ? `<span class="tag" style="background:var(--green-soft,#e6f4ea);color:var(--green,#1f7a3d)">Inscrições abertas até ${insPrazoTexto(ev.prazo)}</span>` : '<span class="tag">Inscrições encerradas</span>'}</div>
+      <div class="acoes">
+        <button class="btn btn-sec" id="ins-copiar">Copiar link</button>
+        <button class="btn btn-wa" id="ins-wa">Enviar no WhatsApp</button>
+        <button class="btn btn-sec" id="ins-qr-btn">Mostrar QR code</button>
+        <button class="btn btn-sec" id="ins-editar">Editar evento</button>
+      </div>
+      <div id="ins-qr" class="oculto" style="text-align:center;margin-top:12px"></div>
+    </div>
+    ${ins.editando === ev.codigo ? insFormEvento(ev) : ''}
+    <div class="card">
+      <div class="grade" style="text-align:center;grid-template-columns:repeat(4,1fr)">
+        <div><div class="nome" style="font-size:24px">${t.pessoas}</div><div class="sub">pessoas</div></div>
+        <div><div class="nome" style="font-size:24px">${t.adultos}</div><div class="sub">adultos</div></div>
+        <div><div class="nome" style="font-size:24px">${t.criancas}</div><div class="sub">crianças</div></div>
+        <div><div class="nome" style="font-size:24px">${t.inscricoes}</div><div class="sub">inscrições</div></div>
+      </div>
+      <div class="acoes">
+        <button class="btn btn-pri" id="ins-imprimir" ${ins.lista.length ? '' : 'disabled'}>Imprimir lista</button>
+        <button class="btn btn-sec" id="ins-planilha" ${ins.lista.length ? '' : 'disabled'}>Baixar planilha</button>
+        <button class="btn btn-sec" id="ins-texto" ${ins.lista.length ? '' : 'disabled'}>Copiar lista</button>
+      </div>
+    </div>
+    ${ins.lista.length > 5 ? `<div class="barra"><input id="ins-busca" placeholder="Procurar nome..." value="${esc(ins.busca)}"></div>` : ''}
+    ${lista.map((i, k) => insCard(i, ins.lista.indexOf(i) + 1, porTel)).join('') || `<div class="card vazio">${ins.lista.length ? 'Ninguém com esse nome.' : 'Ainda não há inscrições. Mande o link no WhatsApp!'}</div>`}
+    <div class="acoes"><button class="btn btn-sec" id="ins-novo-evento">+ Criar outro evento com inscrição</button></div>`;
+
+  const texto = `🍽️ *${ev.titulo}*${ev.quando ? `\n📅 ${ev.quando}` : ''}${ev.local ? `\n📍 ${ev.local}` : ''}\n\nFaça a inscrição de você e de quem vai com você até ${insPrazoTexto(ev.prazo).slice(0, 5)}: ${link}`;
+  $('#ins-copiar').onclick = () => navigator.clipboard.writeText(texto).then(() => toast('Mensagem com o link copiada.'), () => toast(link));
+  $('#ins-wa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+  $('#ins-qr-btn').onclick = () => {
+    const box = $('#ins-qr');
+    if (!box.innerHTML) {
+      const qr = qrcode(0, 'M'); qr.addData(link); qr.make();
+      box.innerHTML = `<div style="width:220px;max-width:70vw;margin:0 auto;background:#fff;padding:6px;border-radius:8px">${qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
+        <p class="dica">Aponte a câmera do celular para abrir a inscrição.</p>
+        <a class="btn btn-sec" href="${qr.createDataURL(12, 4)}" download="qrcode-inscricao-${esc(ev.codigo)}.png">Baixar QR code</a>`;
+    }
+    box.classList.toggle('oculto');
+    $('#ins-qr-btn').textContent = box.classList.contains('oculto') ? 'Mostrar QR code' : 'Esconder QR code';
+  };
+  $('#ins-editar').onclick = () => { ins.editando = ins.editando === ev.codigo ? false : ev.codigo; renderInscricoes(); };
+  $('#ins-novo-evento').onclick = () => { ins.editando = 'novo'; renderInscricoes(); window.scrollTo(0, 0); };
+  if (ins.editando === ev.codigo) insLigarForm(ev);
+  const sel = $('#ins-evento');
+  if (sel) sel.onchange = () => { ins.atual = sel.value; ins.editando = false; ins.aberto = null; insCarregarLista(); };
+  const bu = $('#ins-busca');
+  if (bu) bu.oninput = () => { ins.busca = bu.value; const pos = bu.selectionStart; renderInscricoes(); const nb = $('#ins-busca'); nb.focus(); nb.setSelectionRange(pos, pos); };
+  $('#ins-imprimir').onclick = () => insImprimir(ev);
+  $('#ins-planilha').onclick = () => insPlanilha(ev);
+  $('#ins-texto').onclick = () => {
+    const txt = `*${ev.titulo}* · ${t.pessoas} pessoas (${t.adultos} adultos, ${t.criancas} crianças)\n\n` + ins.lista.map((i, k) => `${k + 1}. ${i.nome}${(i.acompanhantes || []).length ? ' + ' + i.acompanhantes.map((a) => a.nome + (a.crianca ? ' (criança)' : '')).join(', ') : ''} (${insPessoas(i)})`).join('\n');
+    navigator.clipboard.writeText(txt).then(() => toast('Lista copiada.'), () => toast('Não foi possível copiar.'));
+  };
+  el.querySelectorAll('[data-ins]').forEach((card) => {
+    const i = ins.lista.find((x) => x.id === card.dataset.ins);
+    card.querySelector('[data-ins-mais]').onclick = () => { ins.aberto = ins.aberto === i.id ? null : i.id; renderInscricoes(); };
+    const sv = card.querySelector('[data-ins-salvar]');
+    if (sv) sv.onclick = async () => {
+      const campos = { observacoes: card.querySelector('.ins-obs').value.trim().slice(0, 500) };
+      const { error } = await sb.from('inscricoes_evento').update(campos).eq('id', i.id);
+      if (error) return toast('Erro: ' + error.message);
+      Object.assign(i, campos); renderInscricoes(); toast('Anotação salva.');
+    };
+    const ex = card.querySelector('[data-ins-excluir]');
+    if (ex) ex.onclick = async () => {
+      if (!confirm(`Excluir a inscrição de ${i.nome} (${insPessoas(i)} ${insPessoas(i) === 1 ? 'pessoa' : 'pessoas'})? Não dá para desfazer.`)) return;
+      const { error } = await sb.from('inscricoes_evento').delete().eq('id', i.id);
+      if (error) return toast('Erro: ' + error.message);
+      ins.lista = ins.lista.filter((x) => x.id !== i.id); ins.aberto = null; renderInscricoes(); toast('Inscrição excluída.');
+    };
+  });
+}
+
+function insCard(i, num, porTel) {
+  const tel = telefoneWa(i.telefone);
+  const acomp = i.acompanhantes || [];
+  const n = insPessoas(i);
+  const aberto = ins.aberto === i.id;
+  return `<div class="card" data-ins="${i.id}">
+    <div class="nome">${num}. ${esc(i.nome)} <span class="sub" style="font-weight:400">· ${n} ${n === 1 ? 'pessoa' : 'pessoas'}</span></div>
+    ${tel && porTel[tel] > 1 ? '<div style="margin:6px 0"><span class="tag">⚠️ mesmo telefone em outra inscrição</span></div>' : ''}
+    ${acomp.length ? `<div class="sub" style="margin-top:4px">+ ${acomp.map((a) => esc(a.nome) + (a.crianca ? ' <i>(criança)</i>' : '')).join(', ')}</div>` : ''}
+    <div class="sub" style="margin-top:4px">${esc(i.telefone)} · ${new Date(i.criado_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' })}</div>
+    ${i.observacoes ? `<div class="sub" style="margin-top:4px">📝 ${esc(i.observacoes)}</div>` : ''}
+    <div class="acoes" style="margin-top:10px">
+      ${tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}
+      <button class="btn btn-sec" data-ins-mais>${aberto ? 'Fechar' : 'Mais'}</button>
+    </div>
+    ${aberto ? `<label>Anotação da equipe</label><textarea class="ins-obs" style="min-height:60px" maxlength="500">${esc(i.observacoes)}</textarea>
+      <div class="acoes"><button class="btn btn-sec" data-ins-salvar>Salvar anotação</button><button class="btn btn-perigo" data-ins-excluir>Excluir inscrição</button></div>` : ''}
+  </div>`;
+}
+
+function insFormEvento(ev) {
+  const novo = !ev;
+  return `<div class="card">
+    <div class="nome">${novo ? 'Novo evento com inscrição' : 'Editar evento'}</div>
+    <div class="grade">
+      <div class="inteiro"><label for="ie-titulo">Nome do evento *</label><input id="ie-titulo" maxlength="120" value="${esc(ev?.titulo || '')}" placeholder="Ex.: Retiro de Jovens 2027"></div>
+      <div class="inteiro"><label for="ie-quando">Data e horário (como vai aparecer)</label><input id="ie-quando" maxlength="200" value="${esc(ev?.quando || '')}" placeholder="Ex.: Sábado, 20 de março, às 19h"></div>
+      <div class="inteiro"><label for="ie-local">Local</label><input id="ie-local" maxlength="200" value="${esc(ev?.local || '')}" placeholder="Ex.: Salão da igreja"></div>
+      <div class="inteiro"><label for="ie-desc">Recado na página</label><textarea id="ie-desc" maxlength="1000" style="min-height:60px">${esc(ev?.descricao || '')}</textarea></div>
+      <div><label for="ie-prazo">Inscrições até o dia *</label><input id="ie-prazo" type="date" value="${ev ? insPrazoDia(ev.prazo) : ''}"></div>
+      <div><label for="ie-ativo">Situação</label><select id="ie-ativo"><option value="1" ${!ev || ev.ativo ? 'selected' : ''}>Aberta</option><option value="0" ${ev && !ev.ativo ? 'selected' : ''}>Fechada agora</option></select></div>
+    </div>
+    <div class="acoes">
+      <button class="btn btn-pri" id="ie-salvar">Salvar</button>
+      ${ins.eventos.length ? '<button class="btn btn-sec" id="ie-cancelar">Cancelar</button>' : ''}
+    </div>
+  </div>`;
+}
+
+function insLigarForm(ev) {
+  const c = $('#ie-cancelar');
+  if (c) c.onclick = () => { ins.editando = false; renderInscricoes(); };
+  $('#ie-salvar').onclick = async () => {
+    const v = (id) => $('#' + id).value.trim();
+    if (v('ie-titulo').length < 3) return toast('Escreva o nome do evento.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v('ie-prazo'))) return toast('Escolha até que dia vão as inscrições.');
+    // até o fim do dia escolhido, no horário de Brasília
+    const d = new Date(v('ie-prazo') + 'T00:00:00-03:00'); d.setUTCDate(d.getUTCDate() + 1);
+    const campos = { titulo: v('ie-titulo'), quando: v('ie-quando'), local: v('ie-local'), descricao: v('ie-desc'), prazo: d.toISOString(), ativo: v('ie-ativo') === '1' };
+    let r;
+    if (ev) r = await sb.from('eventos_inscricao').update(campos).eq('codigo', ev.codigo);
+    else {
+      const base = campos.titulo.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'evento';
+      campos.codigo = ins.eventos.some((e) => e.codigo === base) ? base.slice(0, 25) + '-' + Math.random().toString(36).slice(2, 6) : base.padEnd(3, '0');
+      r = await sb.from('eventos_inscricao').insert(campos);
+    }
+    if (r.error) return toast('Erro: ' + r.error.message);
+    ins.editando = false; if (!ev) ins.atual = campos.codigo;
+    toast(ev ? 'Evento salvo.' : 'Evento criado. Agora é só mandar o link.');
+    insCarregar();
+  };
+}
+
+function insLinhas() {
+  return ins.lista.map((i, k) => ({ num: k + 1, nome: i.nome, telefone: i.telefone, acomp: (i.acompanhantes || []).map((a) => a.nome + (a.crianca ? ' (criança)' : '')).join(', '), pessoas: insPessoas(i), criancas: insCriancas(i), obs: i.observacoes || '' }));
+}
+
+function insImprimir(ev) {
+  const t = insTotais(ins.lista);
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=820"><title>${esc(ev.titulo)} - inscritos</title>
+    <style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0}p{margin:4px 0 14px;color:#444}
+    table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee}
+    td.n{text-align:center;width:1%;white-space:nowrap}.ok{width:28px}@media print{button{display:none}}</style></head><body>
+    <h1>${esc(ev.titulo)}</h1><p>${esc(ev.quando)}${ev.local ? ' · ' + esc(ev.local) : ''}<br><b>${t.pessoas} pessoas</b> (${t.adultos} adultos, ${t.criancas} crianças) em ${t.inscricoes} inscrições</p>
+    <button onclick="print()" style="padding:10px 18px;margin-bottom:12px">Imprimir</button>
+    <table><thead><tr><th>#</th><th>Nome</th><th>Acompanhantes</th><th>Pessoas</th><th>Telefone</th><th class="ok">✓</th></tr></thead><tbody>
+    ${insLinhas().map((l) => `<tr><td class="n">${l.num}</td><td>${esc(l.nome)}${l.obs ? `<br><small>${esc(l.obs)}</small>` : ''}</td><td>${esc(l.acomp)}</td><td class="n">${l.pessoas}</td><td style="white-space:nowrap">${esc(l.telefone)}</td><td></td></tr>`).join('')}
+    </tbody></table><script>setTimeout(()=>print(),400)<\/script></body></html>`;
+  const w = window.open('', '_blank');
+  if (!w) return toast('Libere as janelas (pop-up) para imprimir.');
+  w.document.write(html); w.document.close();
+}
+
+function insPlanilha(ev) {
+  const cel = (s) => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+  const linhas = [['#', 'Nome', 'Telefone', 'Acompanhantes', 'Total de pessoas', 'Crianças', 'Anotação'].map(cel).join(';'),
+    ...insLinhas().map((l) => [l.num, l.nome, l.telefone, l.acomp, l.pessoas, l.criancas, l.obs].map(cel).join(';'))];
+  const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `inscritos-${ev.codigo}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
