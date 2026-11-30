@@ -32,6 +32,7 @@
   .ok { background: var(--green-soft); color: var(--green); border-radius: 12px; padding: 24px 16px; text-align: center; font-size: 16px; }
   .dica { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
   .oculto { display: none !important; }
+  #convite label { margin-top: 14px; }
   .links-igreja { display: grid; gap: 10px; margin: 22px 0 10px; }
   .links-igreja a { display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 600; text-decoration: none; }
   .lk-agenda { color: var(--ink); border: 1px solid var(--line); background: var(--card); }
@@ -46,20 +47,14 @@
 <main>
   <div id="formulario">
     <div class="card">
-      <p style="margin:0">Que alegria ter você aqui hoje! 🙌 Deixe seu contato para a gente te conhecer melhor. Leva menos de 1 minuto.</p>
+      <p style="margin:0">Que alegria ter você aqui hoje! 🙌 Deixe seu contato, leva só 30 segundos.</p>
     </div>
     <div class="card">
       <label for="nome">Seu nome *</label>
       <input id="nome" autocomplete="name">
       <label for="telefone">WhatsApp com DDD *</label>
       <input id="telefone" type="tel" inputmode="tel" placeholder="41 99999-9999" autocomplete="tel">
-      <label for="bairro">Bairro onde mora</label>
-      <input id="bairro">
-    </div>
-    <div class="card">
-      <label for="primeira_vez">É a sua primeira vez no Somos Um?</label>
-      <select id="primeira_vez"><option value="sim">Sim, primeira vez</option><option value="nao">Não, já vim antes</option></select>
-      <label for="como_conheceu">Como conheceu a igreja?</label>
+      <label for="como_conheceu">Como nos conheceu?</label>
       <select id="como_conheceu">
         <option value=""></option>
         <option>Convite de alguém</option><option>Redes sociais</option><option>Passei em frente</option>
@@ -69,15 +64,9 @@
         <label for="convidado_por">Quem te convidou?</label>
         <input id="convidado_por">
       </div>
-    </div>
-    <div class="card">
-      <label for="pedido_oracao">Tem algum pedido de oração? (opcional)</label>
-      <textarea id="pedido_oracao" maxlength="1000"></textarea>
-      <label class="check"><input type="checkbox" id="quer_contato_pastor"> Gostaria de conversar com o pastor.</label>
-    </div>
-    <div class="card">
-      <label class="check" style="margin-top:0"><input type="checkbox" id="aceita_mensagens" checked> Quero receber mensagens da igreja no WhatsApp.</label>
-      <label class="check"><input type="checkbox" id="lgpd"> Autorizo o Ministério Cristão Somos Um a guardar estes dados para fins pastorais e de comunicação, conforme a LGPD. Posso pedir a exclusão a qualquer momento. *</label>
+      <label for="pedido_oracao">Pedido de oração (opcional)</label>
+      <textarea id="pedido_oracao" maxlength="1000" rows="2" style="min-height:60px"></textarea>
+      <label class="check"><input type="checkbox" id="lgpd"> Autorizo a igreja a guardar meu contato e me mandar mensagens no WhatsApp (LGPD). *</label>
     </div>
     <div id="erro" class="aviso oculto"></div>
     <button id="enviar">Enviar</button>
@@ -105,7 +94,7 @@ $('#enviar').onclick = async () => {
   const erros = [];
   if (v('nome').length < 2) erros.push('Escreva o seu nome.');
   if (digitos.length < 10 || digitos.length > 13) erros.push('Confira o WhatsApp: DDD + número, por exemplo 41 99999-9999.');
-  if (!$('#lgpd').checked) erros.push('Para enviar, marque a autorização da LGPD.');
+  if (!$('#lgpd').checked) erros.push('Para enviar, marque a autorização.');
   const erro = $('#erro');
   if (erros.length) { erro.innerHTML = erros.join('<br>'); erro.classList.remove('oculto'); return; }
   erro.classList.add('oculto');
@@ -113,11 +102,12 @@ $('#enviar').onclick = async () => {
   const btn = $('#enviar'); btn.disabled = true; btn.textContent = 'Enviando...';
   // Sem .select(): o público só pode cadastrar, não ler. Se o telefone já estiver na lista, o banco conta como nova visita.
   const { error } = await sb.from('visitantes').insert({
-    nome: v('nome').replace(/\s+/g, ' ').slice(0, 120), telefone: v('telefone').slice(0, 30), bairro: v('bairro').slice(0, 80),
-    primeira_vez: v('primeira_vez') === 'sim', como_conheceu: v('como_conheceu'),
+    // Formulário curto: bairro, primeira vez etc. ficam com o valor padrão do banco.
+    // Repetição é detectada pelo telefone (trigger visitante_repetido).
+    nome: v('nome').replace(/\s+/g, ' ').slice(0, 120), telefone: v('telefone').slice(0, 30),
+    como_conheceu: v('como_conheceu'),
     convidado_por: v('como_conheceu') === 'Convite de alguém' ? v('convidado_por').slice(0, 120) : '',
-    pedido_oracao: v('pedido_oracao').slice(0, 1000), quer_contato_pastor: $('#quer_contato_pastor').checked,
-    aceita_mensagens: $('#aceita_mensagens').checked, lgpd_consentimento: true,
+    pedido_oracao: v('pedido_oracao').slice(0, 1000), aceita_mensagens: true, lgpd_consentimento: true,
   });
   if (error) {
     btn.disabled = false; btn.textContent = 'Enviar';
