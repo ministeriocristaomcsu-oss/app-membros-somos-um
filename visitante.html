@@ -53,6 +53,16 @@
       <input id="nome" autocomplete="name">
       <label for="telefone">WhatsApp com DDD *</label>
       <input id="telefone" type="tel" inputmode="tel" placeholder="41 99999-9999" autocomplete="tel">
+      <label for="como_conheceu">Como nos conheceu?</label>
+      <select id="como_conheceu">
+        <option value=""></option>
+        <option>Convite de alguém</option><option>Redes sociais</option><option>Passei em frente</option>
+        <option>Família</option><option>Jiu-Jitsu</option><option>Outro</option>
+      </select>
+      <div id="convite" class="oculto">
+        <label for="convidado_por">Quem te convidou?</label>
+        <input id="convidado_por">
+      </div>
       <label for="pedido_oracao">Pedido de oração (opcional)</label>
       <textarea id="pedido_oracao" maxlength="1000" rows="2" style="min-height:60px"></textarea>
       <label class="check"><input type="checkbox" id="lgpd"> Autorizo a igreja a guardar meu contato e me mandar mensagens no WhatsApp (LGPD). *</label>
@@ -75,6 +85,7 @@
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);
+$('#como_conheceu').onchange = () => $('#convite').classList.toggle('oculto', $('#como_conheceu').value !== 'Convite de alguém');
 
 $('#enviar').onclick = async () => {
   const v = (id) => $('#' + id).value.trim();
@@ -90,9 +101,11 @@ $('#enviar').onclick = async () => {
   const btn = $('#enviar'); btn.disabled = true; btn.textContent = 'Enviando...';
   // Sem .select(): o público só pode cadastrar, não ler. Se o telefone já estiver na lista, o banco conta como nova visita.
   const { error } = await sb.from('visitantes').insert({
-    // Formulário curto: bairro, como conheceu, primeira vez etc. ficam com o valor padrão do banco.
+    // Formulário curto: bairro, primeira vez etc. ficam com o valor padrão do banco.
     // Repetição é detectada pelo telefone (trigger visitante_repetido).
     nome: v('nome').replace(/\s+/g, ' ').slice(0, 120), telefone: v('telefone').slice(0, 30),
+    como_conheceu: v('como_conheceu'),
+    convidado_por: v('como_conheceu') === 'Convite de alguém' ? v('convidado_por').slice(0, 120) : '',
     pedido_oracao: v('pedido_oracao').slice(0, 1000), aceita_mensagens: true, lgpd_consentimento: true,
   });
   if (error) {
