@@ -204,6 +204,7 @@
     <button data-aba="painel" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Painel</span></button>
     <button data-aba="jornada" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 16.5 10.5 12.5M13.5 9.5l4-3"/></svg><span>Jornada</span></button>
     <button data-aba="oracao" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M12 10.5v5M9.5 13h5"/></svg><span>Oração</span> <span id="badge-oracao" class="tag oculto"></span></button>
+    <button data-aba="inscricoes" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9zM8.5 11h7M8.5 15h4"/></svg><span>Inscrições</span></button>
     <button data-aba="pedidos" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg><span>Pedidos</span> <span id="badge-pedidos" class="tag oculto"></span></button>
     <button data-aba="agenda" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3v3h-3z"/></svg><span>Agenda</span></button>
     <button data-aba="certificados" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.3 7 21l5-2.5 5 2.5-1.5-7.7"/><path d="m10 9 1.4 1.4L14.2 7.6"/></svg><span>Certificados</span></button>
@@ -216,6 +217,7 @@
     <button data-aba="proximos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Próximos aniversários</span></button>
     <button data-aba="jornada"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 16.5 10.5 12.5M13.5 9.5l4-3"/></svg><span>Jornada do membro (discipulado)</span></button>
     <button data-aba="oracao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M12 10.5v5M9.5 13h5"/></svg><span>Pedidos de oração</span> <span id="badge-oracao2" class="tag oculto"></span></button>
+    <button data-aba="inscricoes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9zM8.5 11h7M8.5 15h4"/></svg><span>Inscrições em eventos (jantar)</span></button>
     <button data-aba="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg><span>Pedidos de atualização</span> <span id="badge-pedidos2" class="tag oculto"></span></button>
     <button data-aba="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Painel do pastor (gráficos)</span></button>
     <button data-aba="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3v3h-3z"/></svg><span>Agenda da igreja</span></button>
@@ -245,6 +247,7 @@
     <section id="aba-escalas" class="oculto"></section>
     <section id="aba-oracao" class="oculto"></section>
     <section id="aba-jornada" class="oculto"></section>
+    <section id="aba-inscricoes" class="oculto"></section>
   </main>
 </div>
 <div id="toast"></div>
@@ -257,6 +260,7 @@
 <script src="escalas.js?v=20261128"></script>
 <script src="oracao.js?v=20261128"></script>
 <script src="jornada.js?v=20261128"></script>
+<script src="inscricoes.js?v=20261130"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -2407,7 +2411,7 @@ function mostrarAba(aba) {
   estado.aba = aba;
   document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('oculto', s.id !== 'aba-' + aba));
   document.querySelectorAll('nav button[data-aba], #menu-mais button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
-  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas', 'oracao', 'jornada'].includes(aba));
+  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas', 'oracao', 'jornada', 'inscricoes'].includes(aba));
   $('#menu-mais').classList.add('oculto');
   if (aba !== 'form') render();
 }
@@ -2427,6 +2431,7 @@ function render() {
   if (estado.aba === 'escalas') renderEscalas();
   if (estado.aba === 'oracao') renderOracao();
   if (estado.aba === 'jornada') renderJornada();
+  if (estado.aba === 'inscricoes') renderInscricoes();
 }
 document.querySelectorAll('nav button[data-aba], #menu-mais button[data-aba]').forEach((b) => (b.onclick = () => { mostrarAba(b.dataset.aba); window.scrollTo(0, 0); }));
 document.querySelectorAll('#menu-mais button[data-link]').forEach((b) => (b.onclick = () => { $('#menu-mais').classList.add('oculto'); window.open(b.dataset.link, '_blank', 'noopener'); }));

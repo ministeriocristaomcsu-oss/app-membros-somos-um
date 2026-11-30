@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inscrição · Somos Um</title>
+<meta name="description" content="Faça a sua inscrição nos eventos do Ministério Cristão Somos Um.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333; --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #111; color: #fff; padding: 22px 16px; text-align: center; }
+  header h1 { margin: 0; font-size: 20px; }
+  header h1 span { color: #ff5a5f; }
+  header p { margin: 6px 0 0; color: #ccc; font-size: 14px; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .evento h2 { margin: 0 0 8px; font-size: 20px; }
+  .evento .info { font-size: 15px; margin: 4px 0; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 4px; }
+  label:first-child { margin-top: 0; }
+  input { width: 100%; min-width: 0; max-width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; background: var(--card); color: var(--ink); font-family: inherit; }
+  button { width: 100%; border: 0; border-radius: 10px; padding: 14px; font-size: 16px; font-weight: 600; background: var(--red); color: #fff; cursor: pointer; font-family: inherit; }
+  button:disabled { opacity: .6; }
+  .btn-sec { background: transparent; color: var(--ink); border: 1px dashed var(--line); padding: 12px; font-size: 15px; }
+  .pessoa { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; margin-top: 8px; }
+  .pessoa .cri { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin: 0; white-space: nowrap; }
+  .pessoa .cri input { width: 20px; height: 20px; margin: 0; }
+  .pessoa .tirar { width: 40px; height: 44px; padding: 0; background: transparent; color: var(--muted); border: 1px solid var(--line); font-size: 18px; }
+  .total { margin-top: 14px; font-size: 15px; font-weight: 600; }
+  .aviso { background: var(--red-soft); color: var(--red); border-radius: 8px; padding: 10px; font-size: 14px; margin-bottom: 12px; }
+  .ok { background: var(--green-soft); color: var(--green); border-radius: 12px; padding: 24px 16px; text-align: center; font-size: 16px; }
+  .fechado { text-align: center; padding: 24px 16px; }
+  .dica { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .oculto { display: none !important; }
+  .links-igreja { display: grid; gap: 10px; margin: 22px 0 10px; }
+  .links-igreja a { display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 600; text-decoration: none; }
+  .lk-agenda { color: var(--ink); border: 1px solid var(--line); background: var(--card); }
+  .lk-insta { color: #fff; background: linear-gradient(45deg, #f58529, #dd2a7b 45%, #8134af 75%, #515bd4); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Inscrição <span>·</span> Somos Um</h1>
+  <p>Ministério Cristão Somos Um · Colombo-PR</p>
+</header>
+<main>
+  <div id="carregando" class="card" style="text-align:center;color:var(--muted)">Carregando…</div>
+  <div id="evento" class="card evento oculto"></div>
+  <div id="fechado" class="card fechado oculto"></div>
+  <div id="formulario" class="oculto">
+    <div class="card">
+      <label for="nome">Seu nome completo *</label>
+      <input id="nome" autocomplete="name" maxlength="120">
+      <label for="telefone">Seu WhatsApp com DDD *</label>
+      <input id="telefone" type="tel" inputmode="tel" placeholder="41 99999-9999" autocomplete="tel">
+    </div>
+    <div class="card">
+      <div style="font-weight:600">Quem vai com você?</div>
+      <p class="dica">Coloque o nome de cada pessoa (esposa, marido, filhos, convidados). Se for só você, deixe em branco.</p>
+      <div id="pessoas"></div>
+      <button type="button" id="mais" class="btn-sec" style="margin-top:10px">+ Adicionar pessoa</button>
+      <div class="total" id="total"></div>
+    </div>
+    <div id="erro" class="aviso oculto"></div>
+    <button id="enviar">Confirmar inscrição</button>
+    <p class="dica" style="text-align:center;margin-top:12px">Os nomes ficam visíveis só para a liderança da igreja, para organizar o evento (LGPD).</p>
+  </div>
+  <div id="sucesso" class="ok oculto"></div>
+  <div class="links-igreja">
+    <a href="agenda.html" class="lk-agenda">📅 Agenda de cultos e eventos</a>
+    <a href="https://www.instagram.com/mcsomosum" target="_blank" rel="noopener" class="lk-insta"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg> Siga no Instagram @mcsomosum</a>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const codigo = new URLSearchParams(location.search).get('e') || '';
+let ev = null;
+
+// "13/12 (domingo)" no horário de Brasília
+const fimDoPrazo = (t) => {
+  const d = new Date(new Date(t).getTime() - 1000); // prazo = 00:00 do dia seguinte
+  return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' }) + ' (' + d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long' }) + ')';
+};
+const aberto = () => ev && ev.ativo && Date.now() < new Date(ev.prazo).getTime();
+
+async function iniciar() {
+  let q = sb.from('eventos_inscricao').select('*');
+  q = codigo ? q.eq('codigo', codigo) : q.eq('ativo', true).order('prazo', { ascending: false }).limit(1);
+  const { data, error } = await q;
+  $('#carregando').classList.add('oculto');
+  ev = (data || [])[0];
+  if (error || !ev) { $('#fechado').innerHTML = '<p><b>Inscrição não encontrada.</b></p><p class="dica">Confira o link que você recebeu.</p>'; $('#fechado').classList.remove('oculto'); return; }
+  document.title = ev.titulo + ' · Inscrição';
+  $('#evento').innerHTML = `<h2>${esc(ev.titulo)}</h2>
+    ${ev.quando ? `<div class="info">📅 ${esc(ev.quando)}</div>` : ''}
+    ${ev.local ? `<div class="info">📍 ${esc(ev.local)}</div>` : ''}
+    ${ev.descricao ? `<p class="dica" style="font-size:14px;margin-top:10px">${esc(ev.descricao)}</p>` : ''}
+    ${aberto() ? `<p class="dica" style="margin-top:10px">⏰ Inscrições até <b>${fimDoPrazo(ev.prazo)}</b>.</p>` : ''}`;
+  $('#evento').classList.remove('oculto');
+  if (!aberto()) {
+    $('#fechado').innerHTML = '<div style="font-size:36px">🔒</div><p><b>Inscrições encerradas.</b></p><p class="dica">O prazo terminou. Se precisar, fale com a liderança da igreja.</p>';
+    $('#fechado').classList.remove('oculto'); return;
+  }
+  $('#formulario').classList.remove('oculto');
+  contar();
+}
+
+function addPessoa() {
+  const div = document.createElement('div');
+  div.className = 'pessoa';
+  div.innerHTML = '<input class="p-nome" maxlength="120" placeholder="Nome da pessoa"><label class="cri"><input type="checkbox" class="p-cri"> criança</label><button type="button" class="tirar" aria-label="Tirar">×</button>';
+  div.querySelector('.tirar').onclick = () => { div.remove(); contar(); };
+  div.querySelector('.p-nome').oninput = contar;
+  $('#pessoas').appendChild(div);
+  div.querySelector('.p-nome').focus();
+  contar();
+}
+const pessoas = () => [...document.querySelectorAll('.pessoa')]
+  .map((d) => ({ nome: d.querySelector('.p-nome').value.replace(/\s+/g, ' ').trim().slice(0, 120), crianca: d.querySelector('.p-cri').checked }))
+  .filter((p) => p.nome);
+function contar() {
+  const n = 1 + pessoas().length;
+  $('#total').textContent = `Total: ${n} ${n === 1 ? 'pessoa' : 'pessoas'} (com você)`;
+}
+$('#mais').onclick = addPessoa;
+
+$('#enviar').onclick = async () => {
+  const nome = $('#nome').value.replace(/\s+/g, ' ').trim();
+  const tel = $('#telefone').value.trim();
+  const digitos = tel.replace(/\D/g, '');
+  const erros = [];
+  if (nome.length < 3) erros.push('Escreva o seu nome completo.');
+  if (digitos.length < 10 || digitos.length > 13) erros.push('Confira o WhatsApp: DDD + número, por exemplo 41 99999-9999.');
+  const lista = pessoas();
+  if (lista.length > 20) erros.push('No máximo 20 acompanhantes por inscrição.');
+  const erro = $('#erro');
+  if (erros.length) { erro.innerHTML = erros.join('<br>'); erro.classList.remove('oculto'); return; }
+  erro.classList.add('oculto');
+  if (!aberto()) { location.reload(); return; }
+
+  const btn = $('#enviar'); btn.disabled = true; btn.textContent = 'Enviando...';
+  // Sem .select(): o público só pode enviar, não ler a lista.
+  const { error } = await sb.from('inscricoes_evento').insert({ evento: ev.codigo, nome: nome.slice(0, 120), telefone: tel.slice(0, 20), acompanhantes: lista });
+  btn.disabled = false; btn.textContent = 'Confirmar inscrição';
+  if (error) {
+    erro.textContent = /row-level security/i.test(error.message) ? 'As inscrições foram encerradas.' : 'Não foi possível enviar agora. Tente de novo em instantes.';
+    erro.classList.remove('oculto'); return;
+  }
+  const n = 1 + lista.length;
+  $('#sucesso').innerHTML = `<div style="font-size:40px">🎉</div><p><b>Inscrição confirmada!</b></p>
+    <p style="font-size:15px">${esc(nome.split(' ')[0])}, ${n === 1 ? 'você está inscrito(a)' : `você e mais ${n - 1} ${n === 2 ? 'pessoa estão inscritos' : 'pessoas estão inscritos'}`} no ${esc(ev.titulo)}.</p>
+    ${ev.quando ? `<p style="font-size:14px">📅 ${esc(ev.quando)}</p>` : ''}
+    <p style="font-size:14px">Esperamos vocês!</p>
+    <button id="outra" style="margin-top:10px;background:transparent;color:var(--green);border:1px solid var(--green)">Fazer outra inscrição</button>`;
+  $('#formulario').classList.add('oculto'); $('#evento').classList.add('oculto');
+  $('#sucesso').classList.remove('oculto');
+  $('#outra').onclick = () => {
+    $('#nome').value = ''; $('#telefone').value = ''; $('#pessoas').innerHTML = ''; contar();
+    $('#sucesso').classList.add('oculto'); $('#evento').classList.remove('oculto'); $('#formulario').classList.remove('oculto');
+  };
+  window.scrollTo(0, 0);
+};
+
+iniciar();
+</script>
+</body>
+</html>
