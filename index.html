@@ -1545,6 +1545,7 @@ function renderVisitantes() {
     <h2>Visitantes</h2>
     <div class="barra"><input id="vs-busca" placeholder="Buscar por nome ou telefone" value="${esc(busca)}">
       <button class="btn btn-pri" id="vs-novo">+ Novo</button></div>
+    <div class="acoes" style="margin:0 0 10px"><button class="btn btn-wa" id="vs-todos">📣 Mensagem para todos os visitantes</button></div>
     <div class="barra"><select id="vs-filtro">
       ${[['acompanhando', 'Em acompanhamento'], ['frequentando', 'Frequentando'], ['membro', 'Viraram membros'], ['arquivado', 'Arquivados'], ['todos', 'Todos']]
         .map(([k, t]) => `<option value="${k}" ${k === filtro ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -1567,8 +1568,72 @@ function renderVisitantes() {
   $('#vs-busca').oninput = renderVisitantes;
   $('#vs-filtro').onchange = renderVisitantes;
   $('#vs-novo').onclick = () => abrirVisitante(null);
+  $('#vs-todos').onclick = abrirConviteVisitantes;
   $('#vs-copiar').onclick = () => navigator.clipboard.writeText(convite).then(() => toast('Link copiado.'), () => toast(LINK_VISITANTE));
   if (foco === 'vs-busca') { const i = $('#vs-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
+// ---------- Mensagem para todos os visitantes (um por um, pelo WhatsApp) ----------
+// Texto editável (fica guardado neste aparelho). Quem já recebeu hoje fica marcado e vai pro fim da lista.
+const CONVITE_TEXTO_PADRAO = `Olá, {nome}! Tudo bem? 😊
+
+Aqui é do Ministério Cristão Somos Um. Passando para te dizer que você é muito importante para nós e, principalmente, para Deus! ❤️ Foi uma alegria ter você com a gente, e queremos que saiba que aqui você tem uma família que te ama.
+
+Hoje, terça-feira (01/12), às 20h, teremos o nosso *Culto de Oração e Palavra*, com a ministração do *Pr. Kleison de Castro*. Vai ser uma noite especial, e seria muito bom ter você conosco! 🙏
+
+📍 Rua Jerônimo Alberti, 204 – Arruda, Colombo
+
+Venha do jeito que você está. Estaremos te esperando de braços abertos!
+
+Ministério Cristão Somos Um – Resgatando Vidas`;
+const CONVITE_CHAVE = 'convite_visitantes';
+function conviteLer() {
+  try { const c = JSON.parse(localStorage.getItem(CONVITE_CHAVE) || '{}'); return { texto: c.texto || CONVITE_TEXTO_PADRAO, dia: c.dia || '', enviados: c.dia === isoDe(hoje()) ? (c.enviados || {}) : {} }; }
+  catch (e) { return { texto: CONVITE_TEXTO_PADRAO, enviados: {} }; }
+}
+function conviteGravar(c) { try { localStorage.setItem(CONVITE_CHAVE, JSON.stringify({ ...c, dia: isoDe(hoje()) })); } catch (e) { /* sem localStorage */ } }
+function abrirConviteVisitantes() {
+  const c = conviteLer();
+  const alvo = estado.visitantes.filter((v) => ['novo', 'acompanhando', 'frequentando'].includes(v.situacao));
+  const comZap = alvo.filter(podeWhats).sort((a, b) => (c.enviados[a.id] ? 1 : 0) - (c.enviados[b.id] ? 1 : 0) || a.nome.localeCompare(b.nome));
+  const semZap = alvo.filter((v) => !podeWhats(v));
+  const feitos = comZap.filter((v) => c.enviados[v.id]).length;
+  mostrarAba('visitante');
+  $('#aba-visitante').innerHTML = `
+    <h2>📣 Mensagem para todos os visitantes</h2>
+    <div class="card">
+      <label for="cv-texto">Mensagem (use <b>{nome}</b> para o primeiro nome da pessoa)</label>
+      <textarea id="cv-texto" style="min-height:260px">${esc(c.texto)}</textarea>
+      <div class="acoes"><button class="btn btn-sec" id="cv-padrao">Voltar ao texto sugerido</button><button class="btn btn-sec" id="cv-copiar">Copiar mensagem</button></div>
+      <p class="dica">O WhatsApp abre com a mensagem pronta. Lá, você pode anexar o cartaz do culto (📎) antes de enviar.</p>
+    </div>
+    <p class="dica">${comZap.length ? `${feitos} de ${comZap.length} já ${feitos === 1 ? 'recebeu' : 'receberam'} hoje. Toque no botão verde de cada pessoa, confira e envie.` : 'Nenhum visitante com WhatsApp para mandar.'}</p>
+    ${comZap.map((v) => `<div class="card linha">${avatar(v)}<div class="info">
+        <div class="nome">${c.enviados[v.id] ? '✅ ' : ''}${esc(v.nome)}</div>
+        <div class="sub">${esc(SITUACOES_VIS[v.situacao])} · 1ª visita ${fmtIso(v.primeira_visita)}</div>
+      </div><button class="btn ${c.enviados[v.id] ? 'btn-sec' : 'btn-wa'}" data-cv-enviar="${v.id}">${c.enviados[v.id] ? 'De novo' : 'WhatsApp'}</button></div>`).join('')}
+    ${semZap.length ? `<p class="dica">Sem WhatsApp ou não querem mensagens: ${semZap.map((v) => esc(v.nome)).join(', ')}.</p>` : ''}
+    <div class="acoes"><button class="btn btn-sec" id="cv-voltar">Voltar</button></div>`;
+  const guardar = () => { const t = $('#cv-texto').value; conviteGravar({ ...conviteLer(), texto: t.trim() ? t : CONVITE_TEXTO_PADRAO }); };
+  $('#cv-texto').oninput = guardar;
+  $('#cv-padrao').onclick = () => { if (confirm('Trocar pelo texto sugerido? O que você escreveu será apagado.')) { $('#cv-texto').value = CONVITE_TEXTO_PADRAO; guardar(); } };
+  $('#cv-copiar').onclick = () => navigator.clipboard.writeText($('#cv-texto').value.replaceAll('{nome}', '').replace('Olá, !', 'Olá!'))
+    .then(() => toast('Mensagem copiada.'), () => toast('Não foi possível copiar.'));
+  $('#cv-voltar').onclick = () => mostrarAba('visitantes');
+  document.querySelectorAll('[data-cv-enviar]').forEach((b) => (b.onclick = () => conviteEnviar(b.dataset.cvEnviar)));
+}
+function conviteEnviar(id) {
+  const v = estado.visitantes.find((x) => x.id === id);
+  if (!v) return;
+  const c = conviteLer();
+  const texto = $('#cv-texto').value.replaceAll('{nome}', primeiroNome(v.nome));
+  window.open(`https://wa.me/${telefoneWa(v.telefone)}?text=${encodeURIComponent(texto)}`, '_blank');
+  c.enviados[v.id] = new Date().toISOString();
+  conviteGravar(c);
+  // Fica no histórico do visitante (sem mexer na régua)
+  sb.from('visitantes_contatos').insert({ visitante_id: v.id, etapa: 'avulso', canal: 'whatsapp', nota: 'Mensagem para todos os visitantes' }).select().single()
+    .then(({ data }) => { if (data) estado.contatos.push(data); });
+  const y = window.scrollY; abrirConviteVisitantes(); window.scrollTo(0, y);
 }
 
 const CAMPOS_VIS = ['nome', 'telefone', 'email', 'bairro', 'como_conheceu', 'convidado_por', 'primeira_visita', 'situacao', 'responsavel', 'pedido_oracao', 'observacoes'];
