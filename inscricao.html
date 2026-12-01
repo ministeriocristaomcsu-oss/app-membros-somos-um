@@ -115,6 +115,11 @@ const fimDoPrazo = (t) => {
   const d = new Date(new Date(t).getTime() - 1000); // prazo = 00:00 do dia seguinte
   return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' }) + ' (' + d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long' }) + ')';
 };
+// Links na descrição viram clicáveis (Instagram aparece como @perfil)
+const linkar = (t) => esc(t).replace(/https:\/\/[^\s<]+/g, (u) => {
+  const ig = u.match(/^https:\/\/(?:www\.)?instagram\.com\/([\w.]+)\/?$/);
+  return `<a href="${u}" target="_blank" rel="noopener" style="color:var(--red);font-weight:600">${ig ? '@' + ig[1] : u}</a>`;
+});
 const mapa = (l) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(l);
 const aberto = () => ev && ev.ativo && Date.now() < new Date(ev.prazo).getTime();
 
@@ -131,7 +136,7 @@ async function iniciar() {
     ${ev.quando ? `<div class="info">📅 ${esc(ev.quando)}</div>` : ''}
     ${ev.local ? `<div class="info">📍 <a href="${mapa(ev.local)}" target="_blank" rel="noopener">${esc(ev.local)}</a></div>` : ''}
     ${precos ? `<div class="precos">💰 ${precos.textos.map(esc).join('<br>')}${precos.publico ? `<br><small>${esc(precos.publico)}</small>` : ''}<br><small>Pagamento por Pix: chave e QR code no fim da página.</small></div>` : ''}
-    ${ev.descricao ? `<p class="dica" style="font-size:14px;margin-top:10px">${esc(ev.descricao)}</p>` : ''}
+    ${ev.descricao ? `<p class="dica" style="font-size:14px;margin-top:10px;white-space:pre-line">${linkar(ev.descricao)}</p>` : ''}
     ${aberto() ? `<p class="dica" style="margin-top:10px">⏰ Inscrições até <b>${fimDoPrazo(ev.prazo)}</b>.</p>` : ''}`;
   $('#evento').classList.remove('oculto');
   if (precos) mostrarPagamento(precos);
