@@ -1587,11 +1587,11 @@ Venha do jeito que você está. Estaremos te esperando de braços abertos!
 
 Ministério Cristão Somos Um – Resgatando Vidas
 📸 Instagram: https://www.instagram.com/mcsomosum
-🌐 Site: https://ministeriocristaosomosum.com.br`;
+📅 Agenda da igreja: https://ministeriocristaosomosum.com.br/agenda`;
 const CONVITE_CHAVE = 'convite_visitantes';
 function conviteLer() {
   try { const c = JSON.parse(localStorage.getItem(CONVITE_CHAVE) || '{}');
-    if (c.texto && c.texto.startsWith('Olá, {nome}! Tudo bem? 😊\n\nAqui é do Ministério') && !c.texto.includes('instagram.com/mcsomosum')) c.texto = ''; // texto sugerido antigo, sem os links
+    if (c.texto && c.texto.startsWith('Olá, {nome}! Tudo bem? 😊\n\nAqui é do Ministério') && !c.texto.includes('ministeriocristaosomosum.com.br/agenda')) c.texto = ''; // texto sugerido antigo (sem os links ou com o link do site que pede login)
     return { texto: c.texto || CONVITE_TEXTO_PADRAO, dia: c.dia || '', enviados: c.dia === isoDe(hoje()) ? (c.enviados || {}) : {} }; }
   catch (e) { return { texto: CONVITE_TEXTO_PADRAO, enviados: {} }; }
 }
