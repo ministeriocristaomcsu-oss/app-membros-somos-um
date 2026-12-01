@@ -139,6 +139,15 @@ async function iniciar() {
     ${ev.descricao ? `<p class="dica" style="font-size:14px;margin-top:10px;white-space:pre-line">${linkar(ev.descricao)}</p>` : ''}
     ${aberto() ? `<p class="dica" style="margin-top:10px">⏰ Inscrições até <b>${fimDoPrazo(ev.prazo)}</b>.</p>` : ''}`;
   $('#evento').classList.remove('oculto');
+  // Instagram do evento (link na descrição) também vira botão embaixo, junto do da igreja
+  const igEv = (ev.descricao || '').match(/https:\/\/(?:www\.)?instagram\.com\/([\w.]+)\/?(?=\s|$)/);
+  if (igEv && igEv[1].toLowerCase() !== 'mcsomosum') {
+    const igIgreja = document.querySelector('.lk-insta');
+    const b = igIgreja.cloneNode(true);
+    b.href = 'https://www.instagram.com/' + igEv[1];
+    b.lastChild.textContent = ' Siga no Instagram @' + igEv[1];
+    igIgreja.before(b);
+  }
   if (precos) mostrarPagamento(precos);
   if (!aberto()) {
     $('#fechado').innerHTML = '<div style="font-size:36px">🔒</div><p><b>Inscrições encerradas.</b></p><p class="dica">O prazo terminou. Se precisar, fale com a liderança da igreja.</p>';
