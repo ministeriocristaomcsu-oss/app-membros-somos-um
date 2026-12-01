@@ -96,6 +96,10 @@
   #pede-data input { width: 100%; font-size: 22px; letter-spacing: 1px; text-align: center; padding: 10px; margin: 10px 0 4px; }
   #pede-data .erro { color: var(--red); font-size: 13px; min-height: 18px; }
   #pede-data .acoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+  #card-aniv { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 15; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #card-aniv .folha { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; width: 100%; max-width: 440px; max-height: 100%; overflow: auto; }
+  #card-aniv canvas { width: 100%; height: auto; border-radius: 10px; display: block; margin: 8px 0; }
+  #card-aniv .acoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; display: none; z-index: 20; max-width: 90vw; }
   /* Painel do pastor */
   .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 4px; }
@@ -264,6 +268,7 @@
 <script src="jornada.js?v=20261128"></script>
 <script src="eventos-valores.js?v=20261130"></script>
 <script src="inscricoes.js?v=20261201a"></script>
+<script src="aniversario-card.js?v=20261201"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -478,6 +483,7 @@ function renderHoje() {
   $('#aba-hoje').innerHTML = `
     <h2>Hoje, ${fmtData(h)}</h2>
     ${evs.length ? `<p class="dica">${pendentes ? `Falta enviar ${pendentes} ${pendentes === 1 ? 'mensagem' : 'mensagens'}. Toque no botão verde, confira e envie no WhatsApp.` : 'Todas as mensagens de hoje já foram enviadas. 🙌'}</p>` : ''}
+    ${evs.length ? '<div class="barra"><button class="btn btn-pri" id="hj-card">🎉 Gerar card dos aniversariantes</button></div>' : ''}
     ${evs.map((e, i) => cardEvento(e, i)).join('') || '<div class="card vazio">Nenhum aniversário hoje.</div>'}
     ${mudaramDeFaixa(7).length ? `<h2>Mudaram de faixa</h2>${mudaramDeFaixa(7).map((x) => `<div class="card linha clicavel" data-editar="${x.m.id}">${avatar(x.m)}<div class="info"><div class="nome">${esc(x.m.nome)}</div><div class="sub">${textoMudanca(x)} (${fmtData(x.data)})</div></div></div>`).join('')}` : ''}
     ${agendaHoje.length ? `<h2>Hoje na igreja</h2>${agendaHoje.map((e) => `<div class="card linha clicavel" data-ir-aba="agenda"><div style="width:52px;flex:none;font-weight:700;color:var(--red)">${esc(agHora(e.hora)) || '—'}</div><div class="info"><div class="nome">${esc(e.titulo)}</div>${e.local ? `<div class="sub">${esc(e.local)}</div>` : ''}</div></div>`).join('')}` : ''}
