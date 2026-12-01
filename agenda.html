@@ -102,7 +102,7 @@ $('#compartilhar').onclick = async () => {
   const lista = expandirAgenda(dados.itens, dados.cultos, hoje(), 7);
   const texto = textoAgendaWhats(lista, 'Agenda da semana');
   if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  location.href = 'https://wa.me/?text=' + encodeURIComponent(texto);
+  location.href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(texto);
 };
 
 sb.rpc('agenda_publica').then(({ data, error }) => {

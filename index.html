@@ -607,7 +607,7 @@ const LINK_MINHA = new URL('minha.html', location.href).href;
 function textoMinha(m) {
   return `Olá, ${primeiroNome(m.nome)}! 🙌 Este é o seu link pessoal da *Minha Somos Um*: suas escalas, a agenda da semana, o Pix da igreja e o pedido de oração, tudo num lugar só. Salve na tela inicial do celular: ${LINK_MINHA}?p=${m.id}\n\nO link é só seu, não compartilhe. Ministério Cristão Somos Um ❤️`;
 }
-function enviarMinha(m) { window.open(`https://wa.me/${telefoneWa(m.telefone)}?text=${encodeURIComponent(textoMinha(m))}`, '_blank'); minhaMarcar(m.id); }
+function enviarMinha(m) { window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(textoMinha(m))}`, '_blank'); minhaMarcar(m.id); }
 function minhaLer() { try { return JSON.parse(localStorage.getItem('minha_enviados') || '{}'); } catch (e) { return {}; } }
 function minhaMarcar(id) { const m = minhaLer(); m[id] = new Date().toISOString(); try { localStorage.setItem('minha_enviados', JSON.stringify(m)); } catch (e) { /* sem localStorage */ } }
 function renderEnvioMinha(busca) {
@@ -776,7 +776,7 @@ function pedirDados(m) {
   const visivel = f.filter((x) => x !== 'autorização da LGPD');
   const lista = visivel.length > 1 ? visivel.slice(0, -1).join(', ') + ' e ' + visivel[visivel.length - 1] : visivel[0] || 'seus dados';
   const texto = `Olá, ${primeiroNome(m.nome)}! 🙌 Aqui é da secretaria do Ministério Cristão Somos Um. Estamos atualizando o cadastro da igreja e, no seu, falta: ${lista}. O link já abre só com o que falta: ${link}`;
-  window.open(`https://wa.me/${telefoneWa(m.telefone)}?text=${encodeURIComponent(texto)}`, '_blank');
+  window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(texto)}`, '_blank');
 }
 
 function abrirForm(id, novo = {}) {
@@ -1301,7 +1301,7 @@ function renderPedidos() {
     <h2>${estado.pedidos.length ? estado.pedidos.length + ' aguardando' : 'Nenhum pedido aguardando'}</h2>
     ${lista}`;
   $('#ped-copiar').onclick = () => navigator.clipboard.writeText(texto).then(() => toast('Mensagem copiada. Cole no grupo da igreja.'), () => toast(LINK_ATUALIZACAO));
-  $('#ped-wa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+  $('#ped-wa').onclick = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(texto), '_blank');
   document.querySelectorAll('[data-pedido]').forEach((card) => {
     const ped = estado.pedidos.find((p) => p.id === card.dataset.pedido);
     card.querySelector('.ped-aplicar').onclick = () => (ped.tipo === 'kids'
@@ -1585,10 +1585,14 @@ Hoje, terça-feira (01/12), às 20h, teremos o nosso *Culto de Oração e Palavr
 
 Venha do jeito que você está. Estaremos te esperando de braços abertos!
 
-Ministério Cristão Somos Um – Resgatando Vidas`;
+Ministério Cristão Somos Um – Resgatando Vidas
+📸 Instagram: https://www.instagram.com/mcsomosum
+🌐 Site: https://ministeriocristaosomosum.com.br`;
 const CONVITE_CHAVE = 'convite_visitantes';
 function conviteLer() {
-  try { const c = JSON.parse(localStorage.getItem(CONVITE_CHAVE) || '{}'); return { texto: c.texto || CONVITE_TEXTO_PADRAO, dia: c.dia || '', enviados: c.dia === isoDe(hoje()) ? (c.enviados || {}) : {} }; }
+  try { const c = JSON.parse(localStorage.getItem(CONVITE_CHAVE) || '{}');
+    if (c.texto && c.texto.startsWith('Olá, {nome}! Tudo bem? 😊\n\nAqui é do Ministério') && !c.texto.includes('instagram.com/mcsomosum')) c.texto = ''; // texto sugerido antigo, sem os links
+    return { texto: c.texto || CONVITE_TEXTO_PADRAO, dia: c.dia || '', enviados: c.dia === isoDe(hoje()) ? (c.enviados || {}) : {} }; }
   catch (e) { return { texto: CONVITE_TEXTO_PADRAO, enviados: {} }; }
 }
 function conviteGravar(c) { try { localStorage.setItem(CONVITE_CHAVE, JSON.stringify({ ...c, dia: isoDe(hoje()) })); } catch (e) { /* sem localStorage */ } }
@@ -1627,7 +1631,7 @@ function conviteEnviar(id) {
   if (!v) return;
   const c = conviteLer();
   const texto = $('#cv-texto').value.replaceAll('{nome}', primeiroNome(v.nome));
-  window.open(`https://wa.me/${telefoneWa(v.telefone)}?text=${encodeURIComponent(texto)}`, '_blank');
+  window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(v.telefone)}&text=${encodeURIComponent(texto)}`, '_blank');
   c.enviados[v.id] = new Date().toISOString();
   conviteGravar(c);
   // Fica no histórico do visitante (sem mexer na régua)
@@ -1750,7 +1754,7 @@ async function registrarContato(v, etapa, canal, nota = '') {
 function contatarVisitante(id, etapa, canal) {
   const v = estado.visitantes.find((x) => x.id === id);
   if (!v) return;
-  if (canal === 'whatsapp') window.open(`https://wa.me/${telefoneWa(v.telefone)}?text=${encodeURIComponent(textoVisitante(v, etapa))}`, '_blank');
+  if (canal === 'whatsapp') window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(v.telefone)}&text=${encodeURIComponent(textoVisitante(v, etapa))}`, '_blank');
   if (canal === 'pulado' && !confirm('Pular esta etapa? Ela não vai mais aparecer para essa pessoa.')) return;
   registrarContato(v, etapa, canal);
 }
@@ -1834,7 +1838,7 @@ function renderKids() {
   $('#kj-novo').onclick = () => abrirForm(null, { categoria: 'crianca_jovem', voltar: 'kids' });
   const textoKids = `Olá, família Somos Um! 🧸 Para cadastrar o seu filho ou a sua filha no Ministério Infantil, é só preencher este link (leva menos de 2 minutos): ${LINK_KIDS}`;
   $('#kj-link-copiar').onclick = () => navigator.clipboard.writeText(textoKids).then(() => toast('Mensagem copiada. Cole no grupo dos pais.'), () => toast(LINK_KIDS));
-  $('#kj-link-wa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(textoKids), '_blank');
+  $('#kj-link-wa').onclick = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(textoKids), '_blank');
   $('#kj-link-qr').onclick = () => {
     const box = $('#kj-qr');
     if (!box.innerHTML) {
@@ -2130,7 +2134,7 @@ async function contatarAusente(id, canal) {
   if (!m) return;
   if (canal === 'whatsapp') {
     const zap = contatoAusente(m);
-    window.open(`https://wa.me/${telefoneWa(zap.telefone)}?text=${encodeURIComponent(textoAusente(m))}`, '_blank');
+    window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(zap.telefone)}&text=${encodeURIComponent(textoAusente(m))}`, '_blank');
   }
   const { data, error } = await sb.from('ausencias_contatos').insert({ membro_id: id, canal, feito_por: estado.email || '' }).select().single();
   if (error) return toast((canal === 'whatsapp' ? 'O WhatsApp abriu, mas não consegui marcar: ' : 'Erro: ') + error.message);
@@ -2373,7 +2377,7 @@ async function carregarCelulaAdmin(a) {
 async function enviar(idx, pessoaId) {
   const ev = eventosVisiveis[idx];
   const pessoa = destinatarios(ev).find((p) => p.id === pessoaId);
-  const url = `https://wa.me/${telefoneWa(pessoa.telefone)}?text=${encodeURIComponent(textoMensagem(ev))}`;
+  const url = `https://api.whatsapp.com/send?phone=${telefoneWa(pessoa.telefone)}&text=${encodeURIComponent(textoMensagem(ev))}`;
   window.open(url, '_blank');
   const { data, error } = await sb.from('mensagens_enviadas').insert({ membro_id: ev.membro.id, tipo: ev.tipo, ano: ev.data.getFullYear() }).select().single();
   if (error && error.code !== '23505') return toast('O WhatsApp abriu, mas não consegui marcar como enviado: ' + error.message);

@@ -173,7 +173,7 @@ Deno.serve(async () => {
     const texto = (textos[ev.tipo] || "").replaceAll("{nome}", nomeEvento(ev)).replaceAll("{idade}", String(ev.quantos)).replaceAll("{anos}", String(ev.quantos));
     const pessoas = [ev.membro, ev.conjuge].filter((p): p is Membro => !!p && p.aceita_mensagens !== false && !!telefoneWa(p.telefone));
     const botoes = pessoas.map((p) =>
-      `<a href="https://wa.me/${telefoneWa(p.telefone)}?text=${encodeURIComponent(texto)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp ${pessoas.length > 1 ? esc(primeiroNome(p.nome)) : ""}</a>`).join("");
+      `<a href="https://api.whatsapp.com/send?phone=${telefoneWa(p.telefone)}&text=${encodeURIComponent(texto)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp ${pessoas.length > 1 ? esc(primeiroNome(p.nome)) : ""}</a>`).join("");
     const titulo = ev.tipo === "casamento" ? `💍 ${esc(nomeEvento(ev))} · ${ev.quantos} anos de casados` : `🎂 ${esc(ev.membro.nome)} · ${ev.quantos} anos`;
     return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee"><div style="font-weight:600">${titulo}</div>${botoes || '<div style="color:#888;font-size:13px">sem WhatsApp cadastrado</div>'}</td></tr>`;
   };
@@ -184,7 +184,7 @@ Deno.serve(async () => {
     const texto = (textos["visitante_" + etapa.id] || "").replaceAll("{nome}", primeiroNome(v.nome));
     const atraso = Math.round((+hoje - +data) / 86400000);
     const botao = v.aceita_mensagens !== false && telefoneWa(v.telefone)
-      ? `<a href="https://wa.me/${telefoneWa(v.telefone)}?text=${encodeURIComponent(texto)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>`
+      ? `<a href="https://api.whatsapp.com/send?phone=${telefoneWa(v.telefone)}&text=${encodeURIComponent(texto)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>`
       : `<div style="color:#888;font-size:13px">${v.aceita_mensagens === false ? "não quer mensagens: falar pessoalmente" : "sem WhatsApp cadastrado"}</div>`;
     const extras = [atraso > 0 ? `${atraso} ${atraso === 1 ? "dia" : "dias"} de atraso` : "", v.quer_contato_pastor ? "quer conversar com o pastor" : "", v.responsavel ? "responsável: " + esc(v.responsavel) : ""].filter(Boolean).join(" · ");
     return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee"><div style="font-weight:600">🙋 ${esc(v.nome)} · ${esc(etapa.nome)}</div>${extras ? `<div style="color:#666;font-size:13px">${extras}</div>` : ""}${botao}</td></tr>`;
@@ -194,7 +194,7 @@ Deno.serve(async () => {
     const texto = (textos["ausente"] || "").replaceAll("{nome}", primeiroNome(m.nome));
     const p = partes(ultima);
     const botao = tel
-      ? `<a href="https://wa.me/${tel}?text=${encodeURIComponent(texto)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp${proprio ? "" : " do responsável"}</a>`
+      ? `<a href="https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent(texto)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp${proprio ? "" : " do responsável"}</a>`
       : `<div style="color:#888;font-size:13px">${m.aceita_mensagens === false ? "não quer mensagens: falar pessoalmente" : "sem WhatsApp cadastrado"}</div>`;
     return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee"><div style="font-weight:600">🙏 ${esc(m.nome)} · ${Math.floor(dias / 7)} semanas sem vir</div><div style="color:#666;font-size:13px">última presença em ${p.d}/${p.m}</div>${botao}</td></tr>`;
   };

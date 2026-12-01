@@ -149,7 +149,7 @@ function esMsgLembrete(p, c) {
 }
 // O WhatsApp de alguns celulares estraga emoji no link; o texto do link vai sem emoji
 const esSemEmoji = (t) => t.replace(/📌\s*/g, 'Importante: ').replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '').replace(/[ \t]+$/gm, '').replace(/ +([!.,?])/g, '$1');
-const esLinkWa = (tel, txt) => `https://wa.me/${telefoneWa(tel)}?text=${encodeURIComponent(esSemEmoji(txt))}`;
+const esLinkWa = (tel, txt) => `https://api.whatsapp.com/send?phone=${telefoneWa(tel)}&text=${encodeURIComponent(esSemEmoji(txt))}`;
 function esItemMsg(p, chave, txt) {
   const v = ES_VBY[p.ident], tel = esTelefone(v), feito = !!es.envios[chave];
   return `<div class="card"><div class="linha" style="align-items:flex-start"><div class="info"><div class="nome">${esc(p.nome)} ${feito ? '<span class="es-pill ok">enviado</span>' : ''}</div>

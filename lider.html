@@ -148,7 +148,7 @@ function render() {
 
     ${aniversariantes.length ? `<h2>Aniversariantes de ${MESES[mesAtual]} 🎉</h2>
     ${aniversariantes.map((m) => `<div class="card linha"><div class="avatar">${deIso(m.nascimento).getDate()}</div><div class="info"><div class="nome">${esc(m.nome)}</div></div>
-      ${telWa(m.telefone) ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${telWa(m.telefone)}?text=${encodeURIComponent(`Feliz aniversário, ${primeiro(m.nome)}! 🎉 Que Deus abençoe a sua vida. Com carinho, ${c.nome}.`)}">Parabéns</a>` : ''}</div>`).join('')}` : ''}
+      ${telWa(m.telefone) ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${telWa(m.telefone)}&text=${encodeURIComponent(`Feliz aniversário, ${primeiro(m.nome)}! 🎉 Que Deus abençoe a sua vida. Com carinho, ${c.nome}.`)}">Parabéns</a>` : ''}</div>`).join('')}` : ''}
 
     <h2>Pessoas da célula</h2>
     ${st.membros.map((m) => `<div class="card linha"><div class="avatar">${esc(iniciais(m.nome))}</div><div class="info"><div class="nome">${esc(m.nome)}</div>

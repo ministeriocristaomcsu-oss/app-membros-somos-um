@@ -66,7 +66,7 @@ function renderJornada() {
       <div class="linha clicavel" data-jr-grupo="${g.id}"><div class="info"><div class="nome">${g.titulo}</div><div class="sub">${g.passo}</div></div><b style="font-size:20px">${g.pessoas.length}</b><span class="sub">${jr.aberto === g.id ? '▲' : '▼'}</span></div>
       ${jr.aberto === g.id ? (g.pessoas.map((m) => `<div class="linha" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">${avatar(m)}
         <div class="info clicavel" data-editar="${m.id}"><div class="nome">${esc(m.nome)}</div><div class="sub">${g.info ? esc(g.info(m)) : esc(CATEGORIAS[m.categoria] || '')}</div></div>
-        ${telefoneWa(m.telefone) ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${telefoneWa(m.telefone)}?text=${encodeURIComponent(g.msg(m))}">WhatsApp</a>` : '<span class="sub">sem WhatsApp</span>'}</div>`).join('') || '<p class="dica">Ninguém aqui agora. 🙌</p>') : ''}
+        ${telefoneWa(m.telefone) ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(g.msg(m))}">WhatsApp</a>` : '<span class="sub">sem WhatsApp</span>'}</div>`).join('') || '<p class="dica">Ninguém aqui agora. 🙌</p>') : ''}
     </div>`).join('')}`;
   el.querySelectorAll('[data-jr-grupo]').forEach((b) => (b.onclick = () => { jr.aberto = jr.aberto === b.dataset.jrGrupo ? null : b.dataset.jrGrupo; renderJornada(); }));
 }
