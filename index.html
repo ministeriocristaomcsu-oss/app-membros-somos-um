@@ -16,10 +16,12 @@
   :root {
     --bg: #f6f5f3; --card: #ffffff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc;
     --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; --wa: #1fa855; --blue: #2856b6; --blue-soft: #eef4ff;
+    --chip: #f3f1ee; --chip-ink: #1b1b1b; --chip-x: #6b6b6b; --alerta: #fdf1dc; --alerta-ink: #6b4600; --alerta-borda: #e8c27a; --okbg: #eef6f1; --ok-ink: #1f7a4d; --caixa: #f7f6f4;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333;
-            --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; --blue: #8fb2ff; --blue-soft: #1a2540; }
+            --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; --blue: #8fb2ff; --blue-soft: #1a2540;
+            --chip: #2e2e2e; --chip-ink: #f1f1f1; --chip-x: #b5b5b5; --alerta: #3a2f16; --alerta-ink: #f5c46b; --alerta-borda: #7a5a1c; --okbg: #17311f; --ok-ink: #7fd6a0; --caixa: #262626; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
@@ -133,19 +135,19 @@
   .es-funcao { display: grid; grid-template-columns: 130px 1fr; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); align-items: start; }
   .es-rot { font-size: 13px; font-weight: 600; display: flex; gap: 6px; align-items: center; padding-top: 5px; }
   .es-rot i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-  .es-chip { background: #f3f1ee; color: #1b1b1b; border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 14px; display: inline-flex; align-items: center; gap: 2px; }
-  .es-chip.dup { background: #fdf1dc; border-color: #e8c27a; color: #6b4600; }
-  .es-chip button { border: 0; background: none; font-size: 17px; line-height: 1; cursor: pointer; color: #6b6b6b; padding: 0 6px; }
+  .es-chip { background: var(--chip); color: var(--chip-ink); -webkit-text-fill-color: var(--chip-ink); border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 14px; display: inline-flex; align-items: center; gap: 2px; }
+  .es-chip.dup { background: var(--alerta); border-color: var(--alerta-borda); color: var(--alerta-ink); -webkit-text-fill-color: var(--alerta-ink); }
+  .es-chip button { border: 0; background: none; font-size: 17px; line-height: 1; cursor: pointer; color: var(--chip-x); -webkit-text-fill-color: var(--chip-x); padding: 0 6px; }
   .es-vazia { color: var(--red); font-size: 13px; font-style: italic; }
   .es-chips input { width: 120px; flex: 1; min-width: 100px; padding: 5px 8px; font-size: 14px; }
   .es-avisos { margin: 10px 0 4px; display: grid; gap: 6px; }
-  .es-avisos > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #fdf1dc; color: #6b4600; border-radius: 8px; padding: 6px 8px; font-size: 13px; }
-  .es-avisos > div.ok { background: #eef6f1; color: #1f7a4d; }
+  .es-avisos > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: var(--alerta); color: var(--alerta-ink); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+  .es-avisos > div.ok { background: var(--okbg); color: var(--ok-ink); }
   .es-avisos .btn { padding: 4px 10px; font-size: 12px; }
   .es-checks { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; }
   .es-checks label { display: inline-flex; gap: 5px; align-items: center; font-weight: 400; margin: 0; }
   .es-checks input { width: auto; }
-  .es-msg { white-space: pre-wrap; max-height: 140px; overflow: auto; background: #f7f6f4; color: #1b1b1b; border-radius: 8px; padding: 8px; margin-top: 6px; }
+  .es-msg { white-space: pre-wrap; max-height: 140px; overflow: auto; background: var(--caixa); color: var(--ink); border-radius: 8px; padding: 8px; margin-top: 6px; }
   .es-culto { scroll-margin-top: 120px; }
   #es-ac { position: absolute; z-index: 60; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.18); overflow: hidden; }
   .es-ac-op { display: flex; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; min-height: 48px; }
