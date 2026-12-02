@@ -36,7 +36,7 @@ function oraCard(p) {
     <div class="acoes" style="margin-top:12px">
       ${p.situacao === 'novo' ? '<button class="btn btn-pri" data-ora-sit="orando">🙏 Estamos orando</button>' : ''}
       ${p.situacao !== 'respondido' ? '<button class="btn btn-sec" data-ora-sit="respondido">🙌 Deus respondeu</button>' : ''}
-      ${tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(`Olá${p.nome ? ', ' + p.nome.split(' ')[0] : ''}! Aqui é do Ministério Cristão Somos Um. Recebemos o seu pedido de oração e estamos orando por você. 🙏`)}">WhatsApp</a>` : ''}
+      ${tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent(`Olá${p.nome ? ', ' + p.nome.split(' ')[0] : ''}! Aqui é do Ministério Cristão Somos Um. Recebemos o seu pedido de oração e estamos orando por você. 🙏`)}">WhatsApp</a>` : ''}
       <button class="btn btn-sec" data-ora-mais>${aberto ? 'Fechar' : 'Mais'}</button>
     </div>
     ${aberto ? `<label>Anotação da equipe</label><textarea class="ora-obs" style="min-height:70px" maxlength="2000">${esc(p.observacoes)}</textarea>
@@ -74,7 +74,7 @@ function renderOracao() {
       ${vis.map((v) => `<div class="card"><div class="nome">${esc(v.nome)} <span class="sub" style="font-weight:400">· visitante</span></div><div style="white-space:pre-wrap;margin-top:6px">${esc(v.pedido_oracao)}</div></div>`).join('')}` : ''}`;
 
   $('#ora-link').onclick = () => navigator.clipboard.writeText(LINK_ORACAO).then(() => toast('Link copiado.'), () => toast(LINK_ORACAO));
-  $('#ora-wa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(`🙏 Precisa de oração? A equipe de intercessão do Ministério Cristão Somos Um quer orar por você. Envie o seu pedido aqui (pode ser sem nome): ${LINK_ORACAO}`), '_blank');
+  $('#ora-wa').onclick = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(`🙏 Precisa de oração? A equipe de intercessão do Ministério Cristão Somos Um quer orar por você. Envie o seu pedido aqui (pode ser sem nome): ${LINK_ORACAO}`), '_blank');
   el.querySelectorAll('[data-ora-filtro]').forEach((b) => (b.onclick = () => { ora.filtro = b.dataset.oraFiltro; ora.aberto = null; renderOracao(); }));
   const cp = $('#ora-copiar');
   if (cp) cp.onclick = () => {

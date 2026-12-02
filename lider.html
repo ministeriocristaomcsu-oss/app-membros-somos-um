@@ -6,8 +6,8 @@
 <title>Minha célula · Somos Um</title>
 <meta name="theme-color" content="#111111">
 <meta name="robots" content="noindex">
-<link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <style>
   :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; --wa: #1f9d55; }
   @media (prefers-color-scheme: dark) {
@@ -148,7 +148,7 @@ function render() {
 
     ${aniversariantes.length ? `<h2>Aniversariantes de ${MESES[mesAtual]} 🎉</h2>
     ${aniversariantes.map((m) => `<div class="card linha"><div class="avatar">${deIso(m.nascimento).getDate()}</div><div class="info"><div class="nome">${esc(m.nome)}</div></div>
-      ${telWa(m.telefone) ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${telWa(m.telefone)}?text=${encodeURIComponent(`Feliz aniversário, ${primeiro(m.nome)}! 🎉 Que Deus abençoe a sua vida. Com carinho, ${c.nome}.`)}">Parabéns</a>` : ''}</div>`).join('')}` : ''}
+      ${telWa(m.telefone) ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${telWa(m.telefone)}&text=${encodeURIComponent(`Feliz aniversário, ${primeiro(m.nome)}! 🎉 Que Deus abençoe a sua vida. Com carinho, ${c.nome}.`)}">Parabéns</a>` : ''}</div>`).join('')}` : ''}
 
     <h2>Pessoas da célula</h2>
     ${st.membros.map((m) => `<div class="card linha"><div class="avatar">${esc(iniciais(m.nome))}</div><div class="info"><div class="nome">${esc(m.nome)}</div>

@@ -6,8 +6,8 @@
 <title>Membros Somos Um</title>
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Somos Um">
@@ -16,10 +16,12 @@
   :root {
     --bg: #f6f5f3; --card: #ffffff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc;
     --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; --wa: #1fa855; --blue: #2856b6; --blue-soft: #eef4ff;
+    --chip: #f3f1ee; --chip-ink: #1b1b1b; --chip-x: #6b6b6b; --alerta: #fdf1dc; --alerta-ink: #6b4600; --alerta-borda: #e8c27a; --okbg: #eef6f1; --ok-ink: #1f7a4d; --caixa: #f7f6f4;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333;
-            --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; --blue: #8fb2ff; --blue-soft: #1a2540; }
+            --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; --blue: #8fb2ff; --blue-soft: #1a2540;
+            --chip: #2e2e2e; --chip-ink: #f1f1f1; --chip-x: #b5b5b5; --alerta: #3a2f16; --alerta-ink: #f5c46b; --alerta-borda: #7a5a1c; --okbg: #17311f; --ok-ink: #7fd6a0; --caixa: #262626; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
@@ -94,6 +96,10 @@
   #pede-data input { width: 100%; font-size: 22px; letter-spacing: 1px; text-align: center; padding: 10px; margin: 10px 0 4px; }
   #pede-data .erro { color: var(--red); font-size: 13px; min-height: 18px; }
   #pede-data .acoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+  #card-aniv { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 15; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #card-aniv .folha { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; width: 100%; max-width: 440px; max-height: 100%; overflow: auto; }
+  #card-aniv canvas { width: 100%; height: auto; border-radius: 10px; display: block; margin: 8px 0; }
+  #card-aniv .acoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; display: none; z-index: 20; max-width: 90vw; }
   /* Painel do pastor */
   .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 4px; }
@@ -133,19 +139,19 @@
   .es-funcao { display: grid; grid-template-columns: 130px 1fr; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); align-items: start; }
   .es-rot { font-size: 13px; font-weight: 600; display: flex; gap: 6px; align-items: center; padding-top: 5px; }
   .es-rot i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-  .es-chip { background: #f3f1ee; color: #1b1b1b; border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 14px; display: inline-flex; align-items: center; gap: 2px; }
-  .es-chip.dup { background: #fdf1dc; border-color: #e8c27a; color: #6b4600; }
-  .es-chip button { border: 0; background: none; font-size: 17px; line-height: 1; cursor: pointer; color: #6b6b6b; padding: 0 6px; }
+  .es-chip { background: var(--chip); color: var(--chip-ink); -webkit-text-fill-color: var(--chip-ink); border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 14px; display: inline-flex; align-items: center; gap: 2px; }
+  .es-chip.dup { background: var(--alerta); border-color: var(--alerta-borda); color: var(--alerta-ink); -webkit-text-fill-color: var(--alerta-ink); }
+  .es-chip button { border: 0; background: none; font-size: 17px; line-height: 1; cursor: pointer; color: var(--chip-x); -webkit-text-fill-color: var(--chip-x); padding: 0 6px; }
   .es-vazia { color: var(--red); font-size: 13px; font-style: italic; }
   .es-chips input { width: 120px; flex: 1; min-width: 100px; padding: 5px 8px; font-size: 14px; }
   .es-avisos { margin: 10px 0 4px; display: grid; gap: 6px; }
-  .es-avisos > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #fdf1dc; color: #6b4600; border-radius: 8px; padding: 6px 8px; font-size: 13px; }
-  .es-avisos > div.ok { background: #eef6f1; color: #1f7a4d; }
+  .es-avisos > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: var(--alerta); color: var(--alerta-ink); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+  .es-avisos > div.ok { background: var(--okbg); color: var(--ok-ink); }
   .es-avisos .btn { padding: 4px 10px; font-size: 12px; }
   .es-checks { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; }
   .es-checks label { display: inline-flex; gap: 5px; align-items: center; font-weight: 400; margin: 0; }
   .es-checks input { width: auto; }
-  .es-msg { white-space: pre-wrap; max-height: 140px; overflow: auto; background: #f7f6f4; color: #1b1b1b; border-radius: 8px; padding: 8px; margin-top: 6px; }
+  .es-msg { white-space: pre-wrap; max-height: 140px; overflow: auto; background: var(--caixa); color: var(--ink); border-radius: 8px; padding: 8px; margin-top: 6px; }
   .es-culto { scroll-margin-top: 120px; }
   #es-ac { position: absolute; z-index: 60; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.18); overflow: hidden; }
   .es-ac-op { display: flex; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; min-height: 48px; }
@@ -217,7 +223,7 @@
     <button data-aba="proximos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Próximos aniversários</span></button>
     <button data-aba="jornada"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 16.5 10.5 12.5M13.5 9.5l4-3"/></svg><span>Jornada do membro (discipulado)</span></button>
     <button data-aba="oracao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M12 10.5v5M9.5 13h5"/></svg><span>Pedidos de oração</span> <span id="badge-oracao2" class="tag oculto"></span></button>
-    <button data-aba="inscricoes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9zM8.5 11h7M8.5 15h4"/></svg><span>Inscrições em eventos (jantar)</span></button>
+    <button data-aba="inscricoes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9zM8.5 11h7M8.5 15h4"/></svg><span>Inscrições e confirmações de presença (jantar, células)</span></button>
     <button data-aba="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg><span>Pedidos de atualização</span> <span id="badge-pedidos2" class="tag oculto"></span></button>
     <button data-aba="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Painel do pastor (gráficos)</span></button>
     <button data-aba="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3v3h-3z"/></svg><span>Agenda da igreja</span></button>
@@ -261,7 +267,8 @@
 <script src="oracao.js?v=20261128"></script>
 <script src="jornada.js?v=20261128"></script>
 <script src="eventos-valores.js?v=20261130"></script>
-<script src="inscricoes.js?v=20261130d"></script>
+<script src="inscricoes.js?v=20261202a"></script>
+<script src="aniversario-card.js?v=20261201"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -476,6 +483,7 @@ function renderHoje() {
   $('#aba-hoje').innerHTML = `
     <h2>Hoje, ${fmtData(h)}</h2>
     ${evs.length ? `<p class="dica">${pendentes ? `Falta enviar ${pendentes} ${pendentes === 1 ? 'mensagem' : 'mensagens'}. Toque no botão verde, confira e envie no WhatsApp.` : 'Todas as mensagens de hoje já foram enviadas. 🙌'}</p>` : ''}
+    ${evs.length ? '<div class="barra"><button class="btn btn-pri" id="hj-card">🎉 Gerar card dos aniversariantes</button></div>' : ''}
     ${evs.map((e, i) => cardEvento(e, i)).join('') || '<div class="card vazio">Nenhum aniversário hoje.</div>'}
     ${mudaramDeFaixa(7).length ? `<h2>Mudaram de faixa</h2>${mudaramDeFaixa(7).map((x) => `<div class="card linha clicavel" data-editar="${x.m.id}">${avatar(x.m)}<div class="info"><div class="nome">${esc(x.m.nome)}</div><div class="sub">${textoMudanca(x)} (${fmtData(x.data)})</div></div></div>`).join('')}` : ''}
     ${agendaHoje.length ? `<h2>Hoje na igreja</h2>${agendaHoje.map((e) => `<div class="card linha clicavel" data-ir-aba="agenda"><div style="width:52px;flex:none;font-weight:700;color:var(--red)">${esc(agHora(e.hora)) || '—'}</div><div class="info"><div class="nome">${esc(e.titulo)}</div>${e.local ? `<div class="sub">${esc(e.local)}</div>` : ''}</div></div>`).join('')}` : ''}
@@ -599,7 +607,7 @@ const LINK_MINHA = new URL('minha.html', location.href).href;
 function textoMinha(m) {
   return `Olá, ${primeiroNome(m.nome)}! 🙌 Este é o seu link pessoal da *Minha Somos Um*: suas escalas, a agenda da semana, o Pix da igreja e o pedido de oração, tudo num lugar só. Salve na tela inicial do celular: ${LINK_MINHA}?p=${m.id}\n\nO link é só seu, não compartilhe. Ministério Cristão Somos Um ❤️`;
 }
-function enviarMinha(m) { window.open(`https://wa.me/${telefoneWa(m.telefone)}?text=${encodeURIComponent(textoMinha(m))}`, '_blank'); minhaMarcar(m.id); }
+function enviarMinha(m) { window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(textoMinha(m))}`, '_blank'); minhaMarcar(m.id); }
 function minhaLer() { try { return JSON.parse(localStorage.getItem('minha_enviados') || '{}'); } catch (e) { return {}; } }
 function minhaMarcar(id) { const m = minhaLer(); m[id] = new Date().toISOString(); try { localStorage.setItem('minha_enviados', JSON.stringify(m)); } catch (e) { /* sem localStorage */ } }
 function renderEnvioMinha(busca) {
@@ -768,7 +776,7 @@ function pedirDados(m) {
   const visivel = f.filter((x) => x !== 'autorização da LGPD');
   const lista = visivel.length > 1 ? visivel.slice(0, -1).join(', ') + ' e ' + visivel[visivel.length - 1] : visivel[0] || 'seus dados';
   const texto = `Olá, ${primeiroNome(m.nome)}! 🙌 Aqui é da secretaria do Ministério Cristão Somos Um. Estamos atualizando o cadastro da igreja e, no seu, falta: ${lista}. O link já abre só com o que falta: ${link}`;
-  window.open(`https://wa.me/${telefoneWa(m.telefone)}?text=${encodeURIComponent(texto)}`, '_blank');
+  window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(texto)}`, '_blank');
 }
 
 function abrirForm(id, novo = {}) {
@@ -1293,7 +1301,7 @@ function renderPedidos() {
     <h2>${estado.pedidos.length ? estado.pedidos.length + ' aguardando' : 'Nenhum pedido aguardando'}</h2>
     ${lista}`;
   $('#ped-copiar').onclick = () => navigator.clipboard.writeText(texto).then(() => toast('Mensagem copiada. Cole no grupo da igreja.'), () => toast(LINK_ATUALIZACAO));
-  $('#ped-wa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+  $('#ped-wa').onclick = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(texto), '_blank');
   document.querySelectorAll('[data-pedido]').forEach((card) => {
     const ped = estado.pedidos.find((p) => p.id === card.dataset.pedido);
     card.querySelector('.ped-aplicar').onclick = () => (ped.tipo === 'kids'
@@ -1537,6 +1545,7 @@ function renderVisitantes() {
     <h2>Visitantes</h2>
     <div class="barra"><input id="vs-busca" placeholder="Buscar por nome ou telefone" value="${esc(busca)}">
       <button class="btn btn-pri" id="vs-novo">+ Novo</button></div>
+    <div class="acoes" style="margin:0 0 10px"><button class="btn btn-wa" id="vs-todos">📣 Mensagem para todos os visitantes</button></div>
     <div class="barra"><select id="vs-filtro">
       ${[['acompanhando', 'Em acompanhamento'], ['frequentando', 'Frequentando'], ['membro', 'Viraram membros'], ['arquivado', 'Arquivados'], ['todos', 'Todos']]
         .map(([k, t]) => `<option value="${k}" ${k === filtro ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -1559,8 +1568,76 @@ function renderVisitantes() {
   $('#vs-busca').oninput = renderVisitantes;
   $('#vs-filtro').onchange = renderVisitantes;
   $('#vs-novo').onclick = () => abrirVisitante(null);
+  $('#vs-todos').onclick = abrirConviteVisitantes;
   $('#vs-copiar').onclick = () => navigator.clipboard.writeText(convite).then(() => toast('Link copiado.'), () => toast(LINK_VISITANTE));
   if (foco === 'vs-busca') { const i = $('#vs-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
+// ---------- Mensagem para todos os visitantes (um por um, pelo WhatsApp) ----------
+// Texto editável (fica guardado neste aparelho). Quem já recebeu hoje fica marcado e vai pro fim da lista.
+const CONVITE_TEXTO_PADRAO = `Olá, {nome}! Tudo bem? 😊
+
+Aqui é do Ministério Cristão Somos Um. Passando para te dizer que você é muito importante para nós e, principalmente, para Deus! ❤️ Foi uma alegria ter você com a gente, e queremos que saiba que aqui você tem uma família que te ama.
+
+Hoje, terça-feira (01/12), às 20h, teremos o nosso *Culto de Oração e Palavra*, com a ministração do *Pr. Kleison de Castro*. Vai ser uma noite especial, e seria muito bom ter você conosco! 🙏
+
+📍 Rua Jerônimo Alberti, 204 – Arruda, Colombo
+
+Venha do jeito que você está. Estaremos te esperando de braços abertos!
+
+Ministério Cristão Somos Um – Resgatando Vidas
+📸 Instagram: https://www.instagram.com/mcsomosum
+📅 Agenda da igreja: https://ministeriocristaosomosum.com.br/agenda`;
+const CONVITE_CHAVE = 'convite_visitantes';
+function conviteLer() {
+  try { const c = JSON.parse(localStorage.getItem(CONVITE_CHAVE) || '{}');
+    if (c.texto && c.texto.startsWith('Olá, {nome}! Tudo bem? 😊\n\nAqui é do Ministério') && !c.texto.includes('ministeriocristaosomosum.com.br/agenda')) c.texto = ''; // texto sugerido antigo (sem os links ou com o link do site que pede login)
+    return { texto: c.texto || CONVITE_TEXTO_PADRAO, dia: c.dia || '', enviados: c.dia === isoDe(hoje()) ? (c.enviados || {}) : {} }; }
+  catch (e) { return { texto: CONVITE_TEXTO_PADRAO, enviados: {} }; }
+}
+function conviteGravar(c) { try { localStorage.setItem(CONVITE_CHAVE, JSON.stringify({ ...c, dia: isoDe(hoje()) })); } catch (e) { /* sem localStorage */ } }
+function abrirConviteVisitantes() {
+  const c = conviteLer();
+  const alvo = estado.visitantes.filter((v) => ['novo', 'acompanhando', 'frequentando'].includes(v.situacao));
+  const comZap = alvo.filter(podeWhats).sort((a, b) => (c.enviados[a.id] ? 1 : 0) - (c.enviados[b.id] ? 1 : 0) || a.nome.localeCompare(b.nome));
+  const semZap = alvo.filter((v) => !podeWhats(v));
+  const feitos = comZap.filter((v) => c.enviados[v.id]).length;
+  mostrarAba('visitante');
+  $('#aba-visitante').innerHTML = `
+    <h2>📣 Mensagem para todos os visitantes</h2>
+    <div class="card">
+      <label for="cv-texto">Mensagem (use <b>{nome}</b> para o primeiro nome da pessoa)</label>
+      <textarea id="cv-texto" style="min-height:260px">${esc(c.texto)}</textarea>
+      <div class="acoes"><button class="btn btn-sec" id="cv-padrao">Voltar ao texto sugerido</button><button class="btn btn-sec" id="cv-copiar">Copiar mensagem</button></div>
+      <p class="dica">O WhatsApp abre com a mensagem pronta. Lá, você pode anexar o cartaz do culto (📎) antes de enviar.</p>
+    </div>
+    <p class="dica">${comZap.length ? `${feitos} de ${comZap.length} já ${feitos === 1 ? 'recebeu' : 'receberam'} hoje. Toque no botão verde de cada pessoa, confira e envie.` : 'Nenhum visitante com WhatsApp para mandar.'}</p>
+    ${comZap.map((v) => `<div class="card linha">${avatar(v)}<div class="info">
+        <div class="nome">${c.enviados[v.id] ? '✅ ' : ''}${esc(v.nome)}</div>
+        <div class="sub">${esc(SITUACOES_VIS[v.situacao])} · 1ª visita ${fmtIso(v.primeira_visita)}</div>
+      </div><button class="btn ${c.enviados[v.id] ? 'btn-sec' : 'btn-wa'}" data-cv-enviar="${v.id}">${c.enviados[v.id] ? 'De novo' : 'WhatsApp'}</button></div>`).join('')}
+    ${semZap.length ? `<p class="dica">Sem WhatsApp ou não querem mensagens: ${semZap.map((v) => esc(v.nome)).join(', ')}.</p>` : ''}
+    <div class="acoes"><button class="btn btn-sec" id="cv-voltar">Voltar</button></div>`;
+  const guardar = () => { const t = $('#cv-texto').value; conviteGravar({ ...conviteLer(), texto: t.trim() ? t : CONVITE_TEXTO_PADRAO }); };
+  $('#cv-texto').oninput = guardar;
+  $('#cv-padrao').onclick = () => { if (confirm('Trocar pelo texto sugerido? O que você escreveu será apagado.')) { $('#cv-texto').value = CONVITE_TEXTO_PADRAO; guardar(); } };
+  $('#cv-copiar').onclick = () => navigator.clipboard.writeText($('#cv-texto').value.replaceAll('{nome}', '').replace('Olá, !', 'Olá!'))
+    .then(() => toast('Mensagem copiada.'), () => toast('Não foi possível copiar.'));
+  $('#cv-voltar').onclick = () => mostrarAba('visitantes');
+  document.querySelectorAll('[data-cv-enviar]').forEach((b) => (b.onclick = () => conviteEnviar(b.dataset.cvEnviar)));
+}
+function conviteEnviar(id) {
+  const v = estado.visitantes.find((x) => x.id === id);
+  if (!v) return;
+  const c = conviteLer();
+  const texto = $('#cv-texto').value.replaceAll('{nome}', primeiroNome(v.nome));
+  window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(v.telefone)}&text=${encodeURIComponent(texto)}`, '_blank');
+  c.enviados[v.id] = new Date().toISOString();
+  conviteGravar(c);
+  // Fica no histórico do visitante (sem mexer na régua)
+  sb.from('visitantes_contatos').insert({ visitante_id: v.id, etapa: 'avulso', canal: 'whatsapp', nota: 'Mensagem para todos os visitantes' }).select().single()
+    .then(({ data }) => { if (data) estado.contatos.push(data); });
+  const y = window.scrollY; abrirConviteVisitantes(); window.scrollTo(0, y);
 }
 
 const CAMPOS_VIS = ['nome', 'telefone', 'email', 'bairro', 'como_conheceu', 'convidado_por', 'primeira_visita', 'situacao', 'responsavel', 'pedido_oracao', 'observacoes'];
@@ -1677,7 +1754,7 @@ async function registrarContato(v, etapa, canal, nota = '') {
 function contatarVisitante(id, etapa, canal) {
   const v = estado.visitantes.find((x) => x.id === id);
   if (!v) return;
-  if (canal === 'whatsapp') window.open(`https://wa.me/${telefoneWa(v.telefone)}?text=${encodeURIComponent(textoVisitante(v, etapa))}`, '_blank');
+  if (canal === 'whatsapp') window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(v.telefone)}&text=${encodeURIComponent(textoVisitante(v, etapa))}`, '_blank');
   if (canal === 'pulado' && !confirm('Pular esta etapa? Ela não vai mais aparecer para essa pessoa.')) return;
   registrarContato(v, etapa, canal);
 }
@@ -1761,7 +1838,7 @@ function renderKids() {
   $('#kj-novo').onclick = () => abrirForm(null, { categoria: 'crianca_jovem', voltar: 'kids' });
   const textoKids = `Olá, família Somos Um! 🧸 Para cadastrar o seu filho ou a sua filha no Ministério Infantil, é só preencher este link (leva menos de 2 minutos): ${LINK_KIDS}`;
   $('#kj-link-copiar').onclick = () => navigator.clipboard.writeText(textoKids).then(() => toast('Mensagem copiada. Cole no grupo dos pais.'), () => toast(LINK_KIDS));
-  $('#kj-link-wa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(textoKids), '_blank');
+  $('#kj-link-wa').onclick = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(textoKids), '_blank');
   $('#kj-link-qr').onclick = () => {
     const box = $('#kj-qr');
     if (!box.innerHTML) {
@@ -2057,7 +2134,7 @@ async function contatarAusente(id, canal) {
   if (!m) return;
   if (canal === 'whatsapp') {
     const zap = contatoAusente(m);
-    window.open(`https://wa.me/${telefoneWa(zap.telefone)}?text=${encodeURIComponent(textoAusente(m))}`, '_blank');
+    window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(zap.telefone)}&text=${encodeURIComponent(textoAusente(m))}`, '_blank');
   }
   const { data, error } = await sb.from('ausencias_contatos').insert({ membro_id: id, canal, feito_por: estado.email || '' }).select().single();
   if (error) return toast((canal === 'whatsapp' ? 'O WhatsApp abriu, mas não consegui marcar: ' : 'Erro: ') + error.message);
@@ -2186,6 +2263,8 @@ function renderPresenca() {
     ${nuncaVieram && estado.resumo.length ? `<p class="dica">${nuncaVieram} ${nuncaVieram === 1 ? 'membro ativo ainda não tem' : 'membros ativos ainda não têm'} nenhuma presença registrada.</p>` : ''}
 
     <h2>Cultos e células</h2>
+    <div class="card"><div class="linha"><div class="info"><div class="nome">📋 Quem confirmou presença</div><div class="sub">Listas dos links de confirmação (ex.: encerramento do Bike Célula, jantar)</div></div></div>
+      <div class="acoes" style="margin-top:10px"><button class="btn btn-pri" id="pr-ver-confirmados">Ver lista de confirmados</button></div></div>
     <p class="dica">Cada um tem o seu QR code. Imprima o cartaz e deixe na entrada (ou mostre no celular, na célula). O membro aponta a câmera, digita o WhatsApp e pronto: marca a presença dele e dos filhos.</p>
     ${estado.atividades.map((a) => `<div class="card"><div class="linha"><div class="info">
         <div class="nome">${esc(a.nome)} ${a.ativa ? '' : '<span class="tag">desativado</span>'}</div>
@@ -2200,6 +2279,7 @@ function renderPresenca() {
     $('#pr-busca').oninput = renderPresenca;
   }
   $('#pr-nova-celula').onclick = () => abrirAtividade(null, 'celula');
+  $('#pr-ver-confirmados').onclick = () => { mostrarAba('inscricoes'); window.scrollTo(0, 0); };
   $('#pr-novo-culto').onclick = () => abrirAtividade(null, 'culto');
   document.querySelectorAll('[data-pr-ligar]').forEach((s) => (s.onchange = () => s.value && ligarSemCadastro(s.dataset.prLigar, s.value)));
   document.querySelectorAll('[data-pr-apagar]').forEach((b) => (b.onclick = async () => {
@@ -2297,7 +2377,7 @@ async function carregarCelulaAdmin(a) {
 async function enviar(idx, pessoaId) {
   const ev = eventosVisiveis[idx];
   const pessoa = destinatarios(ev).find((p) => p.id === pessoaId);
-  const url = `https://wa.me/${telefoneWa(pessoa.telefone)}?text=${encodeURIComponent(textoMensagem(ev))}`;
+  const url = `https://api.whatsapp.com/send?phone=${telefoneWa(pessoa.telefone)}&text=${encodeURIComponent(textoMensagem(ev))}`;
   window.open(url, '_blank');
   const { data, error } = await sb.from('mensagens_enviadas').insert({ membro_id: ev.membro.id, tipo: ev.tipo, ano: ev.data.getFullYear() }).select().single();
   if (error && error.code !== '23505') return toast('O WhatsApp abriu, mas não consegui marcar como enviado: ' + error.message);
