@@ -45,6 +45,11 @@
   .pg-valores button { background: var(--card); color: var(--ink); border: 1px solid var(--line); font-size: 15px; padding: 12px; }
   .pg-valores button.sel { border: 2px solid var(--red); color: var(--red); background: var(--red-soft); }
   .pg-chave { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
+  .pg-comp { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .arquivo-oculto { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+  .btn-arquivo { display: flex !important; align-items: center; justify-content: center; margin: 14px 0 0 !important; padding: 13px; border: 1px dashed var(--muted); border-radius: 10px; font-size: 15px !important; font-weight: 600; color: var(--ink) !important; cursor: pointer; text-align: center; }
+  #cp-previa img { display: block; max-width: 100%; max-height: 260px; margin: 10px auto 0; border-radius: 8px; border: 1px solid var(--line); }
+  #cp-previa .pdf { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--bg); font-size: 14px; text-align: center; }
   .dica { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
   .oculto { display: none !important; }
   .links-igreja { display: grid; gap: 10px; margin: 22px 0 10px; }
@@ -92,6 +97,22 @@
       <div style="font-size:18px;font-weight:700;margin:2px 0" id="pg-chave"></div>
       <div class="dica" style="margin:0" id="pg-nome"></div>
       <button type="button" id="pg-copiar-chave" class="btn-sec" style="margin-top:8px;border-style:solid">Copiar chave</button>
+    </div>
+    <div class="pg-comp" id="comprovante">
+      <div style="font-weight:600;font-size:16px">📎 Já pagou? Envie o comprovante</div>
+      <div id="cp-form">
+        <p class="dica">Mande o print ou o PDF do comprovante do Pix. A tesouraria confere e dá baixa no seu pagamento.</p>
+        <label for="cp-nome">Nome de quem fez a inscrição (responsável pela família) *</label>
+        <input id="cp-nome" maxlength="120" autocomplete="name">
+        <label for="cp-tel">Seu WhatsApp (opcional)</label>
+        <input id="cp-tel" type="tel" inputmode="tel" placeholder="41 99999-9999" autocomplete="tel">
+        <input type="file" id="cp-arq" accept="image/*,application/pdf" class="arquivo-oculto">
+        <label for="cp-arq" class="btn-arquivo" id="cp-escolher">📎 Escolher o comprovante (print ou PDF)</label>
+        <div id="cp-previa"></div>
+        <div id="cp-erro" class="aviso oculto" style="margin-top:10px"></div>
+        <button type="button" id="cp-enviar" style="margin-top:10px">Enviar comprovante</button>
+      </div>
+      <div id="cp-ok" class="ok oculto" style="margin-top:10px;padding:16px"></div>
     </div>
   </div>
   <div class="links-igreja">
@@ -172,9 +193,78 @@ function mostrarPagamento(precos) {
   $('#pg-chave').textContent = PIX_IGREJA.chaveMostrar;
   $('#pg-nome').textContent = PIX_IGREJA.nome;
   $('#pg-copiar-chave').onclick = () => navigator.clipboard.writeText(PIX_IGREJA.chave).then(() => { $('#pg-copiar-chave').textContent = 'Chave copiada!'; }, () => prompt('Copie a chave:', PIX_IGREJA.chave));
+  pgSelecionar = desenhar;
   desenhar(precos.faixas[0][1]);
   $('#pagamento').classList.remove('oculto');
 }
+let pgSelecionar = null;
+
+// ---------- Comprovante: foto reduzida no celular (até 1600px, JPG) ou PDF de até 3 MB ----------
+let cpArquivo = null, cpInscricao = null;
+async function cpPrepararImagem(arq) {
+  let img;
+  try { img = await createImageBitmap(arq); } catch {
+    const url = URL.createObjectURL(arq);
+    try { img = new Image(); img.src = url; await img.decode(); } catch { img = null; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  }
+  if (!img) {
+    if (/jpe?g/i.test(arq.type) && arq.size <= 3 * 1024 * 1024) return arq;
+    throw new Error('Não consegui abrir essa imagem. Tire um print do comprovante e escolha o print.');
+  }
+  const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
+  const k = Math.min(1, 1600 / Math.max(w, h));
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  const b = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
+  if (!b) throw new Error('O celular ficou sem memória para preparar a imagem. Feche outros aplicativos e tente de novo.');
+  return b;
+}
+function cpErro(msg) { const e = $('#cp-erro'); e.textContent = msg; e.classList.toggle('oculto', !msg); }
+$('#cp-arq').onchange = async () => {
+  const arq = $('#cp-arq').files && $('#cp-arq').files[0];
+  $('#cp-arq').value = '';
+  if (!arq) return;
+  cpErro(''); cpArquivo = null; $('#cp-previa').innerHTML = '';
+  try {
+    if (arq.type === 'application/pdf' || /\.pdf$/i.test(arq.name || '')) {
+      if (arq.size > 3 * 1024 * 1024) throw new Error('Esse PDF é maior que 3 MB. Mande um print do comprovante.');
+      cpArquivo = { blob: arq, tipo: 'pdf' };
+      $('#cp-previa').innerHTML = `<div class="pdf">📄 ${esc(arq.name || 'comprovante.pdf')}</div>`;
+    } else {
+      const b = await cpPrepararImagem(arq);
+      cpArquivo = { blob: b, tipo: 'jpg' };
+      const url = URL.createObjectURL(b);
+      $('#cp-previa').innerHTML = `<img src="${url}" alt="Prévia do comprovante">`;
+    }
+    $('#cp-escolher').textContent = '🔁 Trocar o comprovante';
+  } catch (e) { cpErro(e.message); }
+};
+$('#cp-enviar').onclick = async () => {
+  const nome = $('#cp-nome').value.replace(/\s+/g, ' ').trim();
+  const tel = $('#cp-tel').value.trim();
+  if (nome.length < 3) return cpErro('Escreva o nome de quem fez a inscrição.');
+  if (tel && (tel.replace(/\D/g, '').length < 10 || tel.replace(/\D/g, '').length > 13)) return cpErro('Confira o WhatsApp: DDD + número (ou deixe em branco).');
+  if (!cpArquivo) return cpErro('Escolha o print ou o PDF do comprovante.');
+  cpErro('');
+  const btn = $('#cp-enviar'); btn.disabled = true; btn.textContent = 'Enviando...';
+  const caminho = `${ev.codigo}/${crypto.randomUUID()}.${cpArquivo.tipo}`;
+  const up = await sb.storage.from('comprovantes').upload(caminho, cpArquivo.blob, { contentType: cpArquivo.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg' });
+  if (up.error) { btn.disabled = false; btn.textContent = 'Enviar comprovante'; return cpErro(/size|large|grande/i.test(up.error.message) ? 'O arquivo é grande demais. Mande um print do comprovante.' : 'Não consegui enviar. Confira a internet e tente de novo.'); }
+  const linha = { evento: ev.codigo, nome: nome.slice(0, 120), telefone: tel.slice(0, 20), arquivo: caminho };
+  if (cpInscricao && cpInscricao.nome === nome) linha.inscricao_id = cpInscricao.id;
+  const { error } = await sb.from('comprovantes_evento').insert(linha);
+  btn.disabled = false; btn.textContent = 'Enviar comprovante';
+  if (error) return cpErro('Não consegui registrar o comprovante. Tente de novo em instantes.');
+  $('#cp-form').classList.add('oculto');
+  $('#cp-ok').innerHTML = `<div style="font-size:32px">✅</div><p style="margin:6px 0"><b>Comprovante recebido!</b></p><p class="dica" style="color:inherit;margin:0">Obrigado, ${esc(nome.split(' ')[0])}. A tesouraria vai conferir e dar baixa no seu pagamento.</p>
+    <button type="button" id="cp-outro" style="margin-top:12px;background:transparent;color:var(--green);border:1px solid var(--green)">Enviar outro comprovante</button>`;
+  $('#cp-ok').classList.remove('oculto');
+  $('#cp-outro').onclick = () => {
+    cpArquivo = null; $('#cp-previa').innerHTML = ''; $('#cp-escolher').textContent = '📎 Escolher o comprovante (print ou PDF)';
+    $('#cp-nome').value = ''; $('#cp-tel').value = ''; cpInscricao = null;
+    $('#cp-ok').classList.add('oculto'); $('#cp-form').classList.remove('oculto');
+  };
+};
 
 function addPessoa() {
   const div = document.createElement('div');
@@ -212,7 +302,8 @@ $('#enviar').onclick = async () => {
 
   const btn = $('#enviar'); btn.disabled = true; btn.textContent = 'Enviando...';
   // Sem .select(): o público só pode enviar, não ler a lista.
-  const { error } = await sb.from('inscricoes_evento').insert({ evento: ev.codigo, nome: nome.slice(0, 120), telefone: tel.slice(0, 20), acompanhantes: lista });
+  const idInscricao = crypto.randomUUID();
+  const { error } = await sb.from('inscricoes_evento').insert({ id: idInscricao, evento: ev.codigo, nome: nome.slice(0, 120), telefone: tel.slice(0, 20), acompanhantes: lista });
   btn.disabled = false; btn.textContent = 'Confirmar inscrição';
   if (error) {
     erro.textContent = /row-level security/i.test(error.message) ? 'As inscrições foram encerradas.' : 'Não foi possível enviar agora. Tente de novo em instantes.';
@@ -220,6 +311,9 @@ $('#enviar').onclick = async () => {
   }
   const n = 1 + lista.length;
   const valor = eventoValor(ev.codigo, n);
+  cpInscricao = { id: idInscricao, nome: nome.slice(0, 120) };
+  $('#cp-nome').value = cpInscricao.nome; $('#cp-tel').value = tel.slice(0, 20);
+  if (valor && pgSelecionar) pgSelecionar(valor);
   $('#sucesso').innerHTML = `<div style="font-size:40px">🎉</div><p><b>Inscrição confirmada!</b></p>
     <p style="font-size:15px">${esc(nome.split(' ')[0])}, ${n === 1 ? 'você está inscrito(a)' : `você e mais ${n - 1} ${n === 2 ? 'pessoa estão inscritos' : 'pessoas estão inscritos'}`} no ${esc(ev.titulo)}.</p>
     ${ev.quando ? `<p style="font-size:14px">📅 ${esc(ev.quando)}</p>` : ''}
@@ -228,7 +322,8 @@ $('#enviar').onclick = async () => {
       <p class="dica" style="margin:0 0 10px">Você pode pagar pelo Pix da igreja (o valor já vai preenchido):</p>
       <div id="pix-qr" style="width:200px;max-width:70vw;margin:0 auto;background:#fff;padding:6px;border-radius:8px"></div>
       <button type="button" id="pix-copiar" style="margin-top:10px">Copiar Pix copia e cola</button>
-      <p class="dica" style="margin-top:8px">Chave Pix ${esc(PIX_IGREJA.tipo)}: <b>${esc(PIX_IGREJA.chaveMostrar)}</b> · ${esc(PIX_IGREJA.nome)}</p></div>` : ''}
+      <p class="dica" style="margin-top:8px">Chave Pix ${esc(PIX_IGREJA.tipo)}: <b>${esc(PIX_IGREJA.chaveMostrar)}</b> · ${esc(PIX_IGREJA.nome)}</p>
+      <button type="button" id="ir-comprovante" class="btn-sec" style="margin-top:6px;border-style:solid">📎 Já paguei: enviar o comprovante</button></div>` : ''}
     <p style="font-size:14px">Esperamos vocês!</p>
     <button id="outra" style="margin-top:10px;background:transparent;color:var(--green);border:1px solid var(--green)">Fazer outra inscrição</button>`;
   $('#formulario').classList.add('oculto'); $('#evento').classList.add('oculto');
@@ -239,6 +334,8 @@ $('#enviar').onclick = async () => {
     $('#pix-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
     $('#pix-copiar').onclick = () => navigator.clipboard.writeText(pix).then(() => { $('#pix-copiar').textContent = 'Copiado! Cole no app do banco (Pix copia e cola)'; }, () => prompt('Copie o código abaixo:', pix));
   }
+  const irc = $('#ir-comprovante');
+  if (irc) irc.onclick = () => $('#comprovante').scrollIntoView({ behavior: 'smooth', block: 'start' });
   $('#outra').onclick = () => {
     $('#nome').value = ''; $('#telefone').value = ''; $('#pessoas').innerHTML = ''; contar();
     $('#sucesso').classList.add('oculto'); $('#evento').classList.remove('oculto'); $('#formulario').classList.remove('oculto');
