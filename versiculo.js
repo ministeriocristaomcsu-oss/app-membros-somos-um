@@ -58,14 +58,80 @@ const VERSICULOS_RESERVA = [
   const diaNum = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
 
   function mostrar(v) {
-    const msg = `"${v.texto}" (${v.referencia}${v.versao ? ', ' + v.versao : ''})\n\nVersículo do dia · Ministério Cristão Somos Um`;
+    const msg = `"${v.texto}" (${v.referencia}${v.versao ? ', ' + v.versao : ''})\n\n📖 Versículo do dia · Ministério Cristão Somos Um\nResgatando Vidas ❤️ · instagram.com/mcsomosum`;
     caixa.innerHTML = `<div class="card versiculo">
       <div class="vs-rotulo">📖 Versículo do dia</div>
       <blockquote class="vs-texto">${escV(v.texto)}</blockquote>
       <div class="vs-ref">${escV(v.referencia)}${v.versao ? ' <span>· ' + escV(v.versao) + '</span>' : ''}</div>
-      <a class="vs-zap" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Compartilhar no WhatsApp</a>
+      <div class="vs-acoes">
+        <button type="button" class="vs-zap vs-img">📲 Enviar imagem no WhatsApp</button>
+        <a class="vs-zap vs-txt" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Só o texto</a>
+      </div>
     </div>`;
+    caixa.querySelector('.vs-img').onclick = (e) => enviarImagem(v, msg, e.currentTarget);
   }
+
+  // ---------- Imagem do versículo com a logo da Somos Um (para o WhatsApp) ----------
+  const LOGO = new Image(); LOGO.src = 'img/logo-somos-um.png';
+  const carregou = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : new Promise((r) => { img.onload = img.onerror = () => r(); }));
+  function quebrar(ctx, t, larg) {
+    const linhas = []; let cur = '';
+    String(t).split(/\s+/).forEach((w) => { const tt = (cur + ' ' + w).trim(); if (ctx.measureText(tt).width <= larg || !cur) cur = tt; else { linhas.push(cur); cur = w; } });
+    if (cur) linhas.push(cur);
+    return linhas;
+  }
+  async function desenhar(v) {
+    const W = 1080, H = 1350, SERIF = "'Fraunces', Georgia, 'Times New Roman', serif", SANS = "'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+    try { await Promise.all([document.fonts.load(`italic 500 60px Fraunces`), document.fonts.load(`700 30px 'Instrument Sans'`)]); } catch (e) { /* usa a fonte do aparelho */ }
+    await carregou(LOGO);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    // papel
+    ctx.fillStyle = '#F4ECDD'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#FFFBF3'; ctx.strokeStyle = '#E6DAC4'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(60, 60, W - 120, H - 120, 44) : ctx.rect(60, 60, W - 120, H - 120); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    // rótulo + data
+    ctx.fillStyle = '#1F4D3A'; ctx.font = `700 30px ${SANS}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '7px';
+    ctx.fillText('VERSÍCULO DO DIA', W / 2, 175);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    const hj = new Date();
+    ctx.fillStyle = '#6E615A'; ctx.font = `500 28px ${SANS}`;
+    ctx.fillText(hj.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 222);
+    // fruto vermelho com filetes
+    ctx.fillStyle = '#E6DAC4'; ctx.fillRect(W / 2 - 110, 262, 80, 2); ctx.fillRect(W / 2 + 30, 262, 80, 2);
+    ctx.fillStyle = '#CE0A0E'; ctx.beginPath(); ctx.arc(W / 2, 263, 8, 0, Math.PI * 2); ctx.fill();
+    // texto: diminui a letra até caber
+    const topo = 330, base = 1000, larg = W - 260;
+    let tam = 66, linhas;
+    for (; tam >= 30; tam -= 2) { ctx.font = `italic 500 ${tam}px ${SERIF}`; linhas = quebrar(ctx, v.texto, larg); if (linhas.length * tam * 1.38 <= base - topo - 90) break; }
+    const alt = linhas.length * tam * 1.38;
+    let y = topo + (base - topo - 90 - alt) / 2 + tam;
+    ctx.fillStyle = '#2A1418'; ctx.font = `italic 500 ${tam}px ${SERIF}`;
+    linhas.forEach((l) => { ctx.fillText(l, W / 2, y); y += tam * 1.38; });
+    ctx.fillStyle = '#CE0A0E'; ctx.font = `700 40px ${SANS}`;
+    ctx.fillText(v.referencia + (v.versao ? ' · ' + v.versao : ''), W / 2, y + 40);
+    // logo + Instagram
+    ctx.fillStyle = '#E6DAC4'; ctx.fillRect(160, 1040, W - 320, 2);
+    if (LOGO.naturalWidth) { const lh = 150, lw = lh * LOGO.naturalWidth / LOGO.naturalHeight; ctx.drawImage(LOGO, (W - lw) / 2, 1075, lw, lh); }
+    ctx.fillStyle = '#6E615A'; ctx.font = `600 26px ${SANS}`; ctx.fillText('@mcsomosum', W / 2, 1262);
+    return new Promise((r) => cv.toBlob((b) => r(new File([b], 'versiculo-do-dia.png', { type: 'image/png' })), 'image/png'));
+  }
+  async function enviarImagem(v, msg, btn) {
+    const txt = btn.textContent; btn.disabled = true; btn.textContent = 'Preparando a imagem…';
+    try {
+      const f = await desenhar(v);
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        await navigator.share({ files: [f], text: msg }).catch(() => {});
+      } else { // computador sem compartilhar: baixa a imagem para anexar no WhatsApp
+        const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+        alert('A imagem foi baixada. Abra o WhatsApp e anexe a imagem "versiculo-do-dia".');
+      }
+    } finally { btn.disabled = false; btn.textContent = txt; }
+  }
+  window.versiculoImagem = desenhar; // usado só para gerar prévias
   const reserva = () => { const [texto, referencia] = VERSICULOS_RESERVA[diaNum % VERSICULOS_RESERVA.length]; return { texto, referencia, versao: 'NVI' }; };
 
   // Já buscou hoje neste aparelho? Mostra na hora, sem esperar a internet.
