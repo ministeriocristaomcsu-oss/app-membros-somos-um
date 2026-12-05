@@ -1,0 +1,183 @@
+/* Visual "Pomar de Papel" das páginas dos membros (Minha Somos Um, Agenda, Pix, Oração).
+   Carregado DEPOIS do <style> de cada página: só muda a aparência, não muda nada do funcionamento.
+   Para voltar ao visual antigo, basta tirar a linha <link rel="stylesheet" href="tema-membros.css"> da página. */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg: #F4ECDD;          /* papel cru */
+  --card: #FFFBF3;
+  --ink: #2A1418;         /* ameixa-tinta */
+  --muted: #6E615A;
+  --line: #E6DAC4;
+  --red: #CE0A0E;         /* vermelho Somos Um */
+  --red-soft: #FBE3D9;
+  --green: #1F4D3A;       /* verde-figueira */
+  --green-soft: #E3EDE4;
+  --peach: #F7A58B;
+  --sombra: 0 1px 0 rgba(42, 20, 24, .04), 0 8px 24px -14px rgba(42, 20, 24, .28);
+  --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17110F; --card: #221A17; --ink: #F4ECDD; --muted: #B3A79C; --line: #3A2E29;
+    --red: #EF4B50; --red-soft: #3B1C1B; --green: #8CC4A3; --green-soft: #1C2E25; --peach: #C7735E;
+    --sombra: 0 10px 28px -16px rgba(0, 0, 0, .7);
+  }
+}
+
+body {
+  font-family: var(--sans);
+  background-color: var(--bg);
+  /* grão de papel bem leve */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.16 0 0 0 0 0.08 0 0 0 0 0.09 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.45;
+}
+
+/* Cabeçalho: papel, mão vermelha e título em serifa */
+header {
+  position: relative;
+  background: transparent;
+  color: var(--ink);
+  padding: 34px 20px 26px;
+  text-align: center;
+  overflow: hidden;
+}
+header::after { /* filete com o "fruto" vermelho no meio */
+  content: '';
+  display: block;
+  width: 120px; height: 9px; margin: 18px auto 0;
+  background:
+    radial-gradient(circle, var(--red) 3.5px, transparent 4.5px) center / 9px 9px no-repeat,
+    linear-gradient(var(--line), var(--line)) left center / 48px 1px no-repeat,
+    linear-gradient(var(--line), var(--line)) right center / 48px 1px no-repeat;
+}
+header img { width: 64px; height: 64px; border-radius: 50%; background: #fff; padding: 8px; box-shadow: var(--sombra); }
+header h1 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -.01em;
+  margin: 12px 0 0;
+  color: var(--ink);
+}
+header h1 span { color: var(--red); }
+header p {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  margin-top: 8px;
+}
+
+main { padding-top: 4px; }
+
+/* Títulos de seção: versalete verde com filete */
+h2 {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  color: var(--green);
+  margin: 28px 0 12px;
+}
+h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.card h2 { display: block; font-family: var(--serif); font-size: 19px; letter-spacing: 0; text-transform: none; color: var(--ink); font-weight: 600; margin: 0 0 8px; }
+.card h2::after { display: none; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 18px;
+  box-shadow: var(--sombra);
+}
+.sub, .dica { color: var(--muted); }
+
+/* ---------- Minha Somos Um ---------- */
+.dt {
+  width: 56px;
+  background: var(--red);
+  color: #fff;
+  border-radius: 14px;
+  padding: 8px 0 7px;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  box-shadow: 3px 3px 0 var(--peach);
+}
+.dt small { font-family: var(--sans); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; opacity: .9; }
+.esc { padding: 12px 0; }
+.esc b { font-family: var(--serif); font-weight: 600; font-size: 18px; }
+
+#semana .ev { display: flex; gap: 12px; align-items: baseline; padding: 9px 0; border-top: 1px dashed var(--line); }
+#semana .ev:first-child { border-top: 0; padding-top: 0; }
+#semana .ev:last-child { padding-bottom: 0; }
+#semana .ev b { flex: none; min-width: 112px; margin: 0; color: var(--red); font-weight: 700; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+
+.grade { gap: 12px; margin-top: 14px; }
+.atalho {
+  position: relative;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+  gap: 12px;
+  min-height: 112px;
+  padding: 16px;
+  border-radius: 18px;
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.15;
+  box-shadow: var(--sombra);
+  transition: transform .15s ease;
+}
+.atalho:active { transform: scale(.98); }
+.atalho span {
+  display: grid; place-items: center;
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  background: var(--red-soft);
+  font-size: 21px;
+}
+.grade .atalho:first-child { background: #1F4D3A; color: #F4ECDD; border-color: transparent; }
+.grade .atalho:first-child span { background: rgba(244, 236, 221, .14); }
+.grade .atalho:nth-child(2) { background: #CE0A0E; color: #fff; border-color: transparent; }
+.grade .atalho:nth-child(2) span { background: rgba(255, 255, 255, .16); }
+
+.alerta { background: var(--red-soft); border-color: transparent; box-shadow: none; }
+.alerta b { font-family: var(--serif); font-size: 18px; font-weight: 600; }
+.alerta a, .btn-pri, .btn-pix, button:not(.mais):not(.btn-sec):not(#outro) { border-radius: 999px; }
+.ok { background: var(--green-soft); color: var(--green); }
+.ok b { font-family: var(--serif); font-weight: 600; }
+footer { font-size: 13px; line-height: 1.6; }
+
+/* ---------- Agenda ---------- */
+.dia { font-family: var(--serif); font-weight: 600; font-size: 20px; margin: 24px 0 10px; }
+.dia.hoje::after { font-family: var(--sans); letter-spacing: .1em; }
+.hora { font-family: var(--serif); font-weight: 600; font-size: 20px; }
+.titulo { font-weight: 600; font-size: 16px; }
+.btn { border-radius: 999px; }
+.btn-sec { background: var(--card); }
+.mais { font-family: var(--sans); }
+
+/* ---------- Pix ---------- */
+.verso, main > div > .card:first-child > p:first-child {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.qr { box-shadow: 0 0 0 1px var(--line); border-radius: 16px; }
+.chave b { font-family: var(--serif); font-weight: 600; }
+.aviso { border-radius: 12px; }
+
+/* ---------- Oração ---------- */
+input, select, textarea { border-radius: 12px; background: var(--card); border-color: var(--line); }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--peach); outline-offset: 1px; border-color: var(--red); }
+.links-igreja a { border-radius: 999px; }
