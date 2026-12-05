@@ -36,6 +36,14 @@
   .alerta a { display: block; margin-top: 10px; background: var(--red); color: #fff; text-align: center; padding: 12px; border-radius: 10px; text-decoration: none; font-weight: 600; }
   .ok { background: var(--green-soft); color: var(--green); border-color: transparent; }
   .vazio { color: var(--muted); }
+  /* Lema "Resgatando Vidas": aparece como se estivesse sendo escrito, com um traço vermelho embaixo */
+  .lema { margin: 8px 0 0; }
+  .lema span { position: relative; display: inline-block; padding: 0 2px 6px; font-family: var(--serif, Georgia, serif); font-style: italic; font-weight: 500; font-size: 22px; color: var(--red);
+    animation: lema-escrever 1.8s .3s cubic-bezier(.6,.05,.3,1) both; }
+  .lema span::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: 0; height: 3px; border-radius: 3px; background: var(--red); opacity: .55; transform-origin: left; animation: lema-traco .9s 1.9s ease-out both; }
+  @keyframes lema-escrever { from { clip-path: inset(0 100% 0 0); opacity: .2; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+  @keyframes lema-traco { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @media (prefers-reduced-motion: reduce) { .lema span, .lema span::after { animation: none; } }
   .versiculo { border-left: 4px solid var(--red); }
   .vs-rotulo { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--green); margin-bottom: 8px; }
   .vs-texto { margin: 0; font-family: var(--serif, Georgia, 'Times New Roman', serif); font-style: italic; font-size: 19px; line-height: 1.45; color: var(--ink); }
@@ -51,6 +59,7 @@
 <header>
   <img src="icone-192.png" alt="">
   <h1 id="ola">Minha Somos Um</h1>
+  <div class="lema" aria-label="Resgatando Vidas"><span>Resgatando Vidas</span></div>
   <p>Ministério Cristão Somos Um · Colombo-PR</p>
 </header>
 <main>
