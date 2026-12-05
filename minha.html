@@ -61,7 +61,7 @@
   <p class="sub" style="text-align:center;margin-top:16px" id="dica-salvar">Dica: salve esta página na tela inicial do celular (menu do navegador → "Adicionar à tela inicial").</p>
   <footer>Este link é só seu. Não compartilhe.<br>Somos um em Cristo Jesus. 🙌</footer>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="lib/supabase-2.45.4.min.js"></script>
 <script src="agenda.js"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
@@ -75,11 +75,11 @@ const hoje = () => { const d = new Date(); return new Date(d.getFullYear(), d.ge
 // Guarda o link pessoal neste aparelho: quem salvar "minha.html" na tela inicial volta para a própria página
 const params = new URLSearchParams(location.search);
 let id = /^[0-9a-f-]{36}$/i.test(params.get('p') || '') ? params.get('p') : null;
-try { if (id) localStorage.setItem('minha_id', id); else id = localStorage.getItem('minha_id'); } catch (e) { /* sem localStorage */ }
+try { if (id) localStorage.setItem('minha_token', id); else id = localStorage.getItem('minha_token'); } catch (e) { /* sem localStorage */ }
 
 async function carregarPessoa() {
   if (!id) return;
-  const { data, error } = await sb.rpc('minha_somos_um', { p_id: id });
+  const { data, error } = await sb.rpc('minha_somos_um', { p_token: id });
   if (error || !data) return;
   const primeiro = data.nome.split(' ')[0];
   $('#ola').textContent = `Olá, ${primeiro}! 👋`;

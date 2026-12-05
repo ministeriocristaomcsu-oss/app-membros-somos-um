@@ -87,7 +87,7 @@
       Siga a igreja no Instagram: @mcsomosum</a>
   </div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="lib/supabase-2.45.4.min.js"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);
@@ -137,17 +137,17 @@ $('#continuar').onclick = async () => {
   btn.disabled = false; btn.textContent = 'Continuar';
   if (error) return falha();
   if (!data.length) { passo('passo-sem-cadastro'); return; }
-  $('#pessoas').innerHTML = data.map((p) => `<label class="pessoa"><input type="checkbox" value="${esc(p.id)}" checked> ${esc(p.nome)}${p.titular ? '' : ' <span class="dica" style="margin:0">(filho/a)</span>'}</label>`).join('');
+  $('#pessoas').innerHTML = data.map((p) => `<label class="pessoa"><input type="checkbox" value="${esc(p.pos)}" checked> ${esc(p.nome)}${p.titular ? '' : ' <span class="dica" style="margin:0">(filho/a)</span>'}</label>`).join('');
   passo('passo-pessoas');
 };
 $('#telefone').onkeydown = (e) => { if (e.key === 'Enter') $('#continuar').click(); };
 
 $('#confirmar').onclick = async () => {
-  const ids = [...document.querySelectorAll('#pessoas input:checked')].map((i) => i.value);
+  const ids = [...document.querySelectorAll('#pessoas input:checked')].map((i) => Number(i.value));
   if (!ids.length) return erro('Marque pelo menos uma pessoa.');
   const btn = $('#confirmar'); btn.disabled = true; btn.textContent = 'Registrando…';
   const tel = $('#telefone').value.trim();
-  const { data, error } = await sb.rpc('presenca_registrar', { p_codigo: codigo, p_telefone: tel, p_ids: ids, p_nome: '' });
+  const { data, error } = await sb.rpc('presenca_registrar', { p_codigo: codigo, p_telefone: tel, p_pos: ids, p_nome: '' });
   btn.disabled = false; btn.textContent = 'Confirmar presença';
   if (error || !data?.ok) return falha(data);
   guardado.gravar(tel);
@@ -159,7 +159,7 @@ $('#registrar-nome').onclick = async () => {
   if (nome.length < 3 || !nome.includes(' ')) return erro('Escreva o seu nome completo.');
   if (!$('#lgpd').checked) return erro('Para registrar, marque a autorização da LGPD.');
   const btn = $('#registrar-nome'); btn.disabled = true; btn.textContent = 'Registrando…';
-  const { data, error } = await sb.rpc('presenca_registrar', { p_codigo: codigo, p_telefone: $('#telefone').value.trim(), p_ids: [], p_nome: nome });
+  const { data, error } = await sb.rpc('presenca_registrar', { p_codigo: codigo, p_telefone: $('#telefone').value.trim(), p_pos: [], p_nome: nome });
   btn.disabled = false; btn.textContent = 'Registrar presença';
   if (error || !data?.ok) return falha(data);
   sucesso(data);
