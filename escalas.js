@@ -290,8 +290,9 @@ function esRet(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.
 function esDesenharCard(cv, c) {
   const W = 1080, pad = 60, ctx = cv.getContext('2d'), F = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', T = 'Georgia,"Times New Roman",serif';
   const ceia = ['leitura', 'oracao', 'distribuicao'], ks = (c.funcoes || []).slice();
-  const linhas = ks.filter((k) => !ceia.includes(k)).map((k) => ({ k }));
+  const linhas = ks.filter((k) => !ceia.includes(k) && k !== 'encerramento').map((k) => ({ k }));
   const ex = ceia.filter((k) => ks.includes(k)); if (ex.length) { linhas.push({ gap: true }); ex.forEach((k) => linhas.push({ k })); }
+  if (ks.includes('encerramento')) { if (ex.length) linhas.push({ gap: true }); linhas.push({ k: 'encerramento' }); } // encerramento sempre por último
   ctx.font = '600 30px ' + F;
   const labw = Math.max(...linhas.filter((r) => r.k).map((r) => ctx.measureText(ES_F[r.k].l).width)) + 50;
   const vw = W - pad * 2 - 40 - labw - 20;
