@@ -258,7 +258,7 @@
 </div>
 <div id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="lib/supabase-2.45.4.min.js"></script>
 <script src="foto.js?v=20261129"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="agenda.js?v=20261128"></script>
@@ -605,7 +605,7 @@ function renderMutirao(busca) {
 // ---------- Minha Somos Um (página pessoal do membro) ----------
 const LINK_MINHA = new URL('minha.html', location.href).href;
 function textoMinha(m) {
-  return `Olá, ${primeiroNome(m.nome)}! 🙌 Este é o seu link pessoal da *Minha Somos Um*: suas escalas, a agenda da semana, o Pix da igreja e o pedido de oração, tudo num lugar só. Salve na tela inicial do celular: ${LINK_MINHA}?p=${m.id}\n\nO link é só seu, não compartilhe. Ministério Cristão Somos Um ❤️`;
+  return `Olá, ${primeiroNome(m.nome)}! 🙌 Este é o seu link pessoal da *Minha Somos Um*: suas escalas, a agenda da semana, o Pix da igreja e o pedido de oração, tudo num lugar só. Salve na tela inicial do celular: ${LINK_MINHA}?p=${m.token_link}\n\nO link é só seu, não compartilhe. Ministério Cristão Somos Um ❤️`;
 }
 function enviarMinha(m) { window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(textoMinha(m))}`, '_blank'); minhaMarcar(m.id); }
 function minhaLer() { try { return JSON.parse(localStorage.getItem('minha_enviados') || '{}'); } catch (e) { return {}; } }
@@ -772,7 +772,7 @@ function opcionaisFaltando(m) {
 const CAMPO_DO_LINK = { 'autorização de imagem': 'imagem', 'data de nascimento': 'nascimento', 'data de casamento': 'casamento', 'endereço': 'endereco', CPF: 'cpf', RG: 'rg', 'e-mail': 'email', foto: 'foto', 'autorização da LGPD': 'lgpd' };
 function pedirDados(m) {
   const f = [...faltando(m), ...opcionaisFaltando(m)];
-  const link = `${LINK_ATUALIZACAO}?p=${m.id}&nome=${encodeURIComponent(m.nome)}&f=${f.map((x) => CAMPO_DO_LINK[x]).join(',')}`;
+  const link = `${LINK_ATUALIZACAO}?p=${m.token_link}&nome=${encodeURIComponent(m.nome)}&f=${f.map((x) => CAMPO_DO_LINK[x]).join(',')}`;
   const visivel = f.filter((x) => x !== 'autorização da LGPD');
   const lista = visivel.length > 1 ? visivel.slice(0, -1).join(', ') + ' e ' + visivel[visivel.length - 1] : visivel[0] || 'seus dados';
   const texto = `Olá, ${primeiroNome(m.nome)}! 🙌 Aqui é da secretaria do Ministério Cristão Somos Um. Estamos atualizando o cadastro da igreja e, no seu, falta: ${lista}. O link já abre só com o que falta: ${link}`;

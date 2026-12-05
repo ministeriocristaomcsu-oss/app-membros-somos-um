@@ -120,7 +120,7 @@
     <a href="https://www.instagram.com/mcsomosum" target="_blank" rel="noopener" class="lk-insta"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg> Siga no Instagram @mcsomosum</a>
   </div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="lib/supabase-2.45.4.min.js"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="pix.js"></script>
 <script src="eventos-valores.js"></script>
@@ -150,7 +150,8 @@ async function iniciar() {
   const { data, error } = await q;
   $('#carregando').classList.add('oculto');
   ev = (data || [])[0];
-  if (error || !ev) { $('#fechado').innerHTML = '<p><b>Inscrição não encontrada.</b></p><p class="dica">Confira o link que você recebeu.</p>'; $('#fechado').classList.remove('oculto'); return; }
+  if (error) { $('#fechado').innerHTML = '<p><b>Sem conexão agora.</b></p><p class="dica">Confira a internet e tente de novo.</p><button type="button" onclick="location.reload()">Tentar de novo</button>'; $('#fechado').classList.remove('oculto'); return; }
+  if (!ev) { $('#fechado').innerHTML = '<p><b>Inscrição não encontrada.</b></p><p class="dica">Confira o link que você recebeu.</p>'; $('#fechado').classList.remove('oculto'); return; }
   document.title = ev.titulo + ' · Inscrição';
   const precos = EVENTOS_VALORES[ev.codigo];
   $('#evento').innerHTML = `<h2>${esc(ev.titulo)}</h2>
