@@ -172,7 +172,7 @@ async function iniciar() {
   }
   if (precos) mostrarPagamento(precos);
   if (!aberto()) {
-    $('#fechado').innerHTML = '<div style="font-size:36px">🔒</div><p><b>Inscrições encerradas.</b></p><p class="dica">O prazo terminou. Se precisar, fale com a liderança da igreja.</p>';
+    $('#fechado').innerHTML = '<div style="font-size:36px">🔒</div><p><b>Inscrições encerradas.</b></p><p class="dica">' + (ev.ativo ? 'O prazo terminou.' : 'A lista já foi fechada.') + ' Se precisar, fale com a liderança da igreja.</p>';
     $('#fechado').classList.remove('oculto'); return;
   }
   $('#formulario').classList.remove('oculto');
