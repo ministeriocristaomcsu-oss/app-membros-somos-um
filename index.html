@@ -267,6 +267,7 @@
 <script src="oracao.js?v=20261128"></script>
 <script src="jornada.js?v=20261128"></script>
 <script src="eventos-valores.js?v=20261130"></script>
+<script src="culto.js?v=20261206"></script>
 <script src="inscricoes.js?v=20261206b"></script>
 <script src="aniversario-card.js?v=20261206"></script>
 <script>
@@ -644,7 +645,7 @@ function renderMensagens() {
     <label for="msg-casamento">💍 Aniversário de casamento</label>
     <textarea id="msg-casamento">${esc(estado.modelos.casamento)}</textarea>
     <h2>Visitantes</h2>
-    <p class="dica">Cada visitante recebe estas mensagens, contando os dias a partir da primeira visita. O app avisa no dia certo. Use <b>{nome}</b> para o primeiro nome.</p>
+    <p class="dica">Cada visitante recebe estas mensagens, contando os dias a partir da primeira visita. O app avisa no dia certo. Use <b>{nome}</b> para o primeiro nome e <b>{culto}</b> para o convite do próximo culto da Agenda (ex.: "Hoje (domingo), às 19h, tem Culto de Santa Ceia"). Sem culto na Agenda, essa linha some.</p>
     ${ETAPAS.map((e) => `<label for="msg-visitante_${e.id}">🙋 Dia ${e.dias}: ${esc(e.nome)}</label>
     <textarea id="msg-visitante_${e.id}" style="min-height:120px">${esc(estado.modelos['visitante_' + e.id])}</textarea>`).join('')}
     ${estado.modelos.ausente !== undefined ? `<h2>Sentimos falta</h2>
@@ -1510,7 +1511,9 @@ function visitantesPendentes() {
     .sort((a, b) => a.etapa.data - b.etapa.data || a.v.nome.localeCompare(b.v.nome));
 }
 function textoVisitante(v, etapaId) {
-  return (estado.modelos['visitante_' + etapaId] || '').replaceAll('{nome}', primeiroNome(v.nome));
+  const agora = new Date();
+  const frase = cultoProximo(estado.agenda, estado.cultosEscala, isoDe(hoje()), agora.getHours() * 60 + agora.getMinutes());
+  return cultoNoTexto((estado.modelos['visitante_' + etapaId] || '').replaceAll('{nome}', primeiroNome(v.nome)), frase);
 }
 function podeWhats(v) { return v.aceita_mensagens !== false && telefoneWa(v.telefone); }
 
