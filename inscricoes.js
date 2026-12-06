@@ -130,6 +130,9 @@ function renderInscricoes() {
         <button class="btn btn-sec" id="ins-qr-btn">Mostrar QR code</button>
         <button class="btn btn-sec" id="ins-editar">Editar evento</button>
       </div>
+      <div class="acoes">${insAberto(ev)
+        ? '<button class="btn btn-pri" id="ins-encerrar" style="width:100%">🔒 Encerrar inscrições agora</button>'
+        : !ev.ativo ? '<button class="btn btn-sec" id="ins-reabrir" style="width:100%">🔓 Reabrir inscrições</button>' : ''}</div>
       <div id="ins-qr" class="oculto" style="text-align:center;margin-top:12px"></div>
     </div>
     ${ins.editando === ev.codigo ? insFormEvento(ev) : ''}
@@ -169,6 +172,17 @@ function renderInscricoes() {
     box.classList.toggle('oculto');
     $('#ins-qr-btn').textContent = box.classList.contains('oculto') ? 'Mostrar QR code' : 'Esconder QR code';
   };
+  const mudarAtivo = async (ativo) => {
+    if (!confirm(ativo ? 'Reabrir as inscrições? O link volta a aceitar novas inscrições.' : 'Encerrar as inscrições agora? O link para de aceitar novas inscrições. A lista de quem já se inscreveu continua aqui.')) return;
+    const { error } = await sb.from('eventos_inscricao').update({ ativo }).eq('codigo', ev.codigo);
+    if (error) return toast('Não consegui: ' + error.message);
+    ev.ativo = ativo;
+    if (ativo && Date.now() >= new Date(ev.prazo).getTime()) toast('Reaberto, mas o prazo já passou: toque em "Editar evento" e mude o dia.');
+    else toast(ativo ? 'Inscrições reabertas.' : 'Inscrições encerradas.');
+    renderInscricoes();
+  };
+  if ($('#ins-encerrar')) $('#ins-encerrar').onclick = () => mudarAtivo(false);
+  if ($('#ins-reabrir')) $('#ins-reabrir').onclick = () => mudarAtivo(true);
   $('#ins-editar').onclick = () => { ins.editando = ins.editando === ev.codigo ? false : ev.codigo; renderInscricoes(); };
   $('#ins-novo-evento').onclick = () => { ins.editando = 'novo'; renderInscricoes(); window.scrollTo(0, 0); };
   if (ins.editando === ev.codigo) insLigarForm(ev);
