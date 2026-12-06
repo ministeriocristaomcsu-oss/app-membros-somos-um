@@ -19,9 +19,22 @@ function acQuebra(ctx, t, larg, max) {
   return o;
 }
 
+function acCirculo(ctx, cx, cy, r, f, m, T) {
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 14;
+  ctx.beginPath(); ctx.arc(cx, cy, r + 15, 0, Math.PI * 2); ctx.fillStyle = AC_VERM; ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.arc(cx, cy, r + 10, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+  const d = r * 2;
+  if (f) { const s = Math.max(d / f.width, d / f.height); ctx.drawImage(f, cx - f.width * s / 2, cy - f.height * s / 2, f.width * s, f.height * s); }
+  else { ctx.fillStyle = AC_VERM; ctx.fillRect(cx - r, cy - r, d, d); ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.font = `700 ${Math.round(d * 0.38)}px ${T}`; ctx.fillText(iniciais(m.nome).toUpperCase(), cx, cy + 4); ctx.textBaseline = 'top'; }
+  ctx.restore();
+}
+
 async function acDesenhar(cv, evs, dia) {
   await Promise.all([acCarregarImg(AC_LOGO), acCarregarImg(AC_MAO)]);
+  // nas bodas, o card mostra os dois (cada um com a sua foto ou as suas iniciais)
   const fotos = await Promise.all(evs.map((e) => acFoto(e.membro)));
+  const fotosConj = await Promise.all(evs.map((e) => (e.tipo === 'casamento' && e.conjuge ? acFoto(e.conjuge) : null)));
   const W = 1080, F = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', T = 'Georgia,"Times New Roman",serif';
   const n = evs.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, linhas = Math.ceil(n / cols);
   const av = n === 1 ? 340 : n <= 4 ? 250 : 190, colW = (W - 80) / cols, nomeF = n <= 4 ? 42 : 34;
@@ -57,14 +70,11 @@ async function acDesenhar(cv, evs, dia) {
     const l = Math.floor(i / cols), c = i % cols, naLinha = Math.min(cols, n - l * cols);
     if (c === 0 && l > 0) y += altLinha[l - 1];
     const x0 = 40 + (W - 80 - naLinha * colW) / 2 + c * colW, cx = x0 + colW / 2, cy = y + av / 2;
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 14;
-    ctx.beginPath(); ctx.arc(cx, cy, av / 2 + 15, 0, Math.PI * 2); ctx.fillStyle = AC_VERM; ctx.fill(); ctx.restore();
-    ctx.beginPath(); ctx.arc(cx, cy, av / 2 + 10, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, av / 2, 0, Math.PI * 2); ctx.clip();
-    const f = fotos[i];
-    if (f) { const s = Math.max(av / f.width, av / f.height); ctx.drawImage(f, cx - f.width * s / 2, cy - f.height * s / 2, f.width * s, f.height * s); }
-    else { ctx.fillStyle = AC_VERM; ctx.fillRect(cx - av / 2, cy - av / 2, av, av); ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.font = `700 ${Math.round(av * 0.38)}px ${T}`; ctx.fillText(iniciais(e.membro.nome).toUpperCase(), cx, cy + 4); ctx.textBaseline = 'top'; }
-    ctx.restore();
+    const pessoas = e.tipo === 'casamento' && e.conjuge ? [[e.membro, fotos[i]], [e.conjuge, fotosConj[i]]] : [[e.membro, fotos[i]]];
+    // casal: dois círculos menores lado a lado, um pouco sobrepostos
+    const r = pessoas.length === 2 ? Math.min(av * 0.4, (colW - 60) / 3.6) : av / 2;
+    const passo = pessoas.length === 2 ? r * 1.7 : 0;
+    pessoas.forEach(([pm, f], k) => acCirculo(ctx, cx + (k - (pessoas.length - 1) / 2) * passo, cy + (pessoas.length === 2 ? av / 2 - r : 0), r, f, pm, T));
     let ty = y + av + 40;
     ctx.fillStyle = '#111'; ctx.font = `800 ${nomeF}px ${F}`;
     nomes[i].forEach((t) => { ctx.fillText(t, cx, ty); ty += nomeF + 8; });
@@ -88,7 +98,7 @@ async function abrirCardAniversario() {
   fundo.id = 'card-aniv';
   fundo.innerHTML = `<div class="folha" role="dialog" aria-modal="true">
     <strong>Card dos aniversariantes</strong>
-    <p class="dica">${evs.some((e) => e.membro.autoriza_imagem_publica === false || !e.membro.foto) ? 'Quem não tem foto ou não autorizou imagem aparece com as iniciais.' : 'Confira e envie no grupo da igreja.'}</p>
+    <p class="dica">${evs.some((e) => [e.membro, e.tipo === 'casamento' ? e.conjuge : null].some((m) => m && (m.autoriza_imagem_publica === false || !m.foto))) ? 'Quem não tem foto ou não autorizou imagem aparece com as iniciais.' : 'Confira e envie no grupo da igreja.'}</p>
     <canvas width="1080" height="1350" aria-label="Card dos aniversariantes"></canvas>
     <div class="acoes"><button class="btn btn-sec" data-x>Fechar</button><button class="btn btn-sec" data-baixar>Baixar</button><button class="btn btn-wa" data-partilhar>Compartilhar</button></div>
   </div>`;
