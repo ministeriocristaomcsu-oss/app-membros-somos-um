@@ -295,12 +295,12 @@ function insImprimir(ev) {
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=820"><title>${esc(ev.titulo)} - inscritos</title>
     <style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0}p{margin:4px 0 14px;color:#444}
     table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee}
-    td.n{text-align:center;width:1%;white-space:nowrap}.ok{width:28px}@media print{button{display:none}}</style></head><body>
+    td.n{text-align:center;width:1%;white-space:nowrap}.ok{width:28px}@media print{button,.botoes{display:none}}</style></head><body>
     <h1>${esc(ev.titulo)}</h1><p>${esc(ev.quando)}${ev.local ? ' · ' + esc(ev.local) : ''}<br><b>${t.pessoas} pessoas</b> (${t.adultos} adultos, ${t.criancas} crianças) em ${t.inscricoes} inscrições${t.valor ? ' · valor previsto ' + reais(t.valor) + ' · recebido ' + reais(t.recebido) + ' · falta ' + reais(t.falta) : ''}</p>
-    <button onclick="print()" style="padding:10px 18px;margin-bottom:12px">Imprimir</button>
+    <div class="botoes"><button onclick="voltar()" style="padding:12px 20px;margin:0 8px 12px 0;font-size:16px;font-weight:600;background:#c4161c;color:#fff;border:0;border-radius:10px">← Voltar ao app</button><button onclick="print()" style="padding:12px 20px;margin-bottom:12px;font-size:16px">Imprimir</button></div>
     <table><thead><tr><th>#</th><th>Nome</th><th>Acompanhantes</th><th>Pessoas</th>${t.valor ? '<th>Valor</th>' : ''}<th>Telefone</th><th>Pago</th></tr></thead><tbody>
     ${insLinhas().map((l) => `<tr><td class="n">${l.num}</td><td>${esc(l.nome)}${l.obs ? `<br><small>${esc(l.obs)}</small>` : ''}</td><td>${esc(l.acomp)}</td><td class="n">${l.pessoas}</td>${t.valor ? `<td style="white-space:nowrap">${l.valor ? reais(l.valor) : ''}</td>` : ''}<td style="white-space:nowrap">${esc(l.telefone)}</td><td class="n">${l.pago ? '✅' : ''}</td></tr>`).join('')}
-    </tbody></table><script>setTimeout(()=>print(),400)<\/script></body></html>`;
+    </tbody></table><script>function voltar(){try{window.close()}catch(e){}setTimeout(()=>{location.href=${JSON.stringify(location.origin + '/#inscricoes')}},300)}setTimeout(()=>print(),400)<\/script></body></html>`;
   const w = window.open('', '_blank');
   if (!w) return toast('Libere as janelas (pop-up) para imprimir.');
   w.document.write(html); w.document.close();

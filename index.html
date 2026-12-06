@@ -267,7 +267,7 @@
 <script src="oracao.js?v=20261128"></script>
 <script src="jornada.js?v=20261128"></script>
 <script src="eventos-valores.js?v=20261130"></script>
-<script src="inscricoes.js?v=20261202a"></script>
+<script src="inscricoes.js?v=20261206"></script>
 <script src="aniversario-card.js?v=20261201"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
@@ -2621,7 +2621,7 @@ async function mostrarTela(logado, sessao) {
   $('#sem-acesso').classList.toggle('oculto', !logado || liberado);
   $('#app').classList.toggle('oculto', !liberado);
   $('#sair').classList.toggle('oculto', !logado);
-  if (liberado) { ajustaNav(); carregar(); if (location.hash === '#certificados') { mostrarAba('certificados'); history.replaceState(null, '', location.pathname); } }
+  if (liberado) { ajustaNav(); carregar(); if (/^#[a-z]+$/.test(location.hash)) { const a = location.hash.slice(1); if (document.querySelector('[data-aba="' + a + '"]')) mostrarAba(a); history.replaceState(null, '', location.pathname); } }
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
