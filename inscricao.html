@@ -171,6 +171,11 @@ async function iniciar() {
     igIgreja.before(b);
   }
   if (precos) mostrarPagamento(precos);
+  // link de cobrança (aba Inscrições): já escolhe o valor, preenche o nome e desce até o comprovante
+  const qs = new URLSearchParams(location.search);
+  if (precos && pgSelecionar && precos.faixas.some(([, v]) => v === +qs.get('v'))) pgSelecionar(+qs.get('v'));
+  if (qs.get('nome')) $('#cp-nome').value = qs.get('nome').slice(0, 120);
+  if (precos && location.hash === '#comprovante') setTimeout(() => $('#comprovante').scrollIntoView({ block: 'start' }), 300);
   if (!aberto()) {
     $('#fechado').innerHTML = '<div style="font-size:36px">🔒</div><p><b>Inscrições encerradas.</b></p><p class="dica">' + (ev.ativo ? 'O prazo terminou.' : 'A lista já foi fechada.') + ' Se precisar, fale com a liderança da igreja.</p>';
     $('#fechado').classList.remove('oculto'); return;

@@ -1,7 +1,7 @@
 // Inscrições em eventos (ex.: Jantar de encerramento): aba "Inscrições" do app.
 // O público se inscreve pela página inscricao.html?e=<codigo> (sem login).
 // Usa do index.html: sb, estado, $, esc, toast, telefoneWa.
-const ins = { eventos: null, lista: [], erro: null, atual: null, busca: '', filtroPago: 'todos', aberto: null, editando: false };
+const ins = { eventos: null, lista: [], erro: null, atual: null, busca: '', filtroPago: 'todos', aberto: null, editando: false, manual: false };
 const insLink = (cod) => new URL('inscricao.html?e=' + encodeURIComponent(cod), location.href).href;
 const insTz = { timeZone: 'America/Sao_Paulo' };
 // prazo guardado como 00:00 do dia seguinte; na tela mostramos o último dia
@@ -112,6 +112,7 @@ function renderInscricoes() {
   const b = ins.busca.toLowerCase();
   const cobra = !!EVENTOS_VALORES[ev.codigo]; // evento grátis: sem nada de pagamento
   const temPago = cobra && (ins.lista.length === 0 || 'pago' in ins.lista[0]);
+  const semTel = temPago ? ins.lista.filter((i) => !i.pago && !telefoneWa(i.telefone)).length : 0;
   const novos = (ins.comp || []).filter((c) => c.situacao === 'novo');
   const lista = ins.lista.filter((i) => (ins.filtroPago === 'todos' || (ins.filtroPago === 'pagos') === !!i.pago)).filter((i) => !b || [i.nome, i.telefone, ...(i.acompanhantes || []).map((a) => a.nome)].join(' ').toLowerCase().includes(b));
 
@@ -154,6 +155,9 @@ function renderInscricoes() {
     ${ins.compOk === false && temPago ? '<div class="aviso">Para receber comprovantes pela página, falta rodar uma vez o arquivo 2026-11-30-comprovantes.sql no Supabase (SQL Editor).</div>' : ''}
     ${novos.length ? `<h2>📎 Comprovantes para conferir (${novos.length})</h2><p class="dica">Confira se o valor e a data batem com o extrato do banco, escolha a família e dê baixa.</p>${novos.map(insCompCard).join('')}<h2>Famílias inscritas</h2>` : ''}
     ${temPago && ins.lista.length ? `<div class="barra">${[['todos', `Todos (${t.inscricoes})`], ['faltam', `Falta pagar (${t.inscricoes - t.pagos})`], ['pagos', `Pagaram (${t.pagos})`]].map(([k, tx]) => `<button class="btn ${ins.filtroPago === k ? 'btn-pri' : 'btn-sec'}" style="flex:1;min-width:0;padding:9px 4px;font-size:13px" data-ins-filtro="${k}">${tx}</button>`).join('')}</div>` : ''}
+    <div class="acoes"><button class="btn ${ins.manual ? 'btn-sec' : 'btn-pri'}" id="ins-manual" style="width:100%">${ins.manual ? 'Fechar' : '➕ Incluir inscrição manualmente'}</button></div>
+    ${ins.manual ? insFormManual(cobra && temPago) : ''}
+    ${semTel ? `<p class="dica" style="margin:8px 0">📵 ${semTel} ${semTel === 1 ? 'família que falta pagar está' : 'famílias que faltam pagar estão'} sem WhatsApp. Toque em <b>Falta pagar</b> e coloque o número em cada uma para poder cobrar.</p>` : ''}
     ${ins.lista.length > 5 ? `<div class="barra"><input id="ins-busca" placeholder="Procurar nome..." value="${esc(ins.busca)}"></div>` : ''}
     ${lista.map((i, k) => insCard(i, ins.lista.indexOf(i) + 1, porTel)).join('') || `<div class="card vazio">${ins.lista.length ? 'Ninguém com esse nome.' : 'Ainda não há inscrições. Mande o link no WhatsApp!'}</div>`}
     <div class="acoes"><button class="btn btn-sec" id="ins-novo-evento">+ Criar outro evento com inscrição</button></div>`;
@@ -186,9 +190,19 @@ function renderInscricoes() {
   $('#ins-editar').onclick = () => { ins.editando = ins.editando === ev.codigo ? false : ev.codigo; renderInscricoes(); };
   $('#ins-novo-evento').onclick = () => { ins.editando = 'novo'; renderInscricoes(); window.scrollTo(0, 0); };
   if (ins.editando === ev.codigo) insLigarForm(ev);
-  document.querySelectorAll('[data-ins-ev]').forEach((b) => (b.onclick = () => { ins.atual = b.dataset.insEv; ins.editando = false; ins.aberto = null; ins.busca = ''; ins.filtroPago = 'todos'; insCarregarLista(); }));
+  document.querySelectorAll('[data-ins-ev]').forEach((b) => (b.onclick = () => { ins.atual = b.dataset.insEv; ins.editando = false; ins.aberto = null; ins.manual = false; ins.busca = ''; ins.filtroPago = 'todos'; insCarregarLista(); }));
   const bu = $('#ins-busca');
   if (bu) bu.oninput = () => { ins.busca = bu.value; const pos = bu.selectionStart; renderInscricoes(); const nb = $('#ins-busca'); nb.focus(); nb.setSelectionRange(pos, pos); };
+  $('#ins-manual').onclick = () => { ins.manual = !ins.manual; renderInscricoes(); if (ins.manual) $('#im-nome').focus(); };
+  if (ins.manual) {
+    $('#im-salvar').onclick = () => insSalvarManual(ev);
+    const resumo = () => {
+      const a = insNomes('im-adultos').length, c = insNomes('im-criancas').length, n = 1 + a + c;
+      const v = eventoValor(ev.codigo, n);
+      $('#im-resumo').textContent = `Total: ${n} ${n === 1 ? 'pessoa' : 'pessoas'} (${1 + a} ${a ? 'adultos' : 'adulto'}${c ? `, ${c} ${c === 1 ? 'criança' : 'crianças'}` : ''})${v ? ' · ' + reais(v) : ''}`;
+    };
+    ['im-adultos', 'im-criancas'].forEach((id) => ($('#' + id).oninput = resumo)); resumo();
+  }
   $('#ins-imprimir').onclick = () => insImprimir(ev);
   $('#ins-planilha').onclick = () => insPlanilha(ev);
   $('#ins-texto').onclick = () => {
@@ -216,6 +230,14 @@ function renderInscricoes() {
       if (error) return toast(/pago/.test(error.message) ? 'Falta rodar o arquivo 2026-11-30-inscricoes-pago.sql no Supabase.' : 'Erro: ' + error.message);
       Object.assign(i, campos); renderInscricoes(); toast(campos.pago ? `✅ ${i.nome}: pagamento marcado.` : 'Pagamento desmarcado.');
     };
+    const st = card.querySelector('[data-ins-tel]');
+    if (st) st.onclick = async () => {
+      const tel = card.querySelector('.ins-tel').value.trim().slice(0, 20);
+      if (tel && !telefoneWa(tel)) return toast('Número incompleto: coloque o DDD e o número (ex.: 41 99999-9999).');
+      const { error } = await sb.from('inscricoes_evento').update({ telefone: tel }).eq('id', i.id);
+      if (error) return toast('Erro: ' + error.message);
+      i.telefone = tel; renderInscricoes(); toast(tel ? 'WhatsApp salvo.' : 'WhatsApp apagado.');
+    };
     card.querySelector('[data-ins-mais]').onclick = () => { ins.aberto = ins.aberto === i.id ? null : i.id; renderInscricoes(); };
     const sv = card.querySelector('[data-ins-salvar]');
     if (sv) sv.onclick = async () => {
@@ -234,11 +256,63 @@ function renderInscricoes() {
   });
 }
 
+// Inscrição feita pela equipe (pessoa que falou pessoalmente, sem usar o link). Vale mesmo com o prazo encerrado.
+function insFormManual(mostraPago) {
+  return `<div class="card" id="ins-manual-form">
+    <div class="nome">Nova inscrição</div>
+    <label>Nome de quem faz a inscrição *</label><input id="im-nome" maxlength="120" autocomplete="off">
+    <label>WhatsApp (se souber)</label><input id="im-tel" inputmode="tel" maxlength="20" placeholder="(41) 9 9999-9999">
+    <label>Adultos que vão junto</label><textarea id="im-adultos" style="min-height:60px" placeholder="Um nome por linha (ex.: esposa Maria)"></textarea>
+    <label>Crianças que vão junto</label><textarea id="im-criancas" style="min-height:60px" placeholder="Um nome por linha"></textarea>
+    <p class="dica" id="im-resumo" style="margin:4px 0 0"></p>
+    ${mostraPago ? '<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="im-pago" style="width:auto"> Já pagou</label>' : ''}
+    <label>Anotação da equipe</label><input id="im-obs" maxlength="400" placeholder="Opcional">
+    <div class="acoes"><button class="btn btn-pri" id="im-salvar" style="width:100%">Salvar inscrição</button></div>
+  </div>`;
+}
+
+const insNomes = (id) => ($('#' + id).value || '').split(/\n|,/).map((t) => t.trim()).filter(Boolean).map((t) => t.slice(0, 80));
+
+async function insSalvarManual(ev) {
+  const nome = $('#im-nome').value.trim().replace(/\s+/g, ' ');
+  if (nome.length < 2) { toast('Escreva o nome.'); return $('#im-nome').focus(); }
+  const acompanhantes = [...insNomes('im-adultos').map((n) => ({ nome: n, crianca: false })), ...insNomes('im-criancas').map((n) => ({ nome: n, crianca: true }))];
+  if (acompanhantes.length > 20) return toast('No máximo 20 acompanhantes por inscrição.');
+  const repetido = ins.lista.find((i) => insNorm(i.nome) === insNorm(nome));
+  if (repetido && !confirm(`Já existe uma inscrição de ${repetido.nome}. Incluir mesmo assim?`)) return;
+  const pago = !!($('#im-pago') && $('#im-pago').checked);
+  const obs = $('#im-obs').value.trim();
+  const linha = { evento: ev.codigo, nome: nome.slice(0, 120), telefone: $('#im-tel').value.trim().slice(0, 20), acompanhantes, observacoes: ('Incluída pela equipe' + (obs ? ' · ' + obs : '')).slice(0, 500) };
+  if (pago) Object.assign(linha, { pago: true, pago_em: new Date().toISOString() });
+  const bt = $('#im-salvar'); bt.disabled = true; bt.textContent = 'Salvando…';
+  const { data, error } = await sb.from('inscricoes_evento').insert(linha).select().single();
+  if (error) { bt.disabled = false; bt.textContent = 'Salvar inscrição'; return toast('Não consegui salvar: ' + error.message); }
+  ins.lista.push(data); ins.manual = false; ins.busca = ''; ins.filtroPago = 'todos';
+  renderInscricoes();
+  const n = insPessoas(data);
+  toast(`✅ ${data.nome} incluído(a): ${n} ${n === 1 ? 'pessoa' : 'pessoas'}.`);
+}
+
+// Mensagem de cobrança pelo WhatsApp (grátis: abre o WhatsApp do celular com o texto pronto)
+function insTextoCobranca(i) {
+  const ev = (ins.eventos || []).find((e) => e.codigo === i.evento) || { titulo: 'evento', quando: '' };
+  const n = insPessoas(i), valor = eventoValor(i.evento, n);
+  const link = insLink(i.evento) + '&v=' + valor + '&nome=' + encodeURIComponent(i.nome) + '#comprovante';
+  return `Olá, ${primeiroNome(i.nome)}! Paz do Senhor! 🙏\n\n`
+    + `Sua inscrição no *${ev.titulo}*${ev.quando ? ` (${ev.quando})` : ''} está confirmada: ${n} ${n === 1 ? 'pessoa' : 'pessoas'}.\n\n`
+    + `💰 Valor: *${reais(valor)}*\n`
+    + `Pix da igreja (${PIX_IGREJA.tipo}): *${PIX_IGREJA.chaveMostrar}*\n${PIX_IGREJA.nome} · ${PIX_IGREJA.banco}\n\n`
+    + `Ou copie o Pix copia e cola (já vai com o valor):\n${pixCopiaECola(valor)}\n\n`
+    + `Depois de pagar, mande o comprovante por este link, é rapidinho:\n${link}\n\n`
+    + `Se já pagou, desconsidere. Obrigado! ❤️\nMinistério Cristão Somos Um`;
+}
+
 function insCard(i, num, porTel) {
   const tel = telefoneWa(i.telefone);
   const acomp = i.acompanhantes || [];
   const n = insPessoas(i);
   const aberto = ins.aberto === i.id;
+  const cobrar = 'pago' in i && !i.pago && !!eventoValor(i.evento, n);
   return `<div class="card" data-ins="${i.id}">
     <div class="nome">${num}. ${esc(i.nome)} <span class="sub" style="font-weight:400">· ${n} ${n === 1 ? 'pessoa' : 'pessoas'}${eventoValor(i.evento, n) ? ' · ' + reais(eventoValor(i.evento, n)) : ''}</span></div>
     ${i.pago ? `<div style="margin:6px 0"><span class="tag" style="background:var(--green-soft);color:var(--green)">✅ Pago${i.pago_em ? ' em ' + new Date(i.pago_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' }) : ''}</span></div>` : ''}
@@ -247,12 +321,15 @@ function insCard(i, num, porTel) {
     ${acomp.length ? `<div class="sub" style="margin-top:4px">+ ${acomp.map((a) => esc(a.nome) + (a.crianca ? ' <i>(criança)</i>' : '')).join(', ')}</div>` : ''}
     <div class="sub" style="margin-top:4px">${[esc(i.telefone), 'inscrito em ' + new Date(i.criado_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' })].filter(Boolean).join(' · ')}</div>
     ${i.observacoes ? `<div class="sub" style="margin-top:4px">📝 ${esc(i.observacoes)}</div>` : ''}
+    ${cobrar && !tel ? `<div style="margin-top:8px"><span class="tag">📵 Sem WhatsApp: coloque o número para poder cobrar</span>
+      <div style="display:flex;gap:6px;margin-top:6px"><input class="ins-tel" inputmode="tel" maxlength="20" placeholder="(41) 9 9999-9999" style="flex:1;min-width:0"><button class="btn btn-sec" data-ins-tel style="flex:none">Salvar</button></div></div>` : ''}
     <div class="acoes" style="margin-top:10px">
       ${'pago' in i && EVENTOS_VALORES[i.evento] ? `<button class="btn ${i.pago ? 'btn-sec' : 'btn-pri'}" data-ins-pago>${i.pago ? 'Desmarcar pago' : '💰 Marcar como pago'}</button>` : ''}
-      ${tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}
+      ${cobrar && tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent(insTextoCobranca(i))}">💬 Cobrar no WhatsApp</a>` : tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}
       <button class="btn btn-sec" data-ins-mais>${aberto ? 'Fechar' : 'Mais'}</button>
     </div>
-    ${aberto ? `<label>Anotação da equipe</label><textarea class="ins-obs" style="min-height:60px" maxlength="500">${esc(i.observacoes)}</textarea>
+    ${aberto ? `${tel || !cobrar ? `<label>WhatsApp</label><div style="display:flex;gap:6px"><input class="ins-tel" inputmode="tel" maxlength="20" value="${esc(i.telefone)}" style="flex:1;min-width:0"><button class="btn btn-sec" data-ins-tel style="flex:none">Salvar</button></div>` : ''}
+      <label>Anotação da equipe</label><textarea class="ins-obs" style="min-height:60px" maxlength="500">${esc(i.observacoes)}</textarea>
       <div class="acoes"><button class="btn btn-sec" data-ins-salvar>Salvar anotação</button><button class="btn btn-perigo" data-ins-excluir>Excluir inscrição</button></div>` : ''}
   </div>`;
 }
