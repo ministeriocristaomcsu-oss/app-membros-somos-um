@@ -162,6 +162,7 @@
   .es-ac-op small { display: block; color: var(--muted); font-size: 12px; }
   @media (max-width: 480px) { .es-funcao { grid-template-columns: 1fr; gap: 4px; } .es-rot { padding-top: 0; } }
   .oculto { display: none !important; }
+  body.modo-midia nav, body.modo-midia #menu-mais { display: none !important; }
   #aba-form.modo-kids .so-adulto { display: none !important; }
   @media (max-width: 480px) { .grade { grid-template-columns: 1fr; } }
 </style>
@@ -667,6 +668,7 @@ function renderMensagens() {
       <div><label for="ac-email">E-mail</label><input id="ac-email" type="email"></div>
       <div><label for="ac-nome">Nome</label><input id="ac-nome"></div>
       <div class="inteiro"><label class="check"><input type="checkbox" id="ac-admin"> Também pode liberar outros acessos (administrador)</label></div>
+      <div class="inteiro oculto" id="ac-midia-bloco"><label class="check"><input type="checkbox" id="ac-midia"> Só Agenda, cartazes e logos (mídia): não vê membros nem mais nada</label></div>
       <div class="inteiro oculto" id="ac-tes-bloco"><label class="check"><input type="checkbox" id="ac-tes"> Pode ver e lançar na Tesouraria (tesoureiro)</label></div>
     </div><div class="acoes"><button class="btn btn-pri" id="ac-incluir">Liberar acesso</button></div></div>` : ''}`;
   renderAcessos();
@@ -714,9 +716,10 @@ async function renderAcessos() {
   if (error) return toast('Erro ao carregar acessos: ' + error.message);
   const temTes = data.length && 'tesoureiro' in data[0];
   if ($('#ac-tes-bloco')) $('#ac-tes-bloco').classList.toggle('oculto', !temTes);
+  if ($('#ac-midia-bloco')) $('#ac-midia-bloco').classList.toggle('oculto', !(data.length && 'midia' in data[0]));
   $('#acessos').innerHTML = data.map((u) => `<div class="card linha"><div class="info"><div class="nome">${esc(u.nome || u.email)}</div>
-    <div class="sub">${esc(u.email)}${u.administrador ? ' · administrador' : ''}${u.tesoureiro ? ' · tesoureiro' : ''}</div></div>
-    ${estado.souAdmin && temTes ? `<button class="btn btn-sec" data-tesoureiro="${esc(u.email)}" data-valor="${u.tesoureiro ? '' : '1'}">${u.tesoureiro ? 'Tirar da Tesouraria' : 'Liberar Tesouraria'}</button>` : ''}
+    <div class="sub">${esc(u.email)}${u.administrador ? ' · administrador' : ''}${u.tesoureiro ? ' · tesoureiro' : ''}${u.midia ? ' · mídia (só agenda e cartazes)' : ''}</div></div>
+    ${estado.souAdmin && temTes && !u.midia ? `<button class="btn btn-sec" data-tesoureiro="${esc(u.email)}" data-valor="${u.tesoureiro ? '' : '1'}">${u.tesoureiro ? 'Tirar da Tesouraria' : 'Liberar Tesouraria'}</button>` : ''}
     ${estado.souAdmin && u.email !== estado.email ? `<button class="btn btn-perigo" data-remover-acesso="${esc(u.email)}">Remover</button>` : ''}</div>`).join('');
   document.querySelectorAll('[data-tesoureiro]').forEach((b) => (b.onclick = async () => {
     const sim = !!b.dataset.valor, email = b.dataset.tesoureiro;
@@ -737,10 +740,11 @@ async function renderAcessos() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Digite um e-mail válido.');
     const novo = { email, nome: $('#ac-nome').value.trim(), administrador: $('#ac-admin').checked };
     if (!$('#ac-tes-bloco').classList.contains('oculto')) novo.tesoureiro = $('#ac-tes').checked;
+    if (!$('#ac-midia-bloco').classList.contains('oculto') && $('#ac-midia').checked) { novo.midia = true; novo.administrador = false; novo.tesoureiro = false; }
     const { error } = await sb.from('usuarios_autorizados').insert(novo);
     if (error) return toast(error.code === '23505' ? 'Esse e-mail já tem acesso.' : 'Erro: ' + error.message);
     toast('Acesso liberado. Avise a pessoa para tocar em "Primeiro acesso".');
-    $('#ac-email').value = ''; $('#ac-nome').value = ''; $('#ac-admin').checked = false; $('#ac-tes').checked = false;
+    $('#ac-email').value = ''; $('#ac-nome').value = ''; $('#ac-admin').checked = false; $('#ac-tes').checked = false; $('#ac-midia').checked = false;
     renderAcessos();
   };
 }
@@ -2000,6 +2004,12 @@ function renderAgenda() {
       ${i.publico === false ? '<span class="tag">só equipe</span>' : ''}</div>`).join('') || '<div class="card vazio">Nenhum culto fixo cadastrado.</div>'}
     <div class="acoes" style="margin-top:4px"><button class="btn btn-sec" id="ag-novo-fixo">+ Culto ou atividade fixa</button></div>
     ${passados ? `<p class="dica" style="margin-top:14px">${passados} ${passados === 1 ? 'evento que já passou fica guardado' : 'eventos que já passaram ficam guardados'} no histórico.</p>` : ''}
+    <h2>Cartazes e logos</h2>
+    <p class="dica">Cartazes prontos para imprimir ou salvar em PDF, e as logos da igreja para usar nas artes.</p>
+    <div class="barra" style="flex-wrap:wrap">${[['cartaz.html', 'Cadastro de membros'], ['cartaz-visitante.html', 'Visitantes'], ['cartaz-kids.html', 'Cadastro Kids'], ['cartaz-oracao.html', 'Pedido de oração'], ['cartaz-pix.html', 'Pix']]
+      .map(([h, t]) => `<a class="btn btn-sec" href="${h}" target="_blank">${t}</a>`).join('')}</div>
+    <div class="barra" style="flex-wrap:wrap">${[['img/logo-somos-um.png', 'Logo completa'], ['img/mao-somos-um.png', 'Mão (símbolo)'], ['img/texto-somos-um-branco.png', 'Nome em branco'], ['icone-512.png', 'Ícone do app']]
+      .map(([h, t]) => `<a class="btn btn-sec" href="${h}" download>⬇ ${t}</a>`).join('')}</div>
     <h2>Pix de dízimos e ofertas</h2>
     <p class="dica">Página pública com o QR code e o copia e cola da igreja (CNPJ, PagBank). O botão também aparece na agenda dos membros.</p>
     <div class="barra"><a class="btn btn-sec" style="flex:1" href="pix.html" target="_blank">Ver página do Pix</a><button class="btn btn-sec" id="ag-pix-link">Copiar link</button><a class="btn btn-sec" href="cartaz-pix.html" target="_blank">Cartaz</a></div>
@@ -2492,6 +2502,7 @@ function renderPainel() {
 
 // ---------- Navegação ----------
 function mostrarAba(aba) {
+  if (estado.souMidia) aba = 'agenda';
   estado.aba = aba;
   document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('oculto', s.id !== 'aba-' + aba));
   document.querySelectorAll('nav button[data-aba], #menu-mais button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
@@ -2612,7 +2623,9 @@ async function mostrarTela(logado, sessao) {
   if (logado) {
     estado.email = (sessao?.user?.email || (await sb.auth.getUser()).data.user?.email || '').toLowerCase();
     const { data } = await sb.from('usuarios_autorizados').select('*').eq('email', estado.email);
-    liberado = !!data?.length; estado.souAdmin = !!data?.[0]?.administrador; estado.souTesoureiro = !!data?.[0]?.tesoureiro;
+    liberado = !!data?.length; estado.souMidia = !!data?.[0]?.midia;
+    estado.souAdmin = !estado.souMidia && !!data?.[0]?.administrador; estado.souTesoureiro = !estado.souMidia && !!data?.[0]?.tesoureiro;
+    document.body.classList.toggle('modo-midia', estado.souMidia);
     if (!liberado) { // Líder de célula (sem acesso geral): vai para a página da célula dele
       const cel = await sb.from('atividades').select('id').eq('tipo', 'celula').eq('lider_email', estado.email).limit(1);
       if (cel.data?.length) { location.href = 'lider.html'; return; }
@@ -2624,6 +2637,9 @@ async function mostrarTela(logado, sessao) {
   $('#sem-acesso').classList.toggle('oculto', !logado || liberado);
   $('#app').classList.toggle('oculto', !liberado);
   $('#sair').classList.toggle('oculto', !logado);
+  if (liberado && estado.souMidia) { // Mídia: só a Agenda (o banco também só libera a agenda para ela)
+    mostrarAba('agenda'); await carregarAgenda(); render(); return;
+  }
   if (liberado) { ajustaNav(); carregar(); if (/^#[a-z]+$/.test(location.hash)) { const a = location.hash.slice(1); if (document.querySelector('[data-aba="' + a + '"]')) mostrarAba(a); history.replaceState(null, '', location.pathname); } }
 }
 
