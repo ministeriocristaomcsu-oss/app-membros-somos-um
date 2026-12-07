@@ -2460,6 +2460,8 @@ function renderPainel() {
       ${kpi(novosAno, `novos cadastros em ${ano}`)}
       ${kpi(batAno.length, `batismos em ${ano}`)}
       ${kpi(viraram, `visitantes que viraram membros em ${ano}`)}
+      ${kpi(vis.length, `visitantes em ${ano}`)}
+      <a href="#" data-ir-aba="visitantes" style="text-decoration:none;color:inherit">${kpi(visitantesPendentes().length, 'visitantes para contatar hoje ›')}</a>
     </div>
 
     <h2>Crescimento</h2>
