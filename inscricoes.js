@@ -112,6 +112,7 @@ function renderInscricoes() {
   const b = ins.busca.toLowerCase();
   const cobra = !!EVENTOS_VALORES[ev.codigo]; // evento grátis: sem nada de pagamento
   const temPago = cobra && (ins.lista.length === 0 || 'pago' in ins.lista[0]);
+  const semCad = insMembros().length ? ins.lista.filter((i) => !insMembroIgual(i)).length : 0;
   const semTel = temPago ? ins.lista.filter((i) => !i.pago && !telefoneWa(i.telefone)).length : 0;
   const novos = (ins.comp || []).filter((c) => c.situacao === 'novo');
   const lista = ins.lista.filter((i) => (ins.filtroPago === 'todos' || (ins.filtroPago === 'pagos') === !!i.pago)).filter((i) => !b || [i.nome, i.telefone, ...(i.acompanhantes || []).map((a) => a.nome)].join(' ').toLowerCase().includes(b));
@@ -157,6 +158,7 @@ function renderInscricoes() {
     ${temPago && ins.lista.length ? `<div class="barra">${[['todos', `Todos (${t.inscricoes})`], ['faltam', `Falta pagar (${t.inscricoes - t.pagos})`], ['pagos', `Pagaram (${t.pagos})`]].map(([k, tx]) => `<button class="btn ${ins.filtroPago === k ? 'btn-pri' : 'btn-sec'}" style="flex:1;min-width:0;padding:9px 4px;font-size:13px" data-ins-filtro="${k}">${tx}</button>`).join('')}</div>` : ''}
     <div class="acoes"><button class="btn ${ins.manual ? 'btn-sec' : 'btn-pri'}" id="ins-manual" style="width:100%">${ins.manual ? 'Fechar' : '➕ Incluir inscrição manualmente'}</button></div>
     ${ins.manual ? insFormManual(cobra && temPago) : ''}
+    ${semCad ? `<p class="dica" style="margin:8px 0">🔗 ${semCad} ${semCad === 1 ? 'nome da lista não está ligado' : 'nomes da lista não estão ligados'} ao cadastro de membros. Em cada um, toque no nome certo para trazer o nome completo e o WhatsApp.</p>` : ''}
     ${semTel ? `<p class="dica" style="margin:8px 0">📵 ${semTel} ${semTel === 1 ? 'família que falta pagar está' : 'famílias que faltam pagar estão'} sem WhatsApp. Toque em <b>Falta pagar</b> e coloque o número em cada uma para poder cobrar.</p>` : ''}
     ${ins.lista.length > 5 ? `<div class="barra"><input id="ins-busca" placeholder="Procurar nome..." value="${esc(ins.busca)}"></div>` : ''}
     ${lista.map((i, k) => insCard(i, ins.lista.indexOf(i) + 1, porTel)).join('') || `<div class="card vazio">${ins.lista.length ? 'Ninguém com esse nome.' : 'Ainda não há inscrições. Mande o link no WhatsApp!'}</div>`}
@@ -229,6 +231,15 @@ function renderInscricoes() {
       const { error } = await sb.from('inscricoes_evento').update(campos).eq('id', i.id);
       if (error) return toast(/pago/.test(error.message) ? 'Falta rodar o arquivo 2026-11-30-inscricoes-pago.sql no Supabase.' : 'Erro: ' + error.message);
       Object.assign(i, campos); renderInscricoes(); toast(campos.pago ? `✅ ${i.nome}: pagamento marcado.` : 'Pagamento desmarcado.');
+    };
+    const ligar = (root) => root.querySelectorAll('[data-ins-ligar]').forEach((bt) => (bt.onclick = () => insLigarMembro(i, insMembros().find((m) => m.id === bt.dataset.insLigar))));
+    ligar(card);
+    const bm = card.querySelector('.ins-busca-membro');
+    if (bm) bm.oninput = () => {
+      const achados = insBuscaMembro(bm.value);
+      const box = card.querySelector('.ins-chips');
+      box.innerHTML = (bm.value.trim().length < 2 ? insSugestoes(i) : achados).map(insChip).join('') || '<span class="sub">Ninguém com esse nome no cadastro.</span>';
+      ligar(box);
     };
     const st = card.querySelector('[data-ins-tel]');
     if (st) st.onclick = async () => {
@@ -307,6 +318,60 @@ function insTextoCobranca(i) {
     + `Se já pagou, desconsidere. Obrigado! ❤️\nMinistério Cristão Somos Um`;
 }
 
+// ---------- Ligar a inscrição ao cadastro de membros ----------
+// Não precisa de coluna nova: ao ligar, o nome vira o nome completo do cadastro e o WhatsApp vem do cadastro.
+const insMembros = () => (estado.membros || []);
+function insMembroIgual(i) {
+  const n = insNorm(i.nome);
+  return insMembros().find((m) => insNorm(m.nome) === n) || null;
+}
+function insSugestoes(i) {
+  const partes = insNorm(i.nome).replace(/\(.*?\)/g, ' ').split(' ').filter((t) => t.length > 1);
+  if (!partes.length) return [];
+  const acomp = (i.acompanhantes || []).map((a) => insNorm(a.nome).split(' ')[0]);
+  const conj = (m) => { const c = m.conjuge_id && insMembros().find((x) => x.id === m.conjuge_id); return insNorm(c ? c.nome : m.conjuge_nome || '').split(' ')[0]; };
+  return insMembros().map((m) => {
+    const mp = insNorm(m.nome).split(' ');
+    if (mp[0] !== partes[0] && !mp[0].startsWith(partes[0])) return null;
+    let pts = mp[0] === partes[0] ? 2 : 1;
+    pts += partes.slice(1).filter((t) => mp.includes(t)).length * 2;
+    if (conj(m) && acomp.includes(conj(m))) pts += 3; // esposa/marido está entre os acompanhantes
+    return { m, pts };
+  }).filter(Boolean).sort((a, b) => b.pts - a.pts).slice(0, 4).map((x) => x.m);
+}
+function insBuscaMembro(txt) {
+  const t = insNorm(txt); if (t.length < 2) return [];
+  return insMembros().filter((m) => insNorm(m.nome).includes(t)).slice(0, 6);
+}
+const insChip = (m) => `<button type="button" class="btn btn-sec" data-ins-ligar="${m.id}" style="padding:7px 10px;font-size:13px;flex:none">${esc(m.nome)}${telefoneWa(m.telefone) ? ' 📱' : ''}</button>`;
+function insBlocoCadastro(i) {
+  if (!insMembros().length) return '';
+  const igual = insMembroIgual(i);
+  if (igual) {
+    if (telefoneWa(i.telefone) || !telefoneWa(igual.telefone)) return '';
+    return `<div style="margin-top:8px"><button type="button" class="btn btn-sec" data-ins-ligar="${igual.id}" style="width:100%">📲 Puxar o WhatsApp do cadastro</button></div>`;
+  }
+  const sug = insSugestoes(i);
+  return `<div style="margin-top:8px;padding:8px;border:1px dashed var(--line,#ddd);border-radius:10px">
+    <div class="sub" style="margin-bottom:6px">🔗 Quem é no cadastro de membros?</div>
+    <div class="ins-chips" style="display:flex;flex-wrap:wrap;gap:6px">${sug.map(insChip).join('')}</div>
+    <input class="ins-busca-membro" placeholder="Procurar outro nome no cadastro..." style="margin-top:6px">
+  </div>`;
+}
+
+async function insLigarMembro(i, m) {
+  const tel = telefoneWa(i.telefone) ? i.telefone : (m.telefone || '').slice(0, 20);
+  const msg = insNorm(i.nome) === insNorm(m.nome)
+    ? `Colocar o WhatsApp do cadastro (${m.telefone}) na inscrição de ${i.nome}?`
+    : `Ligar "${i.nome}" ao cadastro de ${m.nome}?\n\nO nome na lista passa a ser "${m.nome}"${tel !== i.telefone ? ' e o WhatsApp vem do cadastro' : ''}.`;
+  if (!confirm(msg)) return;
+  const campos = { nome: m.nome.slice(0, 120), telefone: tel };
+  const { error } = await sb.from('inscricoes_evento').update(campos).eq('id', i.id);
+  if (error) return toast('Erro: ' + error.message);
+  Object.assign(i, campos); renderInscricoes();
+  toast(telefoneWa(tel) ? `✅ Ligado a ${m.nome}, com WhatsApp.` : `✅ Ligado a ${m.nome} (o cadastro não tem WhatsApp).`);
+}
+
 function insCard(i, num, porTel) {
   const tel = telefoneWa(i.telefone);
   const acomp = i.acompanhantes || [];
@@ -321,6 +386,7 @@ function insCard(i, num, porTel) {
     ${acomp.length ? `<div class="sub" style="margin-top:4px">+ ${acomp.map((a) => esc(a.nome) + (a.crianca ? ' <i>(criança)</i>' : '')).join(', ')}</div>` : ''}
     <div class="sub" style="margin-top:4px">${[esc(i.telefone), 'inscrito em ' + new Date(i.criado_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' })].filter(Boolean).join(' · ')}</div>
     ${i.observacoes ? `<div class="sub" style="margin-top:4px">📝 ${esc(i.observacoes)}</div>` : ''}
+    ${insBlocoCadastro(i)}
     ${cobrar && !tel ? `<div style="margin-top:8px"><span class="tag">📵 Sem WhatsApp: coloque o número para poder cobrar</span>
       <div style="display:flex;gap:6px;margin-top:6px"><input class="ins-tel" inputmode="tel" maxlength="20" placeholder="(41) 9 9999-9999" style="flex:1;min-width:0"><button class="btn btn-sec" data-ins-tel style="flex:none">Salvar</button></div></div>` : ''}
     <div class="acoes" style="margin-top:10px">
