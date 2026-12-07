@@ -781,7 +781,7 @@ function pedirDados(m) {
   const link = `${LINK_ATUALIZACAO}?p=${m.token_link}&nome=${encodeURIComponent(m.nome)}&f=${f.map((x) => CAMPO_DO_LINK[x]).join(',')}`;
   const visivel = f.filter((x) => x !== 'autorização da LGPD');
   const lista = visivel.length > 1 ? visivel.slice(0, -1).join(', ') + ' e ' + visivel[visivel.length - 1] : visivel[0] || 'seus dados';
-  const texto = `Olá, ${primeiroNome(m.nome)}! 🙌 Aqui é da secretaria do Ministério Cristão Somos Um. Estamos atualizando o cadastro da igreja e, no seu, falta: ${lista}. O link já abre só com o que falta: ${link}`;
+  const texto = `Paz do Senhor, ${primeiroNome(m.nome)}! 🙌❤️\n\nAqui é da secretaria do Ministério Cristão Somos Um. Estamos atualizando o cadastro da igreja e será um prazer contar com a sua ajuda. Você é muito importante para nós e para o Corpo de Cristo, e queremos estar pertinho de você em cada data especial.\n\nNo seu cadastro ainda falta: ${lista}. O link abaixo já abre só com o que falta, leva menos de 1 minuto:\n${link}\n\nDeus abençoe! 🙏`;
   window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(texto)}`, '_blank');
 }
 
@@ -1272,7 +1272,7 @@ function sugerirMembro(ped) {
   return porNome.length === 1 ? porNome[0] : null;
 }
 function renderPedidos() {
-  const texto = `Olá, família Somos Um! 🙌 Estamos atualizando o cadastro da igreja para celebrarmos juntos os aniversários e as bodas. Leva menos de 1 minuto: ${LINK_ATUALIZACAO}`;
+  const texto = `Paz do Senhor, família Somos Um! 🙌❤️\n\nEstamos atualizando o cadastro da nossa igreja e é uma alegria poder contar com a sua participação. Você é muito importante para nós e para o Corpo de Cristo, e queremos cuidar de cada um de perto, celebrando juntos os aniversários, as bodas e as datas especiais da sua vida.\n\nLeva menos de 1 minuto: ${LINK_ATUALIZACAO}\n\nDeus abençoe! 🙏`;
   const lista = estado.pedidos.map((p) => {
     if (p.tipo === 'kids') return cardPedidoKids(p);
     const sug = sugerirMembro(p);
