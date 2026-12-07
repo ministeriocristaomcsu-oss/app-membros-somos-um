@@ -1490,7 +1490,7 @@ const ETAPAS = [
   { id: 'd0', dias: 0, nome: 'Agradecimento pela visita' },
   { id: 'd3', dias: 3, nome: 'Convite para voltar' },
   { id: 'd7', dias: 7, nome: 'Oração' },
-  { id: 'd15', dias: 15, nome: 'Convite para um café' },
+  // { id: 'd15', dias: 15, nome: 'Convite para um café' }, // fora da régua por enquanto (pedido do Anderson, 07/12/2026); o texto continua salvo no banco
   { id: 'd30', dias: 30, nome: 'Contato pessoal (ligar ou visitar)' },
 ];
 const SITUACOES_VIS = { novo: 'Novo', acompanhando: 'Em acompanhamento', frequentando: 'Frequentando', membro: 'Virou membro', arquivado: 'Arquivado' };
@@ -1604,18 +1604,78 @@ function conviteLer() {
   catch (e) { return { texto: CONVITE_TEXTO_PADRAO, enviados: {} }; }
 }
 function conviteGravar(c) { try { localStorage.setItem(CONVITE_CHAVE, JSON.stringify({ ...c, dia: isoDe(hoje()) })); } catch (e) { /* sem localStorage */ } }
+// Convites prontos para os cultos da Agenda (próximos 30 dias): um toque preenche a mensagem com dia, data e hora.
+const CONVITE_TOPO = 'Olá, {nome}! Tudo bem? 😊\n\nAqui é do Ministério Cristão Somos Um.';
+const CONVITE_FIM = '📍 Rua Jerônimo Alberti, 204 – Arruda, Colombo\n\nMinistério Cristão Somos Um – Resgatando Vidas\n📸 Instagram: https://www.instagram.com/mcsomosum\n📅 Agenda da igreja: https://ministeriocristaosomosum.com.br/agenda';
+function cultosParaConvite() {
+  const h = hoje();
+  const lista = expandirAgenda(estado.agenda, estado.cultosEscala, h, 30).filter((i) => i.origem === 'escala' || i.culto);
+  const porDia = {};
+  lista.forEach((i) => { const k = agIso(i.data); if (!porDia[k] || porDia[k].origem === 'escala') porDia[k] = i; }); // evento da Agenda (ex.: Cantata) vence o nome da escala
+  return Object.values(porDia).sort((a, b) => a.data - b.data || agMinutos(a.hora) - agMinutos(b.hora)).slice(0, 12);
+}
+// Várias versões por tipo de culto (botão "Outra versão" alterna). {q} = dia, data e hora; {n} = nome do culto em negrito.
+const CONVITES_CULTO = {
+  cantata: [
+    'Queremos te convidar para a nossa {n}! 🎄🎶\n\n📅 {q}\n\nUma noite linda para celebrar o nascimento de Jesus com louvor, apresentações e muita alegria. Traga sua família e seus amigos!',
+    'O Natal está chegando, e preparamos algo especial: a nossa {n}! ✨\n\n📅 {q}\n\nVenha se emocionar com a história do maior presente que o mundo já recebeu: Jesus. Será uma alegria ter você com a gente!',
+    '"Hoje lhes nasceu o Salvador, que é Cristo, o Senhor." (Lucas 2:11) 🎄\n\nVamos celebrar juntos na nossa {n}!\n📅 {q}\n\nTraga quem você ama. A entrada é livre!',
+  ],
+  virada: [
+    'Que tal começar o novo ano na presença de Deus? 🙌\n\nConvidamos você para o nosso {n}:\n📅 {q}\n\nVamos agradecer por tudo o que Deus fez e entregar o novo ano nas mãos d\'Ele. Traga sua família!',
+    'O ano está terminando, e a melhor forma de começar o próximo é com gratidão a Deus! 🎉🙏\n\n📅 {q}, tem o nosso {n}.\n\nVenha celebrar com a gente e receber o novo ano em oração e louvor.',
+    '"Até aqui nos ajudou o Senhor." (1 Samuel 7:12) 🙏\n\nQueremos virar o ano juntos, agradecendo a Deus por cada vitória. Te esperamos no {n}!\n📅 {q}',
+  ],
+  ceia: [
+    'Convidamos você para o nosso culto de {n}! 🍞🍷\n\n📅 {q}\n\nUm momento especial para lembrar do amor de Jesus por nós. Vai ser uma alegria ter você com a gente!',
+    '📅 {q}, teremos {n}, um momento de comunhão e de lembrar tudo o que Jesus fez por nós na cruz. ❤️\n\nVenha participar deste culto especial com a gente!',
+  ],
+  oracao: [
+    '{q}, tem o nosso {n}! 🙏\n\nUm tempo para orar juntos e ouvir a Palavra de Deus. Se tiver um pedido de oração, pode trazer ou responder esta mensagem que a gente ora por você.',
+    'Você tem algum motivo de oração? 🙏 {q}, no nosso {n}, vamos orar juntos e buscar a Deus.\n\n"Pois onde se reunirem dois ou três em meu nome, ali eu estou no meio deles." (Mateus 18:20)\n\nVenha! Vai ser uma alegria ter você com a gente.',
+    'No meio da semana, uma pausa para renovar as forças em Deus! 💪🙏\n\n📅 {q}, tem {n}: oração, louvor e uma palavra para a sua vida.\n\nTe esperamos!',
+  ],
+  jovem: [
+    '{q}, tem {n}! 🔥\n\nUm encontro feito para jovens e adolescentes, com louvor, Palavra e muita comunhão. Chama os amigos e vem!',
+    'Bora? 🙌 {q}, tem {n}: galera reunida, louvor e Palavra pra sua vida. Traz alguém com você!',
+  ],
+  geral: [
+    '{q}, tem o nosso {n}! 🙌\n\nUm tempo de louvor, adoração e Palavra. Vai ser uma alegria ter você e sua família com a gente!',
+    'Você é nosso convidado especial! 😊 {q}, tem o nosso {n}.\n\n"Alegrei-me com os que me disseram: Vamos à casa do Senhor!" (Salmos 122:1)\n\nVenha adorar a Deus com a gente!',
+    'Deus tem uma palavra para você! 📖 Te esperamos no nosso {n}:\n📅 {q}\n\nLouvor, Palavra e uma família pronta para te receber. Traga quem você ama!',
+  ],
+};
+function tipoDoCulto(titulo) {
+  const t = titulo.toLowerCase();
+  return /cantata/.test(t) ? 'cantata' : /virada/.test(t) ? 'virada' : /ceia/.test(t) ? 'ceia'
+    : /ora[cç][aã]o|palavra|prop[oó]sito/.test(t) ? 'oracao' : /jovem|jovens|adolescente/.test(t) ? 'jovem' : 'geral';
+}
+function conviteDoCulto(c, versao = 0) {
+  const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const dia = DIAS[c.data.getDay()], ddmm = `${String(c.data.getDate()).padStart(2, '0')}/${String(c.data.getMonth() + 1).padStart(2, '0')}`;
+  const min = agMinutos(c.hora), hora = min < 24 * 60 ? Math.floor(min / 60) + 'h' + (min % 60 ? String(min % 60).padStart(2, '0') : '') : '';
+  const quando = `${dia[0].toUpperCase() + dia.slice(1)} (${ddmm})${hora ? ', às ' + hora : ''}`;
+  const lista = CONVITES_CULTO[tipoDoCulto(c.titulo)];
+  const meio = lista[versao % lista.length].replaceAll('{q}', quando).replaceAll('{n}', `*${c.titulo}*`);
+  return `${CONVITE_TOPO} ${meio}\n\nVenha do jeito que você está. Estaremos te esperando de braços abertos! ❤️\n\n${CONVITE_FIM}`;
+}
 function abrirConviteVisitantes() {
   const c = conviteLer();
   const alvo = estado.visitantes.filter((v) => ['novo', 'acompanhando', 'frequentando'].includes(v.situacao));
   const comZap = alvo.filter(podeWhats).sort((a, b) => (c.enviados[a.id] ? 1 : 0) - (c.enviados[b.id] ? 1 : 0) || a.nome.localeCompare(b.nome));
   const semZap = alvo.filter((v) => !podeWhats(v));
   const feitos = comZap.filter((v) => c.enviados[v.id]).length;
+  const cultos = cultosParaConvite();
+  let escolhido = null;
   mostrarAba('visitante');
   $('#aba-visitante').innerHTML = `
     <h2>📣 Mensagem para todos os visitantes</h2>
     <div class="card">
       <label for="cv-texto">Mensagem (use <b>{nome}</b> para o primeiro nome da pessoa)</label>
+      ${cultos.length ? `<label>Convites prontos dos cultos da Agenda (toque para usar)</label>
+      <div class="acoes" style="margin:4px 0 10px;flex-wrap:wrap">${cultos.map((x, i) => `<button class="btn btn-sec" data-cv-culto="${i}">${esc(x.titulo)} · ${String(x.data.getDate()).padStart(2, '0')}/${String(x.data.getMonth() + 1).padStart(2, '0')}</button>`).join('')}</div>` : ''}
       <textarea id="cv-texto" style="min-height:260px">${esc(c.texto)}</textarea>
+      <div class="acoes" style="margin-top:6px"><button class="btn btn-sec" id="cv-versao" hidden>🔄 Outra versão deste convite</button></div>
       <div class="acoes"><button class="btn btn-sec" id="cv-padrao">Voltar ao texto sugerido</button><button class="btn btn-sec" id="cv-copiar">Copiar mensagem</button></div>
       <p class="dica">O WhatsApp abre com a mensagem pronta. Lá, você pode anexar o cartaz do culto (📎) antes de enviar.</p>
     </div>
@@ -1629,6 +1689,17 @@ function abrirConviteVisitantes() {
   const guardar = () => { const t = $('#cv-texto').value; conviteGravar({ ...conviteLer(), texto: t.trim() ? t : CONVITE_TEXTO_PADRAO }); };
   $('#cv-texto').oninput = guardar;
   $('#cv-padrao').onclick = () => { if (confirm('Trocar pelo texto sugerido? O que você escreveu será apagado.')) { $('#cv-texto').value = CONVITE_TEXTO_PADRAO; guardar(); } };
+  document.querySelectorAll('[data-cv-culto]').forEach((b) => (b.onclick = () => {
+    const x = cultos[+b.dataset.cvCulto];
+    if (!confirm(`Trocar a mensagem pelo convite de "${x.titulo}"?`)) return;
+    escolhido = { x, versao: 0 };
+    $('#cv-texto').value = conviteDoCulto(x); guardar(); $('#cv-versao').hidden = false;
+    toast('Convite pronto. Confira e toque no WhatsApp de cada pessoa.');
+  }));
+  $('#cv-versao').onclick = () => {
+    if (!escolhido) return;
+    escolhido.versao++; $('#cv-texto').value = conviteDoCulto(escolhido.x, escolhido.versao); guardar();
+  };
   $('#cv-copiar').onclick = () => navigator.clipboard.writeText($('#cv-texto').value.replaceAll('{nome}', '').replace('Olá, !', 'Olá!'))
     .then(() => toast('Mensagem copiada.'), () => toast('Não foi possível copiar.'));
   $('#cv-voltar').onclick = () => mostrarAba('visitantes');
