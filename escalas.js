@@ -8,7 +8,8 @@ const ES_FUNCOES = [
   { k: 'leitura', l: 'Leitura do Texto', c: '#a86e14' }, { k: 'oracao', l: 'Oração Elementos', c: '#8b002a' }, { k: 'distribuicao', l: 'Distribuição', c: '#5a2e78' }];
 const ES_F = Object.fromEntries(ES_FUNCOES.map((r) => [r.k, r]));
 const ES_BASE = ['abertura', 'recepcao', 'oferta', 'palco', 'geral', 'estac', 'encerramento'];
-const ES_SEM_SUGESTAO = ['abertura', 'oferta', 'encerramento'];
+// Abertura/Oferta/Encerramento a liderança passa; na Santa Ceia leitura, oração e distribuição o pastor decide.
+const ES_SEM_SUGESTAO = ['abertura', 'oferta', 'encerramento', 'leitura', 'oracao', 'distribuicao'];
 const ES_VAGAS = { recepcao: 2, apoio_recepcao: 2, estac: 2, distribuicao: 3 };
 const ES_DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const ES_DK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
@@ -18,7 +19,7 @@ const ES_NOTA_TER = 'Lembrete: ao final do culto, os voluntários empilham as ca
 const ES_ASSIN = 'Diaconia — Ministério Cristão Somos Um';
 const ES_AMOR = 'Seu serviço voluntário é feito com amor e faz toda a diferença. Cada irmão é parte do conjunto, e juntos somos a família que acolhe quem chega à casa do Senhor. ❤️';
 
-const es = { novoMembro: null, semAcesso: false, cultos: null, vols: [], avisos: {}, envios: {}, sub: 'inicio', mes: null, busca: '', lembrete: null, verMensal: false, card: null, erro: null };
+const es = { agenda: [], novoMembro: null, semAcesso: false, cultos: null, vols: [], avisos: {}, envios: {}, sub: 'inicio', mes: null, busca: '', lembrete: null, verMensal: false, card: null, erro: null };
 try { const s = localStorage.getItem('es_sub'); if (s) es.sub = s; } catch (e) { /* sem localStorage */ }
 
 const esNorm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
@@ -51,6 +52,17 @@ function esTelefone(v) {
   return m && telefoneWa(m.telefone) ? m.telefone : '';
 }
 
+// Cadastro de membro ligado ao voluntário e o cônjuge (para a regra do casal na recepção)
+const esMembro = (v) => (v && v.membro_id && estado.membros.find((x) => x.id === v.membro_id)) || null;
+function esConjuge(v) {
+  const m = esMembro(v); if (!m) return null;
+  return es.vols.find((o) => o.id !== v.id && o.membro_id && (o.membro_id === m.conjuge_id || esMembro(o)?.conjuge_id === m.id)) || null;
+}
+const esSexo = (v) => esMembro(v)?.sexo || '';
+
+// Escala de trabalho: quem só pode em dia par (ou ímpar) do mês
+const esParidadeOk = (v, date) => !v.paridade || (esPd(date).getDate() % 2 === 0) === (v.paridade === 'par');
+
 // ---------- análise: funções vazias e avisos ----------
 function esPrimeiroNome(c, ident) { for (const k of Object.keys(c.assign || {})) for (const n of c.assign[k] || []) if (esIdent(n) === ident) return n; return ident; }
 function esAnalisar() {
@@ -69,8 +81,14 @@ function esAnalisar() {
       if (v) {
         const dk = esDk(c.date);
         if ((v.dias || []).length && !v.dias.includes(dk)) av(`dia__${c.id}__${ident}`, `${nm} não está disponível ${esDia(c.date).toLowerCase()}`);
+        if (!esParidadeOk(v, c.date)) av(`par__${c.id}__${ident}`, `${nm} só pode em dia ${v.paridade === 'par' ? 'par' : 'ímpar'} do mês`);
         fs.forEach((f) => { const rr = (v.restricoes || {})[f]; if (rr && rr.length && !rr.includes(dk)) av(`res__${c.id}__${ident}__${f}`, `${nm}: ${ES_F[f].l} só em ${rr.map((x) => ES_DIAS[ES_DK.indexOf(x)].toLowerCase()).join(', ')}`); });
       }
+    }
+    const rec = ((c.assign || {}).recepcao || []).map((n) => esVol(n));
+    if ((c.funcoes || []).includes('recepcao') && rec.length === 2 && rec[0] && rec[1] && esConjuge(rec[0])?.id !== rec[1].id) {
+      const sx = rec.map(esSexo);
+      if (sx[0] && sx[0] === sx[1]) r.avisos.push({ key: `casal__${c.id}`, text: `Recepção: ${rec[0].nome} e ${rec[1].nome} não são casal`, ok: !!es.avisos[`casal__${c.id}`] });
     }
     out[c.id] = r;
   });
@@ -87,7 +105,8 @@ const esPill = (s) => `<span class="es-pill ${s.t}">${esc(s.l)}</span>`;
 
 // ---------- banco ----------
 async function esCarregar() {
-  const [c, v, a, e] = await Promise.all(['cultos', 'voluntarios', 'avisos', 'envios'].map((t) => sb.from(t).select('id,data')));
+  const [c, v, a, e, ag] = await Promise.all([...['cultos', 'voluntarios', 'avisos', 'envios'].map((t) => sb.from(t).select('id,data')), sb.from('agenda').select('*').eq('ativo', true)]);
+  es.agenda = ag.error ? [] : ag.data || [];
   const erro = c.error || v.error || a.error || e.error;
   if (erro) { es.erro = erro; es.cultos = []; return renderEscalas(); }
   es.erro = null;
@@ -114,16 +133,61 @@ function esMudarVol(id, fn) { const i = es.vols.findIndex((v) => v.id === id); i
 function esSugerir(c, A) {
   const l = esOrdenados(), i = l.findIndex((x) => x.id === c.id);
   const usados = esPessoas(c), vizinhos = { ...esPessoas(l[i - 1]), ...esPessoas(l[i + 1]) }, cont = { ...A._cont }, dk = esDk(c.date);
+  const pode = (v, k) => v && v.ativo !== false && (v.funcoes || []).includes(k) && !usados[v.id] && !vizinhos[v.id]
+    && !((v.dias || []).length && !v.dias.includes(dk)) && !(((v.restricoes || {})[k] || []).length && !v.restricoes[k].includes(dk)) && esParidadeOk(v, c.date);
+  const por = (a, b) => (cont[a.id] || 0) - (cont[b.id] || 0) || a.nome.localeCompare(b.nome);
   let n = 0; c.assign = c.assign || {};
+  const poe = (k, v) => { (c.assign[k] = c.assign[k] || []).push(v.nome); usados[v.id] = [k]; cont[v.id] = (cont[v.id] || 0) + 1; n++; };
   for (const k of c.funcoes || []) {
     if (ES_SEM_SUGESTAO.includes(k)) continue;
-    const falta = (ES_VAGAS[k] || 1) - ((c.assign[k] || []).length); if (falta <= 0) continue;
-    const cand = es.vols.filter((v) => v.ativo !== false && (v.funcoes || []).includes(k) && !usados[v.id] && !vizinhos[v.id]
-      && !((v.dias || []).length && !v.dias.includes(dk)) && !(((v.restricoes || {})[k] || []).length && !v.restricoes[k].includes(dk)))
-      .sort((a, b) => (cont[a.id] || 0) - (cont[b.id] || 0) || a.nome.localeCompare(b.nome));
-    for (let j = 0; j < falta && j < cand.length; j++) { const v = cand[j]; (c.assign[k] = c.assign[k] || []).push(v.nome); usados[v.id] = [k]; cont[v.id] = (cont[v.id] || 0) + 1; n++; }
+    let falta = (ES_VAGAS[k] || 1) - ((c.assign[k] || []).length); if (falta <= 0) continue;
+    // Recepção (porta): de preferência um casal, marido e mulher
+    if (k === 'recepcao' && falta >= 2) {
+      const casais = es.vols.filter((v) => pode(v, k) && esSexo(v) === 'masculino').map((v) => [v, esConjuge(v)]).filter(([, w]) => pode(w, k))
+        .sort((a, b) => (cont[a[0].id] || 0) + (cont[a[1].id] || 0) - (cont[b[0].id] || 0) - (cont[b[1].id] || 0) || a[0].nome.localeCompare(b[0].nome));
+      if (casais.length) { poe(k, casais[0][0]); poe(k, casais[0][1]); falta -= 2; }
+    }
+    for (let j = 0; j < falta; j++) {
+      // Na recepção, sem casal: pelo menos um homem e uma mulher
+      const ja = k === 'recepcao' ? (c.assign[k] || []).map((x) => esSexo(esVol(x))).filter(Boolean) : [];
+      const cand = es.vols.filter((v) => pode(v, k)).sort((a, b) => ja.length ? (esSexo(a) === ja[0]) - (esSexo(b) === ja[0]) || por(a, b) : por(a, b));
+      if (!cand.length) break;
+      poe(k, cand[0]);
+    }
   }
   return n;
+}
+
+// Cultos da Agenda (eventos marcados como culto e cultos fixos) que ainda não têm escala no mês
+function esCultosDaAgenda(mes) {
+  const [a, m] = mes.split('-').map(Number), ini = new Date(a, m - 1, 1), fim = new Date(a, m, 1);
+  const cancelados = new Set(es.agenda.filter((it) => it.tipo === 'evento' && it.data && /n[ãa]o (haver[áa]|ter[áa]) culto|sem culto/i.test(it.titulo)).map((it) => String(it.data).slice(0, 10)));
+  const out = {};
+  for (const it of es.agenda) {
+    if (!it.culto || it.ativo === false) continue;
+    if (it.tipo === 'evento') { const d = String(it.data || '').slice(0, 10); if (d.slice(0, 7) === mes) out[d] = out[d] && out[d].evento ? out[d] : { date: d, nome: it.titulo, hora: it.hora, evento: true }; continue; }
+    for (let d = new Date(ini); d < fim; d.setDate(d.getDate() + 1)) {
+      if (d.getDay() !== it.dia_semana || (it.semana_do_mes && Math.ceil(d.getDate() / 7) !== it.semana_do_mes)) continue;
+      const y = esYmd(d); if (!out[y]) out[y] = { date: y, nome: it.titulo, hora: it.hora };
+    }
+  }
+  const hj = esYmd(new Date());
+  return Object.values(out).filter((c) => c.date >= hj && !cancelados.has(c.date) && !es.cultos.some((x) => x.id === c.date)).sort((x, y) => (x.date < y.date ? -1 : 1))
+    .map((c) => ({ ...c, hora: esHora(c.hora) || ES_HORA[esPd(c.date).getDay()] || '19h' }));
+}
+// "19:00" -> "19h", "19:30" -> "19h30"
+function esHora(h) { const x = String(h || '').trim().match(/^(\d{1,2})\s*[:h]?\s*(\d{2})?/); return x ? Number(x[1]) + 'h' + (x[2] && x[2] !== '00' ? x[2] : '') : String(h || '').trim(); }
+function esFuncoesDoCulto(nome) { const f = ES_BASE.slice(); if (/ceia/i.test(nome)) f.push('leitura', 'oracao', 'distribuicao'); return f; }
+// Cria os cultos do mês a partir da Agenda e já sugere os nomes
+function esMontarMes() {
+  const novos = esCultosDaAgenda(es.mes);
+  if (!novos.length) return toast('Todos os cultos da Agenda deste mês já têm escala. Use "Sugerir vagas do mês" para preencher o que falta.');
+  if (!confirm(`Montar a escala de ${esNomeMes(es.mes)}?\n\nVou criar ${novos.length} culto${novos.length > 1 ? 's' : ''} da Agenda:\n${novos.map((c) => `• ${esDm(c.date)} ${esDia(c.date).toLowerCase()}, ${c.hora}: ${c.nome}`).join('\n')}\n\ne já sugerir os nomes. Abertura, Oferta, Encerramento e as funções da Santa Ceia ficam para você.`)) return;
+  novos.forEach((n) => { const c = { id: n.date, date: n.date, nome: n.nome, hora: n.hora, funcoes: esFuncoesDoCulto(n.nome), assign: {} }; es.cultos.push(c); });
+  let tot = 0, A = esAnalisar();
+  for (const n of novos) { const c = es.cultos.find((x) => x.id === n.date); tot += esSugerir(c, A); esSalvarCulto(c); A = esAnalisar(); }
+  esIr('escala');
+  toast(`${novos.length} culto${novos.length > 1 ? 's' : ''} criado${novos.length > 1 ? 's' : ''} e ${tot} nomes sugeridos. Confira os avisos.`);
 }
 
 // ---------- mensagens ----------
@@ -178,6 +242,10 @@ function esTelaInicio(A) {
     <span class="es-pill ${vazias ? 'bad' : 'ok'}">${vazias} ${vazias === 1 ? 'função vazia' : 'funções vazias'}</span>
     <span class="es-pill ${avisos ? 'warn' : 'ok'}">${avisos} aviso${avisos === 1 ? '' : 's'}</span>
     <span class="es-pill ${semTel ? 'warn' : 'ok'}">${semTel} sem WhatsApp</span></div>`;
+  const faltam = esCultosDaAgenda(es.mes);
+  if (faltam.length) h += `<div class="card" style="border-color:var(--red)"><div class="nome">🗓️ A Agenda tem ${faltam.length} culto${faltam.length > 1 ? 's' : ''} em ${esc(MESES[+es.mes.slice(5, 7) - 1])} sem escala</div>
+    <p class="dica" style="margin:6px 0">${faltam.map((c) => `${esDm(c.date)} ${esc(c.nome)}`).join(' • ')}</p>
+    <div class="acoes"><button class="btn btn-pri" id="es-montar-mes">Montar a escala do mês</button></div></div>`;
   h += esPainelLembrete(A);
   if (prox) {
     const s = esSituacao(prox, A);
@@ -215,8 +283,9 @@ function esTelaEscala(A) {
   let h = `<div class="card"><div class="nome">Novo culto</div><div class="grade">
       <div><label for="es-nc-data">Data</label><input type="date" id="es-nc-data"></div>
       <div><label for="es-nc-nome">Nome do culto</label><input id="es-nc-nome" placeholder="Ex.: Terça do Propósito"></div></div>
-      <div class="acoes"><button class="btn btn-sec" id="es-nc-criar">Criar culto</button><button class="btn btn-pri" id="es-sug-mes">Sugerir vagas do mês</button></div>
-      <p class="dica">O horário segue o dia (terça 20h, domingo 19h, sábado 19h30). Abertura, Oferta e Encerramento não entram na sugestão.</p></div>`;
+      <div class="acoes"><button class="btn btn-sec" id="es-nc-criar">Criar culto</button><button class="btn btn-sec" id="es-sug-mes">Sugerir vagas do mês</button></div>
+      <div class="acoes"><button class="btn btn-pri" id="es-montar-mes">🗓️ Montar o mês pela Agenda</button></div>
+      <p class="dica"><b>Montar o mês</b> cria os cultos que estão na Agenda e já sugere os nomes: respeita os dias de cada voluntário, não repete quem serviu no culto anterior, divide por igual e põe um casal na recepção. Abertura, Oferta, Encerramento e as funções da Santa Ceia ficam para você.</p></div>`;
   h += l.map((c) => {
     const r = A[c.id], extra = ES_FUNCOES.filter((f) => !(c.funcoes || []).includes(f.k));
     return `<div class="card es-culto" id="es-culto-${esc(c.id)}"><div class="linha">${esBadge(c)}<div class="info"><div class="nome">${esc(c.nome)}</div><div class="sub">${esDia(c.date)}, ${esDm(c.date)} • ${esc(c.hora)}</div></div>${esPill(esSituacao(c, A))}</div>
@@ -242,6 +311,8 @@ function esTelaVol(A) {
       <div class="grade">
         <div><label for="es-t-${esc(v.id)}">WhatsApp (com DDD)</label><input type="tel" id="es-t-${esc(v.id)}" value="${esc(v.telefone || '')}" placeholder="${m && m.telefone ? esc(m.telefone) : '41 99999-9999'}" data-es-campo="${esc(v.id)}|telefone"></div>
         <div class="inteiro"><label for="es-m-${esc(v.id)}">Cadastro de membro (digite para trocar)</label><input id="es-m-${esc(v.id)}" data-es-ac="vinculo|${esc(v.id)}" value="${esc(m ? m.nome : '')}" placeholder="Digite o nome do membro" autocomplete="off"></div>
+        <div><label for="es-p-${esc(v.id)}">Dias do mês</label><select id="es-p-${esc(v.id)}" data-es-campo="${esc(v.id)}|paridade">
+          ${[['', 'Qualquer dia'], ['par', 'Só dias pares'], ['impar', 'Só dias ímpares']].map(([k, l]) => `<option value="${k}"${(v.paridade || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div><label for="es-a-${esc(v.id)}">Outros nomes (vírgula)</label><input id="es-a-${esc(v.id)}" value="${esc((v.apelidos || []).join(', '))}" data-es-campo="${esc(v.id)}|apelidos"></div>
         <div class="inteiro"><label>Funções que pode fazer</label><div class="es-checks">${ES_FUNCOES.map((f) => `<label><input type="checkbox" data-es-check="${esc(v.id)}|funcoes|${f.k}"${(v.funcoes || []).includes(f.k) ? ' checked' : ''}>${esc(f.l)}</label>`).join('')}</div></div>
         <div class="inteiro"><label>Dias disponíveis (nenhum marcado = todos)</label><div class="es-checks">${ES_DK.map((d, i) => `<label><input type="checkbox" data-es-check="${esc(v.id)}|dias|${d}"${(v.dias || []).includes(d) ? ' checked' : ''}>${ES_DIAS[i].slice(0, 3)}</label>`).join('')}
@@ -261,6 +332,10 @@ function esTelaMsg(A) {
     <h2>Lembrete do culto</h2>
     ${futuros.length ? `<select id="es-lembrete">${futuros.map((c) => `<option value="${c.date}"${c.date === es.lembrete ? ' selected' : ''}>${esDm(c.date)} — ${esc(c.nome)}</option>`).join('')}</select>` : '<div class="card vazio">Nenhum culto pela frente.</div>'}`;
   cs.forEach((c) => {
+    const ps = esEscalados((x) => x.id === c.id), faltamEnv = ps.filter((p) => !es.envios[`r__${c.id}__${p.ident}`] && esTelefone(ES_VBY[p.ident]));
+    if (ps.length) h += `<div class="card"><div class="linha"><div class="info"><div class="nome">${ps.length - faltamEnv.length} de ${ps.length} avisados</div>
+      <div class="sub">${faltamEnv.length ? 'Toque, envie no WhatsApp, volte para o app e toque de novo para o próximo.' : 'Todos com WhatsApp já foram avisados. 🙌'}</div></div>
+      ${faltamEnv.length ? `<button class="btn btn-wa" data-es-proximo="${esc(c.id)}">Avisar ${esc(faltamEnv[0].nome.replace(/^(pr|pra|dc|dca|pb|ev|miss)\.\s*/i, '').split(' ')[0])} ▶</button>` : ''}</div></div>`;
     h += (A[c.id].vazias.length ? `<p class="aviso">Antes de avisar: faltam ${esc(A[c.id].vazias.join(', '))}.</p>` : '<div style="height:10px"></div>')
       + esEscalados((x) => x.id === c.id).map((p) => esItemMsg(p, `r__${c.id}__${p.ident}`, esMsgLembrete(p, c))).join('');
   });
@@ -347,7 +422,9 @@ function renderEscalas() {
   const meses = esMesesDisponiveis();
   const hj = esYmd(new Date()), prox = esOrdenados().find((c) => c.date >= hj);
   if (!es.mes) es.mes = prox ? prox.date.slice(0, 7) : meses[meses.length - 1] || hj.slice(0, 7);
-  if (!meses.includes(es.mes)) meses.push(es.mes), meses.sort();
+  for (let i = 0; i < 3; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + i); const k = esYmd(d).slice(0, 7); if (!meses.includes(k)) meses.push(k); }
+  if (!meses.includes(es.mes)) meses.push(es.mes);
+  meses.sort();
   const A = esAnalisar();
   const tela = { inicio: esTelaInicio, escala: esTelaEscala, vol: esTelaVol, msg: esTelaMsg, cards: esTelaCard }[es.sub] || esTelaInicio;
   el.innerHTML = `<div class="es-topo"><h2 style="margin:0">Escalas da Diaconia</h2>
@@ -371,7 +448,7 @@ function esAdicionar(id, k, val) {
 }
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('#aba-escalas [data-es-sub],#aba-escalas [data-es-culto],#aba-escalas [data-es-card],#aba-escalas [data-es-tirar],#aba-escalas [data-es-aviso],#aba-escalas [data-es-sugerir],#aba-escalas [data-es-copiar],#aba-escalas [data-es-marcar],#aba-escalas [data-es-enviado],#aba-escalas button[id^="es-"]');
+  const alvo = e.target.closest('#aba-escalas [data-es-sub],#aba-escalas [data-es-culto],#aba-escalas [data-es-card],#aba-escalas [data-es-tirar],#aba-escalas [data-es-aviso],#aba-escalas [data-es-sugerir],#aba-escalas [data-es-copiar],#aba-escalas [data-es-marcar],#aba-escalas [data-es-enviado],#aba-escalas [data-es-proximo],#aba-escalas button[id^="es-"]');
   if (!alvo) return;
   const ds = alvo.dataset;
   if (ds.esEnviado) { es.envios[ds.esEnviado] = true; esGravar('envios', ds.esEnviado, { at: new Date().toISOString() }); setTimeout(renderEscalas, 300); return; }
@@ -380,9 +457,16 @@ document.addEventListener('click', (e) => {
   if (ds.esCard) { es.card = ds.esCard; es.mes = ds.esCard.slice(0, 7); return esIr('cards'); }
   if (ds.esTirar) { const [id, k, i] = ds.esTirar.split('|'); return esMudarCulto(id, (c) => c.assign[k].splice(+i, 1)); }
   if (ds.esAviso) { const k = ds.esAviso; if (es.avisos[k]) { delete es.avisos[k]; esApagar('avisos', k); } else { es.avisos[k] = true; esGravar('avisos', k, { ok: true }); } return renderEscalas(); }
-  if (ds.esSugerir) { const cc = esClone(es.cultos.find((x) => x.id === ds.esSugerir)); const n = esSugerir(cc, esAnalisar()); if (n) esMudarCulto(cc.id, (c) => (c.assign = cc.assign)); return toast(n ? `${n} nome${n > 1 ? 's' : ''} sugerido${n > 1 ? 's' : ''}. Abertura, Oferta e Encerramento ficam com você.` : 'Nada a sugerir: confira funções e dias dos voluntários.'); }
+  if (ds.esSugerir) { const cc = esClone(es.cultos.find((x) => x.id === ds.esSugerir)); const n = esSugerir(cc, esAnalisar()); if (n) esMudarCulto(cc.id, (c) => (c.assign = cc.assign)); return toast(n ? `${n} nome${n > 1 ? 's' : ''} sugerido${n > 1 ? 's' : ''}. Abertura, Oferta, Encerramento e as funções da Santa Ceia ficam com você.` : 'Nada a sugerir: confira funções e dias dos voluntários.'); }
   if (ds.esCopiar) return navigator.clipboard.writeText(decodeURIComponent(ds.esCopiar)).then(() => toast('Texto copiado.'), () => toast('Não foi possível copiar.'));
   if (ds.esMarcar) { const k = ds.esMarcar; if (es.envios[k]) { delete es.envios[k]; esApagar('envios', k); } else { es.envios[k] = true; esGravar('envios', k, { at: new Date().toISOString() }); } return renderEscalas(); }
+  if (ds.esProximo) {
+    const c = es.cultos.find((x) => x.id === ds.esProximo); if (!c) return;
+    const p = esEscalados((x) => x.id === c.id).find((q) => !es.envios[`r__${c.id}__${q.ident}`] && esTelefone(ES_VBY[q.ident])); if (!p) return;
+    window.open(esLinkWa(esTelefone(ES_VBY[p.ident]), esMsgLembrete(p, c)), '_blank');
+    const k = `r__${c.id}__${p.ident}`; es.envios[k] = true; esGravar('envios', k, { at: new Date().toISOString() }); return setTimeout(renderEscalas, 300);
+  }
+  if (alvo.id === 'es-montar-mes') return esMontarMes();
   if (alvo.id === 'es-sug-mes') {
     let tot = 0, A = esAnalisar();
     for (const c of esDoMes()) { const cc = esClone(c); cc.assign = cc.assign || {}; const n = esSugerir(cc, A); if (n) { tot += n; es.cultos[es.cultos.findIndex((x) => x.id === c.id)] = cc; esSalvarCulto(cc); A = esAnalisar(); } }
@@ -420,7 +504,7 @@ document.addEventListener('change', (e) => {
   if (t.id === 'es-mes') { es.mes = t.value; return renderEscalas(); }
   if (t.id === 'es-lembrete') { es.lembrete = t.value; return renderEscalas(); }
   if (t.id === 'es-card-sel') { es.card = t.value; return renderEscalas(); }
-  if (ds.esCampo) { const [id, campo] = ds.esCampo.split('|'); esMudarVol(id, (v) => { if (campo === 'telefone') v.telefone = t.value.replace(/[^\d+ ()-]/g, '').trim(); else v.apelidos = t.value.split(',').map((x) => x.trim()).filter(Boolean); }); return renderEscalas(); }
+  if (ds.esCampo) { const [id, campo] = ds.esCampo.split('|'); esMudarVol(id, (v) => { if (campo === 'telefone') v.telefone = t.value.replace(/[^\d+ ()-]/g, '').trim(); else if (campo === 'paridade') v.paridade = t.value; else v.apelidos = t.value.split(',').map((x) => x.trim()).filter(Boolean); }); return renderEscalas(); }
   if (ds.esCheck) { const [id, campo, val] = ds.esCheck.split('|'); esMudarVol(id, (v) => { if (campo === 'ativo') { v.ativo = t.checked; return; } const l = (v[campo] = v[campo] || []), i = l.indexOf(val); if (t.checked && i < 0) l.push(val); if (!t.checked && i >= 0) l.splice(i, 1); }); return renderEscalas(); }
 });
 document.addEventListener('input', (e) => {

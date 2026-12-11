@@ -264,7 +264,7 @@
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="agenda.js?v=20261128"></script>
 <script src="tesouraria.js?v=20261128b"></script>
-<script src="escalas.js?v=20261128"></script>
+<script src="escalas.js?v=20261211"></script>
 <script src="oracao.js?v=20261128"></script>
 <script src="jornada.js?v=20261128"></script>
 <script src="pix.js?v=20261207"></script>
@@ -554,10 +554,38 @@ function renderMembros() {
 
 // ---------- Mutirão de cadastros incompletos ----------
 // Lista quem (ativo) tem algo faltando e manda o link pessoal pelo WhatsApp, um por um.
-// "Pedido em" fica guardado só neste aparelho, para a secretaria saber em quem já mandou.
+// "Pedido em" fica no banco (tabela envios, id cad__<membro>), para todos os secretários verem em quem já mandaram.
+// O que foi marcado só no celular antes disso continua valendo.
 const MUT_CHAVE = 'mutirao_pedidos';
-function mutLer() { try { return JSON.parse(localStorage.getItem(MUT_CHAVE) || '{}'); } catch (e) { return {}; } }
-function mutMarcar(id) { const m = mutLer(); m[id] = new Date().toISOString(); try { localStorage.setItem(MUT_CHAVE, JSON.stringify(m)); } catch (e) { /* sem localStorage */ } }
+let mutBanco = null;
+function mutLocal() { try { return JSON.parse(localStorage.getItem(MUT_CHAVE) || '{}'); } catch (e) { return {}; } }
+function mutLer() { return { ...mutLocal(), ...(mutBanco || {}) }; }
+async function mutCarregar() {
+  const { data, error } = await sb.from('envios').select('id,data').like('id', 'cad\\_\\_%');
+  mutBanco = error ? {} : Object.fromEntries((data || []).map((x) => [x.id.slice(5), x.data?.at || x.data?.em || '']));
+  if ($('#mb-filtro')?.value === 'incompletos') renderMembros();
+}
+function mutMarcar(id) {
+  const agora = new Date().toISOString();
+  const m = mutLocal(); m[id] = agora; try { localStorage.setItem(MUT_CHAVE, JSON.stringify(m)); } catch (e) { /* sem localStorage */ }
+  (mutBanco = mutBanco || {})[id] = agora;
+  sb.from('envios').upsert({ id: 'cad__' + id, data: { at: agora, por: estado.email || '' }, updated_at: agora }).then(() => {});
+}
+// Conferência: o mesmo nome em dois cadastros, e casais em que só um lado está ligado
+const mutNorm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+function mutConferencia() {
+  const porNome = {};
+  estado.membros.forEach((m) => { const k = mutNorm(m.nome); if (k) (porNome[k] = porNome[k] || []).push(m); });
+  const nomes = Object.values(porNome).filter((g) => g.length > 1);
+  const porId = Object.fromEntries(estado.membros.map((m) => [m.id, m]));
+  const casais = [];
+  estado.membros.filter((m) => m.situacao === 'ativo' && ['casado', 'uniao_estavel'].includes(m.estado_civil)).forEach((m) => {
+    if (m.conjuge_id) { const c = porId[m.conjuge_id]; if (c && c.conjuge_id !== m.id) casais.push({ m, txt: `aponta ${c.nome} como cônjuge, mas o cadastro de ${primeiroNome(c.nome)} não aponta de volta` }); return; }
+    const c = m.conjuge_nome && (porNome[mutNorm(m.conjuge_nome)] || [])[0];
+    if (c) casais.push({ m, txt: `o cônjuge ${c.nome} já tem cadastro, mas não está ligado` });
+  });
+  return { nomes, casais };
+}
 function renderMutirao(busca) {
   const foco = document.activeElement?.id;
   const ativos = estado.membros.filter((m) => m.situacao === 'ativo');
@@ -573,6 +601,8 @@ function renderMutirao(busca) {
   const lista = comFalta.filter((x) => (!filtroItem || x.f.includes(filtroItem)) && (!busca || x.m.nome.toLowerCase().includes(busca)))
     .sort((a, b) => !!pedidos[a.m.id] - !!pedidos[b.m.id] || b.f.length - a.f.length || a.m.nome.localeCompare(b.m.nome));
   const feitos = comFalta.filter((x) => pedidos[x.m.id]).length;
+  if (mutBanco === null) { mutBanco = {}; mutCarregar(); }
+  const conf = mutConferencia();
   $('#aba-membros').innerHTML = `
     <div class="barra"><input id="mb-busca" placeholder="Buscar por nome" value="${esc(busca)}"></div>
     <div class="barra"><select id="mb-filtro">
@@ -582,12 +612,18 @@ function renderMutirao(busca) {
       <div class="nome">🧩 Mutirão do cadastro</div>
       <p class="dica" style="margin:6px 0 10px">${comFalta.length} de ${ativos.length} cadastros ativos estão incompletos. Toque em <b>Pedir</b>: o WhatsApp abre com uma mensagem e um link que mostra só o que falta para aquela pessoa. A resposta chega em <a href="#" data-ir-aba="pedidos">Pedidos</a>.</p>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${Object.entries(contagem).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button class="btn ${filtroItem === k ? 'btn-pri' : 'btn-sec'}" style="padding:6px 10px;font-size:13px" data-mut-item="${esc(k)}">sem ${esc(k)}: ${n}</button>`).join('')}</div>
-      <p class="dica" style="margin:10px 0 0">Pedidos enviados deste celular: <b>${feitos}</b> de ${comFalta.length}.</p>
+      <p class="dica" style="margin:10px 0 0">Pedidos já enviados (por qualquer secretário): <b>${feitos}</b> de ${comFalta.length}.</p>
       <input type="hidden" id="mut-item" value="${esc(filtroItem)}">
     </div>
     ${repetidos.length ? `<div class="card"><div class="nome">📱 WhatsApp repetido (${repetidos.length})</div>
       <p class="dica" style="margin:6px 0">O mesmo número em mais de um cadastro. Pode ser família usando o mesmo celular (tudo bem) ou cadastro duplicado (aí vale juntar). Toque no nome para abrir.</p>
       ${repetidos.map((g) => `<div class="sub" style="margin-top:6px">${esc(g[0].telefone)}: ${g.map((m) => `<a href="#" data-editar="${m.id}">${esc(m.nome)}</a>`).join(', ')}</div>`).join('')}</div>` : ''}
+    ${conf.casais.length ? `<div class="card"><div class="nome">💍 Casal sem ligação (${conf.casais.length})</div>
+      <p class="dica" style="margin:6px 0">Ligar o cônjuge no cadastro faz o card de bodas sair com os dois e ajuda a escala a pôr casal na recepção. Toque no nome e escolha o "Cônjuge cadastrado".</p>
+      ${conf.casais.map((x) => `<div class="sub" style="margin-top:6px"><a href="#" data-editar="${x.m.id}">${esc(x.m.nome)}</a>: ${esc(x.txt)}</div>`).join('')}</div>` : ''}
+    ${conf.nomes.length ? `<div class="card"><div class="nome">👥 Mesmo nome em dois cadastros (${conf.nomes.length})</div>
+      <p class="dica" style="margin:6px 0">Pode ser cadastro repetido. Abra os dois e, se for a mesma pessoa, deixe um como inativo.</p>
+      ${conf.nomes.map((g) => `<div class="sub" style="margin-top:6px">${g.map((m) => `<a href="#" data-editar="${m.id}">${esc(m.nome)}</a> (${m.situacao === 'ativo' ? 'ativo' : 'inativo'})`).join(' e ')}</div>`).join('')}</div>` : ''}
     <p class="dica">${lista.length} ${lista.length === 1 ? 'pessoa' : 'pessoas'}${filtroItem ? ' sem ' + esc(filtroItem) : ''}</p>
     ${lista.map(({ m, f }) => `<div class="card linha clicavel" data-editar="${m.id}">${avatar(m)}<div class="info">
       <div class="nome">${esc(m.nome)}</div>

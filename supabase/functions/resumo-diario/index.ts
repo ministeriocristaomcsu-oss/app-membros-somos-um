@@ -159,6 +159,35 @@ function cultoNoTexto(texto: string, frase: string) {
   return frase ? texto.replaceAll('{culto}', frase) : texto.replace(/\n*[^\n]*\{culto\}[^\n]*/g, '');
 }
 
+// Escala da Diaconia (tabela cultos do app de Escalas): lembrete dos voluntários de hoje e de amanhã
+const ES_ROTULO: Record<string, string> = { abertura: "Abertura do Culto", recepcao: "Recepção", apoio_recepcao: "Apoio Recepção", oferta: "Momento da Oferta", palco: "Apoio de Palco",
+  geral: "Apoio Geral", estac: "Estacionamento", encerramento: "Encerramento", leitura: "Leitura do Texto", oracao: "Oração Elementos", distribuicao: "Distribuição" };
+const ES_AMOR = "Seu serviço voluntário é feito com amor e faz toda a diferença. Cada irmão é parte do conjunto, e juntos somos a família que acolhe quem chega à casa do Senhor.";
+const esNorm = (s: string) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+const esSlug = (s: string) => esNorm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "x";
+const ES_DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+type Culto = { id: string; date: string; nome: string; hora: string; funcoes: string[]; assign: Record<string, string[]> };
+type Vol = { id: string; nome: string; telefone?: string; apelidos?: string[]; membro_id?: string };
+function escalaProxima(cultos: Culto[], vols: Vol[], envios: Set<string>, membros: Membro[], dia: string, amanha: string) {
+  const idx: Record<string, Vol> = {};
+  vols.forEach((v) => { idx[esNorm(v.nome)] = v; (v.apelidos || []).forEach((a) => (idx[esNorm(a)] = v)); });
+  const telMembro = Object.fromEntries(membros.map((m) => [m.id, m.telefone]));
+  return cultos.filter((c) => c.date === dia || c.date === amanha).sort((a, b) => (a.date < b.date ? -1 : 1)).map((c) => {
+    const pessoas: Record<string, { nome: string; vol?: Vol; f: string[] }> = {};
+    const vazias: string[] = [];
+    for (const k of c.funcoes || []) {
+      const nomes = (c.assign || {})[k] || [];
+      if (!nomes.length) vazias.push(ES_ROTULO[k] || k);
+      for (const n of nomes) { const v = idx[esNorm(n)]; const id = v ? v.id : "x-" + esSlug(n); (pessoas[id] = pessoas[id] || { nome: v ? v.nome : n, vol: v, f: [] }).f.push(ES_ROTULO[k] || k); }
+    }
+    const lista = Object.entries(pessoas).map(([id, p]) => {
+      const tel = telefoneWa(p.vol?.telefone || "") || telefoneWa((p.vol?.membro_id && telMembro[p.vol.membro_id]) || "");
+      return { ...p, tel, enviado: envios.has(`r__${c.id}__${id}`) };
+    }).sort((a, b) => a.nome.localeCompare(b.nome));
+    return { c, hoje: c.date === dia, vazias, lista };
+  });
+}
+
 Deno.serve(async () => {
   const chave = Deno.env.get("RESEND_API_KEY");
   if (!chave) return Response.json({ ok: false, motivo: "RESEND_API_KEY não configurada" });
@@ -193,12 +222,22 @@ Deno.serve(async () => {
   // Pedidos de oração que chegaram nas últimas 24h (sem a tabela, o resumo segue sem esta parte)
   const po = await sb.from("pedidos_oracao").select("nome,pedido,sigilo,quer_contato,telefone").eq("situacao", "novo").gte("criado_em", new Date(Date.now() - 86400000).toISOString()).order("criado_em");
   const oracoes = po.error ? [] : po.data || [];
+  // Escala de hoje e amanhã (sem as tabelas, o resumo segue sem esta parte)
+  const amanhaIso = new Date(+hoje + 86400000).toISOString().slice(0, 10);
+  const [ec, ev, ee] = await Promise.all([
+    sb.from("cultos").select("id,data").in("id", [dia, amanhaIso]),
+    sb.from("voluntarios").select("id,data"),
+    sb.from("envios").select("id").like("id", "r\\_\\_%"),
+  ]);
+  const escala = ec.error || ev.error || ee.error ? [] : escalaProxima(
+    (ec.data || []).map((x) => ({ ...x.data, id: x.id })), (ev.data || []).map((x) => ({ ...x.data, id: x.id })),
+    new Set((ee.data || []).map((x) => x.id)), membros as Membro[], dia, amanhaIso).filter((e) => e.lista.length || e.vazias.length);
   // Sumidos sozinhos só disparam o e-mail na segunda-feira (depois do culto de domingo), para não repetir todo dia
   const segunda = hoje.getUTCDay() === 1;
-  if (!deHoje.length && !visitas.length && !oracoes.length && !(segunda && sumidos.length)) return Response.json({ ok: true, enviado: false, motivo: "nada para hoje" });
+  if (!deHoje.length && !visitas.length && !oracoes.length && !escala.length && !(segunda && sumidos.length)) return Response.json({ ok: true, enviado: false, motivo: "nada para hoje" });
 
   // Trava de um e-mail por dia
-  const { error: trava } = await sb.from("resumos_enviados").insert({ dia, quantidade: deHoje.length + visitas.length + sumidos.length + oracoes.length });
+  const { error: trava } = await sb.from("resumos_enviados").insert({ dia, quantidade: deHoje.length + visitas.length + sumidos.length + oracoes.length + escala.length });
   if (trava) return Response.json({ ok: true, enviado: false, motivo: "resumo de hoje já enviado" });
 
   const textos = Object.fromEntries((modelos || []).map((x) => [x.tipo, x.texto]));
@@ -244,6 +283,19 @@ Deno.serve(async () => {
     <div style="color:#444;font-size:14px;white-space:pre-wrap">${o.sigilo ? "🔒 Pedido particular: leia no app." : esc(o.pedido.length > 300 ? o.pedido.slice(0, 300) + "…" : o.pedido)}</div>
     ${o.quer_contato && telefoneWa(o.telefone) ? `<a href="https://wa.me/${telefoneWa(o.telefone)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>` : ""}</td></tr>`;
 
+  const lembreteEscala = (c: Culto, p: { nome: string; f: string[] }, hojeC: boolean) => {
+    const t = Date.UTC(+c.date.slice(0, 4), +c.date.slice(5, 7) - 1, +c.date.slice(8, 10)), d = ES_DIAS[new Date(t).getUTCDay()];
+    return `Paz, ${p.nome}!\n\nPassando com este lembrete para o culto de ${hojeC ? "hoje" : "amanhã"}, ${d} (${c.date.slice(8, 10)}/${c.date.slice(5, 7)}), às ${c.hora}.\n\nVocê serve em: ${[...new Set(p.f)].join(" e ")}.\n\n${ES_AMOR}\n\nChegue pelo menos 30 minutos antes, para nos prepararmos juntos com calma.${new Date(t).getUTCDay() === 2 ? "\n\nImportante: ao final do culto, vamos empilhar as cadeiras para a aula de jiu-jitsu de quinta-feira." : ""}\n\nDeus abençoe!\n\nDiaconia — Ministério Cristão Somos Um`;
+  };
+  const blocoEscala = (e: ReturnType<typeof escalaProxima>[number]) => {
+    const faltam = e.lista.filter((p) => !p.enviado);
+    return `<h2 style="margin:20px 0 4px">⛪ Escala ${e.hoje ? "de hoje" : "de amanhã"}: ${esc(e.c.nome)} · ${esc(e.c.hora)}</h2>
+    ${e.vazias.length ? `<div style="background:#faecec;color:#781414;padding:8px 12px;border-radius:8px;margin:6px 0">Sem responsável: ${esc(e.vazias.join(", "))}</div>` : ""}
+    <div style="color:#666;font-size:13px">${e.lista.length - faltam.length} de ${e.lista.length} voluntários já avisados${faltam.length ? ". Toque para mandar o lembrete:" : "."}</div>
+    <table style="width:100%;border-collapse:collapse">${e.lista.map((p) => `<tr><td style="padding:8px 0;border-bottom:1px solid #eee"><div style="font-weight:600">${esc(p.nome)}${p.enviado ? ' <span style="color:#1f7a4d;font-weight:400">✓ avisado</span>' : ""}</div><div style="color:#666;font-size:13px">${esc([...new Set(p.f)].join(", "))}</div>
+      ${!p.enviado && p.tel ? `<a href="https://api.whatsapp.com/send?phone=${p.tel}&text=${encodeURIComponent(lembreteEscala(e.c, p, e.hoje))}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>` : !p.enviado ? '<div style="color:#888;font-size:13px">sem WhatsApp cadastrado</div>' : ""}</td></tr>`).join("")}</table>`;
+  };
+
   const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:560px;color:#1b1b1b">
     <div style="color:#666;margin-bottom:12px">${hoje.getUTCDate()} de ${MESES[hoje.getUTCMonth()]} · Ministério Cristão Somos Um</div>
     ${deHoje.length ? `<h2 style="margin:0 0 4px">Aniversariantes de hoje</h2>
@@ -254,6 +306,7 @@ Deno.serve(async () => {
     <table style="width:100%;border-collapse:collapse">${sumidos.map(linhaSumido).join("")}</table>` : ""}
     ${oracoes.length ? `<h2 style="margin:${deHoje.length || visitas.length || sumidos.length ? "20px" : "0"} 0 4px">Pedidos de oração novos</h2>
     <table style="width:100%;border-collapse:collapse">${oracoes.map(linhaOracao).join("")}</table>` : ""}
+    ${escala.map(blocoEscala).join("")}
     <p style="font-size:13px;color:#666">Toque no botão verde: o WhatsApp abre com a mensagem pronta. Depois marque como feito no <a href="${APP_URL}">app</a>.</p>
     ${semana.length ? `<h3 style="margin:20px 0 6px">Próximos dias</h3><ul style="padding-left:18px;margin:0">${semana.map(linhaSemana).join("")}</ul>` : ""}
   </div>`;
@@ -269,6 +322,7 @@ Deno.serve(async () => {
         visitas.length ? `🙋 ${visitas.length} ${visitas.length === 1 ? "visitante" : "visitantes"} para contatar` : "",
         sumidos.length ? `🙏 ${sumidos.length} sem vir há 3 semanas` : "",
         oracoes.length ? `🙏 ${oracoes.length} ${oracoes.length === 1 ? "pedido" : "pedidos"} de oração` : "",
+        escala.length ? `⛪ escala ${escala.map((e) => (e.hoje ? "de hoje" : "de amanhã")).join(" e ")}` : "",
       ].filter(Boolean).join(" · "),
       html,
     }),
@@ -277,5 +331,5 @@ Deno.serve(async () => {
     await sb.from("resumos_enviados").delete().eq("dia", dia); // libera para tentar de novo
     return Response.json({ ok: false, erro: await r.text() }, { status: 502 });
   }
-  return Response.json({ ok: true, enviado: true, aniversarios: deHoje.length, visitantes: visitas.length, sumidos: sumidos.length, oracoes: oracoes.length, destinatarios: para.length });
+  return Response.json({ ok: true, enviado: true, aniversarios: deHoje.length, visitantes: visitas.length, sumidos: sumidos.length, oracoes: oracoes.length, escala: escala.length, destinatarios: para.length });
 });
