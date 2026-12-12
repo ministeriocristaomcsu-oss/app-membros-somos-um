@@ -266,7 +266,7 @@
 <script src="tesouraria.js?v=20261128b"></script>
 <script src="escalas.js?v=20261211"></script>
 <script src="oracao.js?v=20261128"></script>
-<script src="jornada.js?v=20261128"></script>
+<script src="jornada.js?v=20261212"></script>
 <script src="pix.js?v=20261207"></script>
 <script src="eventos-valores.js?v=20261130"></script>
 <script src="culto.js?v=20261206"></script>
@@ -686,6 +686,10 @@ function renderMensagens() {
     <p class="dica">Cada visitante recebe estas mensagens, contando os dias a partir da primeira visita. O app avisa no dia certo. Use <b>{nome}</b> para o primeiro nome e <b>{culto}</b> para o convite do próximo culto da Agenda (ex.: "Hoje (domingo), às 19h, tem Culto de Santa Ceia"). Sem culto na Agenda, essa linha some.</p>
     ${ETAPAS.map((e) => `<label for="msg-visitante_${e.id}">🙋 Dia ${e.dias}: ${esc(e.nome)}</label>
     <textarea id="msg-visitante_${e.id}" style="min-height:120px">${esc(estado.modelos['visitante_' + e.id])}</textarea>`).join('')}
+    ${estado.modelos.decisao_f0 !== undefined ? `<h2>✝️ Novo na fé (aceitou Jesus)</h2>
+    <p class="dica">Para quem aceitou Jesus (link /aceitei ou data marcada no cadastro). Os dias contam a partir da decisão e esta régua substitui a de visitante. Use <b>{nome}</b> e <b>{culto}</b>.</p>
+    ${ETAPAS_FE.map((e) => `<label for="msg-decisao_${e.id}">✝️ Dia ${e.dias}: ${esc(e.nome)}</label>
+    <textarea id="msg-decisao_${e.id}" style="min-height:120px">${esc(estado.modelos['decisao_' + e.id])}</textarea>`).join('')}` : ''}
     ${estado.modelos.ausente !== undefined ? `<h2>Sentimos falta</h2>
     <p class="dica">Mensagem para quem está há 3 semanas sem vir. Use <b>{nome}</b> para o primeiro nome.</p>
     <label for="msg-ausente">🙏 Sentimos a sua falta</label>
@@ -711,7 +715,7 @@ function renderMensagens() {
   renderAcessos();
   if (estado.souAdmin) renderResumoDest();
   $('#msg-salvar').onclick = async () => {
-    const linhas = ['aniversario', 'casamento', ...ETAPAS.map((e) => 'visitante_' + e.id), ...($('#msg-ausente') ? ['ausente'] : [])].map((tipo) => ({ tipo, texto: $('#msg-' + tipo).value.trim() }));
+    const linhas = ['aniversario', 'casamento', ...ETAPAS.map((e) => 'visitante_' + e.id), ...($('#msg-decisao_f0') ? ETAPAS_FE.map((e) => 'decisao_' + e.id) : []), ...($('#msg-ausente') ? ['ausente'] : [])].map((tipo) => ({ tipo, texto: $('#msg-' + tipo).value.trim() }));
     if (linhas.some((l) => !l.texto)) return toast('Os textos não podem ficar vazios.');
     const { error } = await sb.from('config_mensagens').upsert(linhas);
     if (error) return toast('Erro ao salvar: ' + error.message);
@@ -1529,6 +1533,19 @@ const ETAPAS = [
   // { id: 'd15', dias: 15, nome: 'Convite para um café' }, // fora da régua por enquanto (pedido do Anderson, 07/12/2026); o texto continua salvo no banco
   { id: 'd30', dias: 30, nome: 'Contato pessoal (ligar ou visitar)' },
 ];
+// Régua "Novo na fé": para quem aceitou Jesus (link /aceitei ou marcado no cadastro). Dias contados da decisão.
+// Substitui a régua de visitante para essa pessoa. Textos em Ajustes (tipos decisao_f0 ... decisao_f30).
+const ETAPAS_FE = [
+  { id: 'f0', dias: 0, nome: 'Boas-vindas à família de Deus' },
+  { id: 'f2', dias: 2, nome: 'Oração e primeiros passos' },
+  { id: 'f7', dias: 7, nome: 'Convite para o discipulado' },
+  { id: 'f15', dias: 15, nome: 'Como você está? (oração)' },
+  { id: 'f30', dias: 30, nome: 'Contato do pastor e batismo' },
+];
+const LINK_ACEITEI = new URL('aceitei', location.href).href;
+const temColunaFe = () => estado.visitantes.some((v) => 'aceitou_jesus' in v);
+const reguaDe = (v) => (v.aceitou_jesus ? ETAPAS_FE : ETAPAS);
+const inicioRegua = (v) => v.aceitou_jesus || v.primeira_visita;
 const SITUACOES_VIS = { novo: 'Novo', acompanhando: 'Em acompanhamento', frequentando: 'Frequentando', membro: 'Virou membro', arquivado: 'Arquivado' };
 const CANAIS = { whatsapp: 'WhatsApp', ligacao: 'Ligação', visita: 'Visita', pessoalmente: 'Pessoalmente no culto', pulado: 'Pulado' };
 const COMO_CONHECEU = ['Convite de alguém', 'Redes sociais', 'Passei em frente', 'Família', 'Jiu-Jitsu', 'Outro'];
@@ -1538,12 +1555,13 @@ function dataDeIso(iso) { const p = partes(iso); return p ? new Date(p.a, p.m - 
 function isoDe(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function contatosDe(v) { return estado.contatos.filter((c) => c.visitante_id === v.id); }
 // Próxima etapa ainda não feita de quem está em acompanhamento (null se acabou ou saiu da régua)
+// Quem aceitou Jesus segue a régua "Novo na fé" mesmo depois de virar membro (só sai se for arquivado)
 function proximaEtapa(v) {
-  if (!['novo', 'acompanhando'].includes(v.situacao)) return null;
+  if (v.aceitou_jesus ? v.situacao === 'arquivado' : !['novo', 'acompanhando'].includes(v.situacao)) return null;
   const feitas = new Set(contatosDe(v).map((c) => c.etapa));
-  const etapa = ETAPAS.find((e) => !feitas.has(e.id));
+  const etapa = reguaDe(v).find((e) => !feitas.has(e.id));
   if (!etapa) return null;
-  const data = dataDeIso(v.primeira_visita); data.setDate(data.getDate() + etapa.dias);
+  const data = dataDeIso(inicioRegua(v)); data.setDate(data.getDate() + etapa.dias);
   return { ...etapa, data };
 }
 function visitantesPendentes() {
@@ -1554,15 +1572,16 @@ function visitantesPendentes() {
 function textoVisitante(v, etapaId) {
   const agora = new Date();
   const frase = cultoProximo(estado.agenda, estado.cultosEscala, isoDe(hoje()), agora.getHours() * 60 + agora.getMinutes());
-  return cultoNoTexto((estado.modelos['visitante_' + etapaId] || '').replaceAll('{nome}', primeiroNome(v.nome)), frase);
+  const tipo = (etapaId.startsWith('f') ? 'decisao_' : 'visitante_') + etapaId;
+  return cultoNoTexto((estado.modelos[tipo] || '').replaceAll('{nome}', primeiroNome(v.nome)), frase);
 }
 function podeWhats(v) { return v.aceita_mensagens !== false && telefoneWa(v.telefone); }
 
 function cardVisitantePendente({ v, etapa }) {
   const atraso = Math.round((hoje() - etapa.data) / 86400000);
   return `<div class="card"><div class="linha clicavel" data-vis-abrir="${v.id}">${avatar(v)}<div class="info">
-      <div class="nome">🙋 ${esc(v.nome)}</div>
-      <div class="sub">${esc(etapa.nome)} · visitou em ${fmtIso(v.primeira_visita)}${atraso > 0 ? ` · <b>${atraso} ${atraso === 1 ? 'dia' : 'dias'} de atraso</b>` : ''}</div>
+      <div class="nome">${v.aceitou_jesus ? '✝️' : '🙋'} ${esc(v.nome)}</div>
+      <div class="sub">${esc(etapa.nome)} · ${v.aceitou_jesus ? 'aceitou Jesus em ' + fmtIso(v.aceitou_jesus) : 'visitou em ' + fmtIso(v.primeira_visita)}${atraso > 0 ? ` · <b>${atraso} ${atraso === 1 ? 'dia' : 'dias'} de atraso</b>` : ''}</div>
       ${v.quer_contato_pastor ? '<div class="sub">⛪ Quer conversar com o pastor</div>' : ''}
       ${v.responsavel ? `<div class="sub">Responsável: ${esc(v.responsavel)}</div>` : ''}
     </div></div>
@@ -1578,12 +1597,13 @@ function cardVisitantePendente({ v, etapa }) {
 function renderVisitantes() {
   const busca = ($('#vs-busca')?.value || '').toLowerCase();
   const filtro = $('#vs-filtro')?.value || 'acompanhando';
-  const noFiltro = (v) => filtro === 'todos' || (filtro === 'acompanhando' ? ['novo', 'acompanhando'].includes(v.situacao) : v.situacao === filtro);
+  const noFiltro = (v) => filtro === 'todos' || (filtro === 'fe' ? !!v.aceitou_jesus : filtro === 'acompanhando' ? ['novo', 'acompanhando'].includes(v.situacao) : v.situacao === filtro);
   const lista = estado.visitantes.filter((v) => noFiltro(v) && (!busca || v.nome.toLowerCase().includes(busca) || (v.telefone || '').includes(busca)))
     .sort((a, b) => b.primeira_visita.localeCompare(a.primeira_visita) || a.nome.localeCompare(b.nome));
   const pend = visitantesPendentes();
   const foco = document.activeElement?.id;
   const convite = `Que alegria ter você com a gente no Ministério Cristão Somos Um! 🙌 Deixe seu contato aqui: ${LINK_VISITANTE}`;
+  const conviteFe = `Que alegria a sua decisão por Jesus! 🙌❤️ Bem-vindo(a) à família de Deus. Deixe seu contato aqui para a gente caminhar com você: ${LINK_ACEITEI}\n\nMinistério Cristão Somos Um – Resgatando Vidas`;
   $('#aba-visitantes').innerHTML = `
     ${pend.length ? `<h2>Para contatar hoje (${pend.length})</h2>${pend.map(cardVisitantePendente).join('')}` : ''}
     <h2>Visitantes</h2>
@@ -1591,14 +1611,14 @@ function renderVisitantes() {
       <button class="btn btn-pri" id="vs-novo">+ Novo</button></div>
     <div class="acoes" style="margin:0 0 10px"><button class="btn btn-wa" id="vs-todos">📣 Mensagem para todos os visitantes</button></div>
     <div class="barra"><select id="vs-filtro">
-      ${[['acompanhando', 'Em acompanhamento'], ['frequentando', 'Frequentando'], ['membro', 'Viraram membros'], ['arquivado', 'Arquivados'], ['todos', 'Todos']]
+      ${[['acompanhando', 'Em acompanhamento'], ...(temColunaFe() ? [['fe', '✝️ Aceitaram Jesus']] : []), ['frequentando', 'Frequentando'], ['membro', 'Viraram membros'], ['arquivado', 'Arquivados'], ['todos', 'Todos']]
         .map(([k, t]) => `<option value="${k}" ${k === filtro ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <p class="dica">${lista.length} ${lista.length === 1 ? 'pessoa' : 'pessoas'}</p>
     ${lista.map((v) => {
       const et = proximaEtapa(v);
       return `<div class="card linha clicavel" data-vis-abrir="${v.id}">${avatar(v)}<div class="info">
-        <div class="nome">${esc(v.nome)}</div>
-        <div class="sub">1ª visita ${fmtIso(v.primeira_visita)}${v.visitas > 1 ? ` · veio ${v.visitas} vezes` : ''}${v.telefone ? ' · ' + esc(v.telefone) : ''}</div>
+        <div class="nome">${v.aceitou_jesus ? '✝️ ' : ''}${esc(v.nome)}</div>
+        <div class="sub">${v.aceitou_jesus ? `Aceitou Jesus em ${fmtIso(v.aceitou_jesus)} · ` : ''}1ª visita ${fmtIso(v.primeira_visita)}${v.visitas > 1 ? ` · veio ${v.visitas} vezes` : ''}${v.telefone ? ' · ' + esc(v.telefone) : ''}</div>
         <div class="sub">${et ? `Próximo: ${esc(et.nome)} (${fmtIso(isoDe(et.data))})` : ['novo', 'acompanhando'].includes(v.situacao) ? 'Régua concluída: decida se está frequentando ou arquive' : ''}</div>
       </div><span class="tag">${esc(SITUACOES_VIS[v.situacao])}</span></div>`;
     }).join('') || '<div class="card vazio">Nenhum visitante aqui.</div>'}
@@ -1608,12 +1628,20 @@ function renderVisitantes() {
       <img src="qrcode-visitante.png" alt="QR code para visitantes" style="width:200px;height:200px;image-rendering:pixelated">
       <div class="acoes"><a class="btn btn-sec" href="qrcode-visitante.png" download="qrcode-visitantes-somos-um.png">Baixar QR code</a><a class="btn btn-pri" href="cartaz-visitante.html" target="_blank">Imprimir cartaz</a></div>
       <div class="acoes"><button class="btn btn-sec" id="vs-copiar">Copiar link</button></div>
+    </div>
+    <div class="card" style="text-align:center">
+      <div class="nome">✝️ QR code para quem aceitou Jesus</div>
+      <p class="dica">Mostre no telão no apelo ou mande o link para a pessoa. Ela deixa nome e WhatsApp e entra aqui com a régua "Novo na fé" (boas-vindas, oração, discipulado, batismo). Se já for visitante ou membro, o app junta no cadastro que já existe.</p>
+      <img src="qrcode-aceitei.png" alt="QR code para quem aceitou Jesus" style="width:200px;height:200px;image-rendering:pixelated">
+      <div class="acoes"><a class="btn btn-sec" href="qrcode-aceitei.png" download="qrcode-aceitei-jesus-somos-um.png">Baixar QR code</a><a class="btn btn-pri" href="cartaz-aceitei.html" target="_blank">Imprimir cartaz</a></div>
+      <div class="acoes"><button class="btn btn-sec" id="vs-copiar-fe">Copiar link</button><a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text=${encodeURIComponent(conviteFe)}">Enviar link pelo WhatsApp</a></div>
     </div>`;
   $('#vs-busca').oninput = renderVisitantes;
   $('#vs-filtro').onchange = renderVisitantes;
   $('#vs-novo').onclick = () => abrirVisitante(null);
   $('#vs-todos').onclick = abrirConviteVisitantes;
   $('#vs-copiar').onclick = () => navigator.clipboard.writeText(convite).then(() => toast('Link copiado.'), () => toast(LINK_VISITANTE));
+  $('#vs-copiar-fe').onclick = () => navigator.clipboard.writeText(conviteFe).then(() => toast('Link copiado.'), () => toast(LINK_ACEITEI));
   if (foco === 'vs-busca') { const i = $('#vs-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 
@@ -1769,10 +1797,11 @@ function abrirVisitante(id) {
     <h2>${id ? 'Visitante' : 'Novo visitante'}</h2>
     ${id ? `<div class="card">
       <div class="nome">Acompanhamento</div>
+      ${v.aceitou_jesus ? `<div class="sub">✝️ Aceitou Jesus em ${fmtIso(v.aceitou_jesus)}: régua "Novo na fé"</div>` : ''}
       <div class="sub">1ª visita ${fmtIso(v.primeira_visita)} · veio ${v.visitas} ${v.visitas === 1 ? 'vez' : 'vezes'}${v.visitas > 1 ? ` (última em ${fmtIso(v.ultima_visita)})` : ''}</div>
-      ${ETAPAS.map((e) => {
+      ${reguaDe(v).map((e) => {
         const c = porEtapa[e.id];
-        const quando = dataDeIso(v.primeira_visita); quando.setDate(quando.getDate() + e.dias);
+        const quando = dataDeIso(inicioRegua(v)); quando.setDate(quando.getDate() + e.dias);
         const status = c ? (c.canal === 'pulado' ? `⏭️ pulada` : `✅ ${esc(CANAIS[c.canal] || c.canal)} em ${new Date(c.feito_em).toLocaleDateString('pt-BR')}${c.feito_por ? ' por ' + esc(c.feito_por) : ''}`)
           : `⏳ ${fmtIso(isoDe(quando))}`;
         const botao = !c && prox && prox.id === e.id
@@ -1792,6 +1821,7 @@ function abrirVisitante(id) {
       <div><label for="v-email">E-mail</label><input id="v-email" type="email" value="${esc(v.email)}"></div>
       <div><label for="v-bairro">Bairro</label><input id="v-bairro" value="${esc(v.bairro)}"></div>
       <div><label for="v-primeira_visita">Primeira visita</label><input id="v-primeira_visita" type="date" value="${esc(v.primeira_visita)}"></div>
+      ${temColunaFe() ? `<div><label for="v-aceitou_jesus">✝️ Aceitou Jesus em</label><input id="v-aceitou_jesus" type="date" value="${esc(v.aceitou_jesus)}"></div>` : ''}
       <div><label for="v-como_conheceu">Como conheceu</label><select id="v-como_conheceu">${opt(como, v.como_conheceu || '')}</select></div>
       <div><label for="v-convidado_por">Convidado por</label><input id="v-convidado_por" value="${esc(v.convidado_por)}"></div>
       <div><label for="v-situacao">Situação</label><select id="v-situacao">${opt(SITUACOES_VIS, v.situacao)}</select></div>
@@ -1823,6 +1853,7 @@ async function salvarVisitante(id) {
   const dados = {};
   CAMPOS_VIS.forEach((c) => (dados[c] = $('#v-' + c).value.trim()));
   CHECKS_VIS.forEach((c) => (dados[c] = $('#v-' + c).checked));
+  if ($('#v-aceitou_jesus')) dados.aceitou_jesus = $('#v-aceitou_jesus').value || null;
   const erros = [];
   if (dados.nome.length < 2) erros.push('Preencha o nome.');
   if (!dados.primeira_visita) erros.push('Preencha a data da primeira visita.');
@@ -1840,6 +1871,10 @@ async function salvarVisitante(id) {
     r = await sb.from('visitantes').insert({ ...dados, origem: 'app', ultima_visita: dados.primeira_visita });
   }
   if (r.error) return toast('Erro ao salvar: ' + r.error.message);
+  // Decisão por Jesus marcada num visitante que já é membro: leva a data para a Jornada do membro
+  const ligado = id && estado.visitantes.find((x) => x.id === id)?.membro_id;
+  const mb = ligado && estado.membros.find((m) => m.id === ligado);
+  if (dados.aceitou_jesus && mb && !mb.aceitou_jesus) await sb.from('membros').update({ aceitou_jesus: dados.aceitou_jesus }).eq('id', mb.id);
   toast('Visitante salvo.');
   await carregar();
   mostrarAba('visitantes');
@@ -1895,11 +1930,12 @@ async function virarMembro(v) {
     // Cadastro novo passa pelo formulário, porque a foto é obrigatória
     toast('Complete o cadastro e coloque a foto para salvar.');
     return abrirForm(null, { nome: arrumaNome(v.nome), telefone: v.telefone, email: v.email, bairro: v.bairro, categoria: 'congregado',
-      aceita_mensagens: v.aceita_mensagens !== false, lgpd_consentimento: !!v.lgpd_consentimento,
+      aceita_mensagens: v.aceita_mensagens !== false, lgpd_consentimento: !!v.lgpd_consentimento, aceitou_jesus: v.aceitou_jesus || null,
       observacoes: `Visitou a igreja pela primeira vez em ${fmtIso(v.primeira_visita)}.`, visitante_id: v.id, voltar: 'visitantes' });
   }
   const { error } = await sb.from('visitantes').update({ situacao: 'membro', membro_id: membro.id }).eq('id', v.id);
   if (error) return toast('Erro: ' + error.message);
+  if (v.aceitou_jesus && !membro.aceitou_jesus) await sb.from('membros').update({ aceitou_jesus: v.aceitou_jesus }).eq('id', membro.id);
   toast('Visitante ligado ao cadastro de membro.');
   await carregar();
   abrirForm(membro.id);

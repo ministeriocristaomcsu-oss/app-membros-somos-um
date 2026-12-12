@@ -14,11 +14,16 @@ async function jrCarregar() {
 }
 
 // Próximos passos: cada grupo é quem precisa de um empurrãozinho, com a mensagem pronta
+// Quem aceitou Jesus pelo link /aceitei e ainda não tem cadastro de membro (fica na lista de visitantes)
+const jrNovosNaFe = () => (estado.visitantes || []).filter((v) => v.aceitou_jesus && !v.membro_id && v.situacao !== 'arquivado');
+
 function jrGrupos(adultos, temCol) {
   const g = [];
   if (temCol) {
     g.push({ id: 'convertidos', titulo: '✝️ Aceitaram Jesus e ainda não começaram o discipulado', passo: 'Convidar para o discipulado',
-      pessoas: adultos.filter((m) => m.aceitou_jesus && !m.discipulado_inicio && !m.batizado),
+      pessoas: [...adultos.filter((m) => m.aceitou_jesus && !m.discipulado_inicio && !m.batizado),
+        ...jrNovosNaFe().map((v) => ({ ...v, visitante: true }))].sort((a, b) => (a.aceitou_jesus < b.aceitou_jesus ? 1 : -1)),
+      info: (m) => `aceitou Jesus em ${fmtIso(m.aceitou_jesus)}${m.visitante ? ' · ainda sem cadastro de membro' : ''}`,
       msg: (m) => `Olá, ${primeiroNome(m.nome)}! 🙌 Que alegria a sua decisão por Jesus! Queremos caminhar com você: vamos começar o discipulado? Me fala o melhor dia para você. Ministério Cristão Somos Um ❤️` });
     g.push({ id: 'discipulado', titulo: '📖 Em discipulado', passo: 'Acompanhar',
       pessoas: adultos.filter((m) => m.discipulado_inicio && !m.discipulado_fim).sort((a, b) => (a.discipulado_inicio < b.discipulado_inicio ? -1 : 1)),
@@ -43,10 +48,10 @@ function renderJornada() {
   const temCol = jrTemColunas();
   const adultos = estado.membros.filter((m) => m.situacao === 'ativo' && (idade(m) ?? 99) >= 12);
   const lim = new Date(); lim.setDate(lim.getDate() - 90);
-  const visitantes = (estado.visitantes || []).filter((v) => !v.membro_id && new Date(v.primeira_visita || v.criado_em) >= lim).length;
+  const visitantes = (estado.visitantes || []).filter((v) => !v.membro_id && !v.aceitou_jesus && new Date(v.primeira_visita || v.criado_em) >= lim).length;
   const etapas = [
     ['🙋 Visitantes (90 dias)', visitantes, 'visitantes'],
-    temCol && ['✝️ Aceitaram Jesus', adultos.filter((m) => m.aceitou_jesus).length],
+    temCol && ['✝️ Aceitaram Jesus', adultos.filter((m) => m.aceitou_jesus).length + jrNovosNaFe().length],
     temCol && ['📖 Em discipulado', adultos.filter((m) => m.discipulado_inicio && !m.discipulado_fim).length],
     ['💧 Batizados', adultos.filter((m) => m.batizado).length],
     ['🏠 Membros', adultos.filter((m) => JR_LIDERANCA.includes(m.categoria)).length],
@@ -65,7 +70,7 @@ function renderJornada() {
     ${grupos.map((g) => `<div class="card">
       <div class="linha clicavel" data-jr-grupo="${g.id}"><div class="info"><div class="nome">${g.titulo}</div><div class="sub">${g.passo}</div></div><b style="font-size:20px">${g.pessoas.length}</b><span class="sub">${jr.aberto === g.id ? '▲' : '▼'}</span></div>
       ${jr.aberto === g.id ? (g.pessoas.map((m) => `<div class="linha" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">${avatar(m)}
-        <div class="info clicavel" data-editar="${m.id}"><div class="nome">${esc(m.nome)}</div><div class="sub">${g.info ? esc(g.info(m)) : esc(CATEGORIAS[m.categoria] || '')}</div></div>
+        <div class="info clicavel" ${m.visitante ? `data-vis-abrir="${m.id}"` : `data-editar="${m.id}"`}><div class="nome">${esc(m.nome)}</div><div class="sub">${g.info ? esc(g.info(m)) : esc(CATEGORIAS[m.categoria] || '')}</div></div>
         ${telefoneWa(m.telefone) ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(g.msg(m))}">WhatsApp</a>` : '<span class="sub">sem WhatsApp</span>'}</div>`).join('') || '<p class="dica">Ninguém aqui agora. 🙌</p>') : ''}
     </div>`).join('')}`;
   el.querySelectorAll('[data-jr-grupo]').forEach((b) => (b.onclick = () => { jr.aberto = jr.aberto === b.dataset.jrGrupo ? null : b.dataset.jrGrupo; renderJornada(); }));
