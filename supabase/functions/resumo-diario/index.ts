@@ -66,16 +66,24 @@ const ETAPAS = [
   // { id: "d15", dias: 15, nome: "Convite para um café" }, // fora da régua por enquanto (07/12/2026)
   { id: "d30", dias: 30, nome: "Contato pessoal (ligar ou visitar)" },
 ];
-type Visitante = { id: string; nome: string; telefone: string; primeira_visita: string; situacao: string; aceita_mensagens: boolean; quer_contato_pastor: boolean; responsavel: string };
+// Régua "Novo na fé" (quem aceitou Jesus): mesmas etapas do app, dias contados da decisão. Substitui a de visitante.
+const ETAPAS_FE = [
+  { id: "f0", dias: 0, nome: "Boas-vindas à família de Deus" },
+  { id: "f2", dias: 2, nome: "Oração e primeiros passos" },
+  { id: "f7", dias: 7, nome: "Convite para o discipulado" },
+  { id: "f15", dias: 15, nome: "Como você está? (oração)" },
+  { id: "f30", dias: 30, nome: "Contato do pastor e batismo" },
+];
+type Visitante = { id: string; nome: string; telefone: string; primeira_visita: string; situacao: string; aceita_mensagens: boolean; quer_contato_pastor: boolean; responsavel: string; aceitou_jesus: string | null };
 type Pendente = { v: Visitante; etapa: typeof ETAPAS[number]; data: Date };
 function visitantesPendentes(visitantes: Visitante[], contatos: { visitante_id: string; etapa: string }[], hoje: Date): Pendente[] {
   const feitas = new Set(contatos.map((c) => c.visitante_id + "|" + c.etapa));
   const lista: Pendente[] = [];
   for (const v of visitantes) {
-    if (!["novo", "acompanhando"].includes(v.situacao)) continue;
-    const etapa = ETAPAS.find((e) => !feitas.has(v.id + "|" + e.id));
+    if (v.aceitou_jesus ? v.situacao === "arquivado" : !["novo", "acompanhando"].includes(v.situacao)) continue;
+    const etapa = (v.aceitou_jesus ? ETAPAS_FE : ETAPAS).find((e) => !feitas.has(v.id + "|" + e.id));
     if (!etapa) continue;
-    const p = partes(v.primeira_visita);
+    const p = partes(v.aceitou_jesus || v.primeira_visita);
     const data = new Date(Date.UTC(p.a, p.m - 1, p.d + etapa.dias));
     if (data <= hoje) lista.push({ v, etapa, data });
   }
@@ -202,7 +210,7 @@ Deno.serve(async () => {
   const [{ data: membros, error: e1 }, { data: modelos, error: e2 }, { data: visitantes, error: e3 }, { data: contatos, error: e4 }] = await Promise.all([
     sb.from("membros").select("id,nome,telefone,nascimento,casamento,estado_civil,conjuge_id,conjuge_nome,situacao,aceita_mensagens,pai_id,mae_id,responsavel_telefone"),
     sb.from("config_mensagens").select("tipo,texto"),
-    sb.from("visitantes").select("id,nome,telefone,primeira_visita,situacao,aceita_mensagens,quer_contato_pastor,responsavel").in("situacao", ["novo", "acompanhando"]),
+    sb.from("visitantes").select("id,nome,telefone,primeira_visita,situacao,aceita_mensagens,quer_contato_pastor,responsavel,aceitou_jesus").or("situacao.in.(novo,acompanhando),aceitou_jesus.not.is.null"),
     sb.from("visitantes_contatos").select("visitante_id,etapa").neq("etapa", "avulso"),
   ]);
   const erroBusca = e1 || e2 || e3 || e4;
@@ -259,13 +267,13 @@ Deno.serve(async () => {
   const ag = await sb.rpc("agenda_publica");
   const fraseCulto = ag.error ? "" : cultoProximo(ag.data?.itens || [], ag.data?.cultos || [], dia, 7 * 60);
   const linhaVisitante = ({ v, etapa, data }: Pendente) => {
-    const texto = cultoNoTexto((textos["visitante_" + etapa.id] || "").replaceAll("{nome}", primeiroNome(v.nome)), fraseCulto);
+    const texto = cultoNoTexto((textos[(v.aceitou_jesus ? "decisao_" : "visitante_") + etapa.id] || "").replaceAll("{nome}", primeiroNome(v.nome)), fraseCulto);
     const atraso = Math.round((+hoje - +data) / 86400000);
     const botao = v.aceita_mensagens !== false && telefoneWa(v.telefone)
       ? `<a href="https://api.whatsapp.com/send?phone=${telefoneWa(v.telefone)}&text=${encodeURIComponent(texto)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>`
       : `<div style="color:#888;font-size:13px">${v.aceita_mensagens === false ? "não quer mensagens: falar pessoalmente" : "sem WhatsApp cadastrado"}</div>`;
     const extras = [atraso > 0 ? `${atraso} ${atraso === 1 ? "dia" : "dias"} de atraso` : "", v.quer_contato_pastor ? "quer conversar com o pastor" : "", v.responsavel ? "responsável: " + esc(v.responsavel) : ""].filter(Boolean).join(" · ");
-    return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee"><div style="font-weight:600">🙋 ${esc(v.nome)} · ${esc(etapa.nome)}</div>${extras ? `<div style="color:#666;font-size:13px">${extras}</div>` : ""}${botao}</td></tr>`;
+    return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee"><div style="font-weight:600">${v.aceitou_jesus ? "✝️" : "🙋"} ${esc(v.nome)} · ${esc(etapa.nome)}</div>${extras ? `<div style="color:#666;font-size:13px">${extras}</div>` : ""}${botao}</td></tr>`;
   };
 
   const linhaSumido = ({ m, ultima, dias, tel, proprio }: Ausente) => {
