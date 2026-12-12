@@ -9,6 +9,20 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Somos Um">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>
+// Manifesto com o link pessoal (o ícone instalado abre direto na página do membro)
+(function () {
+  var p = new URLSearchParams(location.search).get('p');
+  if (!/^[0-9a-f-]{36}$/i.test(p || '')) { try { p = localStorage.getItem('minha_token'); } catch (e) { p = null; } }
+  var l = document.createElement('link'); l.rel = 'manifest';
+  l.href = '/api/manifest-minha' + (p && /^[0-9a-f-]{36}$/i.test(p) ? '?p=' + p : '');
+  document.head.appendChild(l);
+})();
+</script>
 <style>
   :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; }
   @media (prefers-color-scheme: dark) {
@@ -53,6 +67,19 @@
   .vs-acoes .vs-zap { margin-top: 0; font-family: inherit; cursor: pointer; background: transparent; }
   .vs-acoes .vs-img { background: var(--green); color: var(--card); border-color: transparent; }
   .vs-zap { display: inline-block; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--green); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; }
+  /* Aviso "Instalar no celular" */
+  .inst { border: 2px solid var(--red); }
+  .inst-top { display: flex; gap: 12px; align-items: center; }
+  .inst-top img { width: 52px; height: 52px; border-radius: 12px; background: #fff; border: 1px solid var(--line); flex: none; }
+  .inst-top b { font-size: 17px; }
+  .inst ol { list-style: none; counter-reset: passo; margin: 14px 0 0; padding: 0; }
+  .inst li { counter-increment: passo; display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15.5px; line-height: 1.4; }
+  .inst li::before { content: counter(passo); flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .ico { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; min-width: 30px; height: 28px; padding: 0 6px; margin: 0 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: #0a72e8; font-weight: 700; }
+  .ico svg { width: 18px; height: 18px; }
+  .inst-btn { display: block; width: 100%; margin-top: 12px; background: var(--red); color: #fff; border: 0; border-radius: 10px; padding: 13px; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; text-align: center; text-decoration: none; }
+  .inst-depois { display: block; margin: 10px auto 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
+  #dica-salvar a { color: var(--red); font-weight: 600; }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
   footer a { color: var(--red); }
 </style>
@@ -68,6 +95,7 @@
 <main>
   <div id="aniver"></div>
   <div id="cadastro"></div>
+  <div id="instalar"></div>
   <div id="versiculo"></div>
   <div id="bloco-escalas" hidden><h2>Minhas escalas</h2><div class="card" id="escalas"></div></div>
   <h2>Esta semana na igreja</h2>
@@ -78,12 +106,13 @@
     <a class="atalho" href="oracao.html"><span>🙏</span>Pedido de oração</a>
     <a class="atalho" href="https://www.instagram.com/mcsomosum" target="_blank" rel="noopener"><span>📸</span>Instagram</a>
   </div>
-  <p class="sub" style="text-align:center;margin-top:16px" id="dica-salvar">Dica: salve esta página na tela inicial do celular (menu do navegador → "Adicionar à tela inicial").</p>
+  <p class="sub" style="text-align:center;margin-top:16px" id="dica-salvar" hidden><a href="#instalar" id="ver-instalar">📲 Como deixar esta página no celular</a></p>
   <footer>Este link é só seu. Não compartilhe.<br>Somos um em Cristo Jesus. 🙌</footer>
 </main>
 <script src="lib/supabase-2.45.4.min.js"></script>
 <script src="agenda.js"></script>
 <script src="versiculo.js"></script>
+<script src="instalar.js?v=1"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);
