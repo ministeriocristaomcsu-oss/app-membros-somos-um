@@ -302,6 +302,35 @@ test.describe('Minha Somos Um (link pessoal)', () => {
     await expect(page.locator('#ola')).not.toContainText('João');
     await expect(page.locator('#bloco-escalas')).toBeHidden();
   });
+  test('ensina a instalar no celular e o ícone abre o link pessoal @celular', async ({ page }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}&como=iphone`);
+    await expect(page.locator('#instalar')).toContainText('Adicionar à Tela de Início');
+    const href = await page.locator('link[rel=manifest]').getAttribute('href');
+    const manifesto = await (await page.request.get(href)).json();
+    expect(manifesto.start_url).toBe(`/minha.html?p=${ID.tokenJoao}`);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}&como=android`);
+    await expect(page.locator('#instalar')).toContainText('Instalar app');
+    await page.goto(`/minha.html?p=${ID.tokenJoao}&como=android-whatsapp`);
+    await expect(page.locator('#instalar a.inst-btn')).toHaveAttribute('href', /^intent:.*com\.android\.chrome/);
+  });
+  test('"Agora não" esconde o aviso e deixa o link no rodapé', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 800 });
+    await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Linux; Android 14; Pixel 7) Chrome/131.0 Mobile Safari/537.36' }));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#inst-depois');
+    await expect(page.locator('#instalar')).toBeEmpty();
+    await expect(page.locator('#dica-salvar')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('#instalar')).toBeEmpty();
+    await page.click('#ver-instalar');
+    await expect(page.locator('#instalar')).toContainText('Deixe a Minha Somos Um');
+  });
+  test('no computador não mostra o aviso de instalar', async ({ page, isMobile }) => {
+    test.skip(isMobile);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ola')).toContainText('Olá, João');
+    await expect(page.locator('#instalar')).toBeEmpty();
+  });
 });
 
 test.describe('Agenda pública, Pix e cartazes', () => {

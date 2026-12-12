@@ -1,5 +1,5 @@
 // Servidor local só para os testes: entrega os arquivos do site como o Cloudflare Pages
-// (/aceitei abre aceitei.html) e imita a função /api/versiculo (sem sair para a internet).
+// (/aceitei abre aceitei.html) e imita as funções /api/versiculo e /api/manifest-minha (sem sair para a internet).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -14,6 +14,14 @@ http.createServer((req, res) => {
   if (url.pathname === '/api/versiculo') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ texto: 'Eu sou a videira; vocês são os ramos.', referencia: 'João 15:5', versao: 'NVI', fonte: 'Teste', link: '' }));
+  }
+  if (url.pathname === '/api/manifest-minha') {
+    // Mesmo conteúdo da função functions/api/manifest-minha.js
+    const id = /^[0-9a-f-]{36}$/i.test(url.searchParams.get('p') || '') ? url.searchParams.get('p') : '';
+    res.writeHead(200, { 'Content-Type': 'application/manifest+json' });
+    return res.end(JSON.stringify({ id: '/minha.html', name: 'Minha Somos Um', short_name: 'Somos Um', start_url: id ? `/minha.html?p=${id}` : '/minha.html',
+      scope: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#111111',
+      icons: [{ src: '/icone-192.png?v=2', sizes: '192x192', type: 'image/png' }, { src: '/icone-512.png?v=2', sizes: '512x512', type: 'image/png' }] }));
   }
   let arq = path.normalize(path.join(RAIZ, decodeURIComponent(url.pathname)));
   if (!arq.startsWith(RAIZ) || arq.includes(`${path.sep}testes${path.sep}`) || arq.includes('node_modules')) { res.writeHead(404); return res.end(); }

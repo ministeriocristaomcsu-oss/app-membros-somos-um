@@ -644,7 +644,7 @@ function renderMutirao(busca) {
 // ---------- Minha Somos Um (página pessoal do membro) ----------
 const LINK_MINHA = new URL('minha.html', location.href).href;
 function textoMinha(m) {
-  return `Olá, ${primeiroNome(m.nome)}! 🙌 Este é o seu link pessoal da *Minha Somos Um*: suas escalas, a agenda da semana, o Pix da igreja e o pedido de oração, tudo num lugar só. Salve na tela inicial do celular: ${LINK_MINHA}?p=${m.token_link}\n\nO link é só seu, não compartilhe. Ministério Cristão Somos Um ❤️`;
+  return `Olá, ${primeiroNome(m.nome)}! 🙌 Este é o seu link pessoal da *Minha Somos Um*: suas escalas, a agenda da semana, o Pix da igreja e o pedido de oração, tudo num lugar só: ${LINK_MINHA}?p=${m.token_link}\n\n📲 Ao abrir, siga o aviso *"Deixe a Minha Somos Um no seu celular"*: em 1 minuto o ícone da igreja fica na sua tela inicial e você não precisa mais procurar este link.\n\nO link é só seu, não compartilhe. Ministério Cristão Somos Um ❤️`;
 }
 // Quem já recebeu o link fica no banco (tabela envios, id minha__<membro>), para todos os secretários verem.
 // Envios de antes de 05/12/2026 não contam: naquele dia os links mudaram (token_link) e os antigos pararam de abrir.
