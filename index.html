@@ -646,15 +646,38 @@ const LINK_MINHA = new URL('minha.html', location.href).href;
 function textoMinha(m) {
   return `Olá, ${primeiroNome(m.nome)}! 🙌 Este é o seu link pessoal da *Minha Somos Um*: suas escalas, a agenda da semana, o Pix da igreja e o pedido de oração, tudo num lugar só. Salve na tela inicial do celular: ${LINK_MINHA}?p=${m.token_link}\n\nO link é só seu, não compartilhe. Ministério Cristão Somos Um ❤️`;
 }
+// Quem já recebeu o link fica no banco (tabela envios, id minha__<membro>), para todos os secretários verem.
+// Envios de antes de 05/12/2026 não contam: naquele dia os links mudaram (token_link) e os antigos pararam de abrir.
+const MINHA_DESDE = '2026-12-05T12:00:00Z';
+let minhaBanco = null;
 function enviarMinha(m) { window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(textoMinha(m))}`, '_blank'); minhaMarcar(m.id); }
-function minhaLer() { try { return JSON.parse(localStorage.getItem('minha_enviados') || '{}'); } catch (e) { return {}; } }
-function minhaMarcar(id) { const m = minhaLer(); m[id] = new Date().toISOString(); try { localStorage.setItem('minha_enviados', JSON.stringify(m)); } catch (e) { /* sem localStorage */ } }
+function minhaLocal() { try { return JSON.parse(localStorage.getItem('minha_enviados') || '{}'); } catch (e) { return {}; } }
+function minhaLer() {
+  const todos = { ...minhaLocal(), ...(minhaBanco || {}) };
+  return Object.fromEntries(Object.entries(todos).filter(([, at]) => at && at >= MINHA_DESDE));
+}
+async function minhaCarregar() {
+  const { data, error } = await sb.from('envios').select('id,data').like('id', 'minha\\_\\_%');
+  minhaBanco = error ? {} : Object.fromEntries((data || []).map((x) => [x.id.slice(7), x.data?.at || '']));
+  if ($('#mb-filtro')?.value === 'minha') renderMembros();
+}
+function minhaMarcar(id) {
+  const agora = new Date().toISOString();
+  const m = minhaLocal(); m[id] = agora; try { localStorage.setItem('minha_enviados', JSON.stringify(m)); } catch (e) { /* sem localStorage */ }
+  (minhaBanco = minhaBanco || {})[id] = agora;
+  sb.from('envios').upsert({ id: 'minha__' + id, data: { at: agora, por: estado.email || '' }, updated_at: agora }).then(() => {});
+}
 function renderEnvioMinha(busca) {
+  if (minhaBanco === null) { minhaBanco = {}; minhaCarregar(); }
   const foco = document.activeElement?.id;
   const env = minhaLer();
-  const lista = estado.membros.filter((m) => m.situacao === 'ativo' && telefoneWa(m.telefone) && (idade(m) ?? 99) >= 12 && (!busca || m.nome.toLowerCase().includes(busca)))
+  const todos = estado.membros.filter((m) => m.situacao === 'ativo' && m.token_link && telefoneWa(m.telefone) && (idade(m) ?? 99) >= 12);
+  const lista = todos.filter((m) => !busca || m.nome.toLowerCase().includes(busca))
     .sort((a, b) => !!env[a.id] - !!env[b.id] || a.nome.localeCompare(b.nome));
-  const feitos = lista.filter((m) => env[m.id]).length;
+  const feitos = todos.filter((m) => env[m.id]).length;
+  const diaLocal = (t) => new Date(t).toLocaleDateString('pt-BR');
+  const hojeN = Object.values(env).filter((at) => diaLocal(at) === diaLocal(Date.now())).length;
+  const proximo = todos.filter((m) => !env[m.id]).sort((a, b) => a.nome.localeCompare(b.nome))[0];
   $('#aba-membros').innerHTML = `
     <div class="barra"><input id="mb-busca" placeholder="Buscar por nome" value="${esc(busca)}"></div>
     <div class="barra"><select id="mb-filtro">
@@ -664,11 +687,15 @@ function renderEnvioMinha(busca) {
     <div class="card">
       <div class="nome">📱 Minha Somos Um</div>
       <p class="dica" style="margin:6px 0">Cada membro tem uma página só dele, sem senha: as escalas dele, a agenda da semana, o Pix, o pedido de oração e o aviso do que falta no cadastro. Toque em <b>Enviar</b> para mandar o link pessoal pelo WhatsApp.</p>
-      <p class="dica" style="margin:0">Enviados deste celular: <b>${feitos}</b> de ${lista.length}. <a href="minha.html" target="_blank">Ver como fica</a></p>
+      <div style="background:var(--line);border-radius:4px;height:10px;overflow:hidden;margin:8px 0"><div style="background:var(--green);height:100%;width:${todos.length ? (feitos / todos.length) * 100 : 0}%"></div></div>
+      <p class="dica" style="margin:0">Já receberam: <b>${feitos}</b> de ${todos.length} (contando todos os secretários). Hoje: <b>${hojeN}</b>. Dica: uns 20 por dia, para o WhatsApp não achar que é spam. <a href="minha.html" target="_blank">Ver como fica</a></p>
+      ${proximo ? `<div class="acoes" style="margin-top:10px"><button class="btn btn-wa" id="minha-proximo">Enviar para o próximo: ${esc(primeiroNome(proximo.nome))} ▶</button></div>` : '<p class="dica" style="margin:10px 0 0;color:var(--green)">✓ Todos receberam! 🙌</p>'}
     </div>
     ${lista.map((m) => `<div class="card linha clicavel" data-editar="${m.id}">${avatar(m)}<div class="info"><div class="nome">${esc(m.nome)}</div>
       ${env[m.id] ? `<div class="sub" style="color:var(--green)">✓ enviado em ${new Date(env[m.id]).toLocaleDateString('pt-BR')}</div>` : `<div class="sub">${esc(m.telefone)}</div>`}</div>
       <button class="btn ${env[m.id] ? 'btn-sec' : 'btn-wa'}" data-minha-enviar="${m.id}">${env[m.id] ? 'De novo' : 'Enviar'}</button></div>`).join('') || '<div class="card vazio">Ninguém encontrado.</div>'}`;
+  const px = $('#minha-proximo');
+  if (px) px.onclick = () => { enviarMinha(proximo); renderEnvioMinha(busca); };
   $('#mb-busca').oninput = renderMembros;
   $('#mb-filtro').onchange = renderMembros;
   document.querySelectorAll('[data-minha-enviar]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); enviarMinha(estado.membros.find((x) => x.id === b.dataset.minhaEnviar)); renderEnvioMinha(busca); }));
