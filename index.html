@@ -1557,7 +1557,7 @@ const ETAPAS = [
   { id: 'd0', dias: 0, nome: 'Agradecimento pela visita' },
   { id: 'd3', dias: 3, nome: 'Convite para voltar' },
   { id: 'd7', dias: 7, nome: 'Oração' },
-  // { id: 'd15', dias: 15, nome: 'Convite para um café' }, // fora da régua por enquanto (pedido do Anderson, 07/12/2026); o texto continua salvo no banco
+  { id: 'd15', dias: 15, nome: 'Palavra de ânimo' },
   { id: 'd30', dias: 30, nome: 'Contato pessoal (ligar ou visitar)' },
 ];
 // Régua "Novo na fé": para quem aceitou Jesus (link /aceitei ou marcado no cadastro). Dias contados da decisão.
@@ -1750,6 +1750,19 @@ function conviteDoCulto(c, versao = 0) {
   const meio = lista[versao % lista.length].replaceAll('{q}', quando).replaceAll('{n}', `*${c.titulo}*`);
   return `${CONVITE_TOPO} ${meio}\n\nVenha do jeito que você está. Estaremos te esperando de braços abertos! ❤️\n\n${CONVITE_FIM}`;
 }
+// Mensagens prontas para datas especiais (botões na tela "Mensagem para todos"). {culto} vira o próximo culto da Agenda.
+const MENSAGENS_AVULSAS = [
+  { id: 'natal', nome: '🎄 Natal', meio: 'Neste Natal, desejamos a você e à sua família muita paz, alegria e a presença de Jesus em cada momento. 🎄✨\n\n"Hoje, na cidade de Davi, lhes nasceu o Salvador, que é Cristo, o Senhor." (Lucas 2:11)\n\nVeja na Agenda os cultos de fim de ano. Vai ser uma alegria celebrar com você!' },
+  { id: 'ano-novo', nome: '🎉 Ano Novo', meio: 'Que o novo ano seja de muitos frutos na sua vida! 🍇 Estamos orando para que Deus abençoe você e a sua família em cada passo.\n\nQueremos começar o ano juntos. Você é sempre bem-vindo!\n\n{culto}' },
+  { id: 'falta', nome: '💛 Sentimos sua falta', meio: 'Faz um tempinho que não te vemos e sentimos sua falta! Está tudo bem com você? 💛\n\nSe precisar de oração ou só de alguém para conversar, é só responder. As portas estão sempre abertas.\n\n{culto}' },
+  { id: 'evento', nome: '📌 Convite para evento', meio: 'Vai ter [nome do evento] no dia [data], às [hora], e queremos muito que você venha! Pode trazer a família e os amigos. 🙌\n\n📍 [local]' },
+];
+function mensagemAvulsa(m) {
+  const agora = new Date();
+  const frase = cultoProximo(estado.agenda, estado.cultosEscala, isoDe(hoje()), agora.getHours() * 60 + agora.getMinutes());
+  const fim = m.id === 'evento' ? CONVITE_FIM.replace(/^📍[^\n]*\n\n/, '') : CONVITE_FIM;
+  return cultoNoTexto(`${CONVITE_TOPO} ${m.meio}\n\n${fim}`, frase);
+}
 function abrirConviteVisitantes() {
   const c = conviteLer();
   const alvo = estado.visitantes.filter((v) => ['novo', 'acompanhando', 'frequentando'].includes(v.situacao));
@@ -1765,6 +1778,8 @@ function abrirConviteVisitantes() {
       <label for="cv-texto">Mensagem (use <b>{nome}</b> para o primeiro nome da pessoa)</label>
       ${cultos.length ? `<label>Convites prontos dos cultos da Agenda (toque para usar)</label>
       <div class="acoes" style="margin:4px 0 10px;flex-wrap:wrap">${cultos.map((x, i) => `<button class="btn btn-sec" data-cv-culto="${i}">${esc(x.titulo)} · ${String(x.data.getDate()).padStart(2, '0')}/${String(x.data.getMonth() + 1).padStart(2, '0')}</button>`).join('')}</div>` : ''}
+      <label>Mensagens prontas para datas especiais</label>
+      <div class="acoes" style="margin:4px 0 10px;flex-wrap:wrap">${MENSAGENS_AVULSAS.map((m) => `<button class="btn btn-sec" data-cv-avulsa="${m.id}">${esc(m.nome)}</button>`).join('')}</div>
       <textarea id="cv-texto" style="min-height:260px">${esc(c.texto)}</textarea>
       <div class="acoes" style="margin-top:6px"><button class="btn btn-sec" id="cv-versao" hidden>🔄 Outra versão deste convite</button></div>
       <div class="acoes"><button class="btn btn-sec" id="cv-padrao">Voltar ao texto sugerido</button><button class="btn btn-sec" id="cv-copiar">Copiar mensagem</button></div>
@@ -1786,6 +1801,13 @@ function abrirConviteVisitantes() {
     escolhido = { x, versao: 0 };
     $('#cv-texto').value = conviteDoCulto(x); guardar(); $('#cv-versao').hidden = false;
     toast('Convite pronto. Confira e toque no WhatsApp de cada pessoa.');
+  }));
+  document.querySelectorAll('[data-cv-avulsa]').forEach((b) => (b.onclick = () => {
+    const m = MENSAGENS_AVULSAS.find((x) => x.id === b.dataset.cvAvulsa);
+    if (!confirm(`Trocar a mensagem por "${m.nome.replace(/^\S+\s/, '')}"?`)) return;
+    escolhido = null; $('#cv-versao').hidden = true;
+    $('#cv-texto').value = mensagemAvulsa(m); guardar();
+    toast(m.id === 'evento' ? 'Troque o que está entre [colchetes] antes de enviar.' : 'Mensagem pronta. Confira e toque no WhatsApp de cada pessoa.');
   }));
   $('#cv-versao').onclick = () => {
     if (!escolhido) return;

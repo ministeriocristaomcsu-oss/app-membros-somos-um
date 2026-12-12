@@ -63,7 +63,7 @@ const ETAPAS = [
   { id: "d0", dias: 0, nome: "Agradecimento pela visita" },
   { id: "d3", dias: 3, nome: "Convite para voltar" },
   { id: "d7", dias: 7, nome: "Oração" },
-  // { id: "d15", dias: 15, nome: "Convite para um café" }, // fora da régua por enquanto (07/12/2026)
+  { id: "d15", dias: 15, nome: "Palavra de ânimo" },
   { id: "d30", dias: 30, nome: "Contato pessoal (ligar ou visitar)" },
 ];
 // Régua "Novo na fé" (quem aceitou Jesus): mesmas etapas do app, dias contados da decisão. Substitui a de visitante.

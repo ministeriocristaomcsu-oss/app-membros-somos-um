@@ -113,6 +113,30 @@ test.describe('Visitantes', () => {
     // o app grava o contato e só depois muda a situação: espera as duas coisas
     await expect.poll(() => banco.t.visitantes.find((v) => v.id === ID.visNovo).situacao).toBe('acompanhando');
   });
+  test('mensagem para todos: convites dos cultos da Agenda e mensagens prontas @celular', async ({ page, entrarComo }) => {
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await aba(page, 'visitantes');
+    await page.click('#vs-todos');
+    const texto = page.locator('#cv-texto');
+    // botão do culto fixo de domingo (vem da Agenda) preenche dia, hora e nome
+    await page.locator('[data-cv-culto]', { hasText: 'Culto de Domingo' }).first().click();
+    await expect(texto).toHaveValue(/Domingo \(\d{2}\/\d{2}\), às 19h.*\*Culto de Domingo\*/s);
+    const v1 = await texto.inputValue();
+    await page.click('#cv-versao');
+    await expect(texto).not.toHaveValue(v1);
+    await expect(texto).toHaveValue(/\*Culto de Domingo\*/);
+    // mensagem pronta "Sentimos sua falta" já traz o próximo culto no lugar de {culto}
+    await page.click('[data-cv-avulsa="falta"]');
+    await expect(texto).toHaveValue(/sentimos sua falta/);
+    await expect(texto).toHaveValue(/\*Culto de Domingo\*/);
+    await expect(texto).not.toHaveValue(/\{culto\}/);
+    await expect(page.locator('#cv-versao')).toBeHidden();
+    // envio: o WhatsApp abre com o nome da pessoa no lugar de {nome}
+    await page.locator('[data-cv-enviar]').first().click();
+    const links = await abertos(page);
+    expect(decodeURIComponent(links.at(-1))).toMatch(/Olá, \S+! Tudo bem\?/);
+  });
 });
 
 test.describe('Oração', () => {
