@@ -1,0 +1,16 @@
+{
+  "name": "testes-app-membros-somos-um",
+  "private": true,
+  "description": "Testes automáticos do app de membros (não fazem parte do site publicado).",
+  "scripts": {
+    "test": "playwright test",
+    "unidade": "playwright test --project=unidade",
+    "integracao": "playwright test --project=integracao",
+    "e2e": "playwright test --project=e2e --project=celular",
+    "banco-real": "BANCO_REAL=1 playwright test --project=banco-real",
+    "relatorio": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

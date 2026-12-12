@@ -1,0 +1,38 @@
+# Testes automáticos do app de membros (grátis: repositório público no GitHub Actions).
+# Rodam sozinhos a cada envio e a cada pedido de alteração (PR). Não tocam no banco real:
+# usam um banco simulado com dados fictícios. Ver testes/README.md.
+name: Testes do app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: testes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: testes/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - name: Guardar o relatório quando algo falhar
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-dos-testes
+          path: testes/playwright-report
+          retention-days: 7

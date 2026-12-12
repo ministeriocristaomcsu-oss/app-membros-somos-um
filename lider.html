@@ -64,7 +64,8 @@ const deIso = (s) => { const [a, m, d] = s.split('-').map(Number); return new Da
 const hoje = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
 const iniciais = (n) => { const t = String(n || '').trim().split(/\s+/); return ((t[0] || '')[0] || '') + (t.length > 1 ? t[t.length - 1][0] : ''); };
 const primeiro = (n) => String(n || '').trim().split(/\s+/)[0];
-function telWa(t) { let d = String(t || '').replace(/\D/g, ''); if (d.length < 10) return ''; if (!d.startsWith('55')) d = '55' + d; return d; }
+// Mesma regra do app (index.html): tira o 0 antes do DDD e só põe 55 em número com DDD (10 ou 11 dígitos); DDD 55 (RS) também funciona
+function telWa(t) { let d = String(t || '').replace(/\D/g, '').replace(/^0+/, ''); if (d.length === 10 || d.length === 11) d = '55' + d; return d.length >= 12 ? d : ''; }
 function ultimoDia(c) { const d = hoje(); if (c.dia_semana != null) d.setDate(d.getDate() - ((d.getDay() - c.dia_semana + 7) % 7)); return iso(d); }
 
 const st = { email: '', celulas: [], cel: null, data: null, membros: [], presencas: [], relatorio: null, busca: [], erro: null };

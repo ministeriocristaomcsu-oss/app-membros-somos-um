@@ -1,0 +1,25 @@
+// Servidor local só para os testes: entrega os arquivos do site como o Cloudflare Pages
+// (/aceitei abre aceitei.html) e imita a função /api/versiculo (sem sair para a internet).
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const RAIZ = path.resolve(__dirname, '..', '..');
+const PORTA = Number(process.env.PORTA || 4173);
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.pdf': 'application/pdf' };
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/api/versiculo') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ texto: 'Eu sou a videira; vocês são os ramos.', referencia: 'João 15:5', versao: 'NVI', fonte: 'Teste', link: '' }));
+  }
+  let arq = path.normalize(path.join(RAIZ, decodeURIComponent(url.pathname)));
+  if (!arq.startsWith(RAIZ) || arq.includes(`${path.sep}testes${path.sep}`) || arq.includes('node_modules')) { res.writeHead(404); return res.end(); }
+  if (fs.existsSync(arq) && fs.statSync(arq).isDirectory()) arq = path.join(arq, 'index.html');
+  if (!fs.existsSync(arq) && fs.existsSync(arq + '.html')) arq += '.html';
+  if (!fs.existsSync(arq)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); }
+  res.writeHead(200, { 'Content-Type': TIPOS[path.extname(arq)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  fs.createReadStream(arq).pipe(res);
+}).listen(PORTA, () => console.log(`Site de teste em http://localhost:${PORTA}`));
