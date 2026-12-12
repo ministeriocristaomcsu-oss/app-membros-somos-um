@@ -1,0 +1,325 @@
+// Testes PONTA A PONTA das páginas públicas (links e QR codes que qualquer pessoa abre, sem login).
+// Banco simulado: nada é gravado no banco real.
+const { test, expect, abertos } = require('../apoio/fixtures');
+const { FOTO, PDF, PDF_GRANDE } = require('../apoio/arquivos');
+const { ID, diasAtras } = require('../apoio/dados');
+
+const ultima = (banco, tabela) => banco.t[tabela][banco.t[tabela].length - 1];
+
+test.describe('Visitante (QR da recepção)', () => {
+  test('mostra o que falta e não envia vazio @celular', async ({ page, banco }) => {
+    await page.goto('/visitante.html');
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('Escreva o seu nome');
+    await expect(page.locator('#erro')).toContainText('WhatsApp');
+    await expect(page.locator('#erro')).toContainText('autorização');
+    expect(banco.gravacoes('visitantes', 'POST')).toHaveLength(0);
+  });
+  test('cadastra o visitante com convite @celular', async ({ page, banco }) => {
+    await page.goto('/visitante.html');
+    await page.fill('#nome', '  Paulo   Visitante  ');
+    await page.fill('#telefone', '(41) 98765-4321');
+    await page.selectOption('#como_conheceu', 'Convite de alguém');
+    await expect(page.locator('#convite')).toBeVisible();
+    await page.fill('#convidado_por', 'João');
+    await page.fill('#pedido_oracao', 'Pelo meu trabalho');
+    await page.check('#lgpd');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toBeVisible();
+    const v = ultima(banco, 'visitantes');
+    expect(v).toMatchObject({ nome: 'Paulo Visitante', telefone: '(41) 98765-4321', convidado_por: 'João', situacao: 'novo', origem: 'qrcode', lgpd_consentimento: true });
+  });
+  test('mesmo WhatsApp de novo não duplica o visitante', async ({ page, banco }) => {
+    const antes = banco.t.visitantes.length;
+    await page.goto('/visitante.html');
+    await page.fill('#nome', 'Visitante Teste Antigo');
+    await page.fill('#telefone', '41 91111-0011');
+    await page.check('#lgpd');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toBeVisible();
+    expect(banco.t.visitantes.length).toBe(antes);
+    expect(banco.t.visitantes.find((v) => v.id === ID.visAntigo).visitas).toBe(2);
+  });
+  test('sem internet: avisa e deixa tentar de novo', async ({ page, banco }) => {
+    banco.falhas.push({ quando: (r) => r.caminho === '/rest/v1/visitantes', abortar: true });
+    await page.goto('/visitante.html');
+    await page.fill('#nome', 'Paulo');
+    await page.fill('#telefone', '41987654321');
+    await page.check('#lgpd');
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('Não foi possível enviar');
+    await expect(page.locator('#enviar')).toBeEnabled();
+    await expect(page.locator('#sucesso')).toBeHidden();
+  });
+});
+
+test.describe('Aceitei Jesus', () => {
+  test('registra a decisão com pedido de contato @celular', async ({ page, banco }) => {
+    await page.goto('/aceitei');
+    await page.fill('#nome', 'Nova Vida Teste');
+    await page.fill('#telefone', '41 97777-1234');
+    await page.check('#contato');
+    await page.check('#lgpd');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toBeVisible();
+    const v = ultima(banco, 'visitantes');
+    expect(v.nome).toBe('Nova Vida Teste');
+    expect(v.aceitou_jesus).toBeTruthy();
+    expect(v.quer_contato_pastor).toBe(true);
+  });
+});
+
+test.describe('Pedido de oração', () => {
+  test('pedir contato sem WhatsApp não é aceito', async ({ page, banco }) => {
+    await page.goto('/oracao.html');
+    await page.fill('#pedido', 'Pela minha família');
+    await page.check('#quer_contato');
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('informe o seu WhatsApp');
+    expect(banco.gravacoes('pedidos_oracao', 'POST')).toHaveLength(0);
+  });
+  test('pedido anônimo e sigiloso, depois outro pedido @celular', async ({ page, banco }) => {
+    await page.goto('/oracao.html');
+    await page.fill('#pedido', 'Pela minha saúde');
+    await page.check('#sigilo');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toBeVisible();
+    expect(ultima(banco, 'pedidos_oracao')).toMatchObject({ pedido: 'Pela minha saúde', sigilo: true, nome: '', situacao: 'novo' });
+    await page.click('#outro');
+    await expect(page.locator('#pedido')).toHaveValue('');
+    await expect(page.locator('#sigilo')).not.toBeChecked();
+  });
+});
+
+test.describe('Inscrição em evento', () => {
+  test('inscreve com acompanhantes @celular', async ({ page, banco }) => {
+    await page.goto('/inscricao.html?e=jantar-teste');
+    await expect(page.locator('#evento')).toContainText('Jantar de Teste');
+    await page.fill('#nome', 'Família Teste Nova');
+    await page.fill('#telefone', '41 99876-5432');
+    for (const nome of ['Esposa Teste', 'Filho Teste']) { await page.click('#mais'); await page.locator('.p-nome').last().fill(nome); }
+    await page.locator('.p-cri').last().check();
+    await expect(page.locator('#total')).toContainText('3 pessoas');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toContainText('Inscrição confirmada');
+    expect(ultima(banco, 'inscricoes_evento')).toMatchObject({ evento: 'jantar-teste', nome: 'Família Teste Nova', acompanhantes: [{ nome: 'Esposa Teste', crianca: false }, { nome: 'Filho Teste', crianca: true }] });
+  });
+  test('evento com valor mostra o Pix certo para o tamanho da família', async ({ page, banco }) => {
+    banco.t.eventos_inscricao.push({ ...banco.t.eventos_inscricao[0], codigo: 'jantar-2026', titulo: 'Jantar 2026 (teste)' });
+    await page.goto('/inscricao.html?e=jantar-2026');
+    await page.fill('#nome', 'Família Grande Teste');
+    await page.fill('#telefone', '41 99876-5432');
+    for (let i = 0; i < 3; i++) { await page.click('#mais'); await page.locator('.p-nome').last().fill('Pessoa ' + i); }
+    await expect(page.locator('#total')).toContainText('R$ 50,00');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toContainText('R$ 50,00');
+    await expect(page.locator('#pix-qr svg')).toBeVisible();
+  });
+  test('evento encerrado não deixa se inscrever', async ({ page }) => {
+    await page.goto('/inscricao.html?e=evento-encerrado');
+    await expect(page.locator('#fechado')).toContainText('Inscrições encerradas');
+    await expect(page.locator('#formulario')).toBeHidden();
+  });
+  test('link errado avisa', async ({ page }) => {
+    await page.goto('/inscricao.html?e=nao-existe');
+    await expect(page.locator('#fechado')).toContainText('não encontrada');
+  });
+  test('prazo acabou com a página aberta: o banco recusa e a pessoa é avisada', async ({ page, banco }) => {
+    await page.goto('/inscricao.html?e=jantar-teste');
+    await expect(page.locator('#formulario')).toBeVisible();
+    banco.t.eventos_inscricao[0].prazo = new Date(Date.now() - 1000).toISOString(); // encerrou agora
+    await page.evaluate(() => { ev.prazo = new Date(Date.now() + 60000).toISOString(); }); // a página ainda acha que está aberto
+    await page.fill('#nome', 'Atrasado Teste');
+    await page.fill('#telefone', '41 99876-5432');
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('encerradas');
+  });
+  test('envia comprovante em PDF e recusa PDF grande', async ({ page, banco }) => {
+    banco.t.eventos_inscricao.push({ ...banco.t.eventos_inscricao[0], codigo: 'jantar-2026', titulo: 'Jantar 2026 (teste)' });
+    await page.goto('/inscricao.html?e=jantar-2026');
+    await page.setInputFiles('#cp-arq', PDF_GRANDE);
+    await expect(page.locator('#cp-erro')).toContainText('maior que 3 MB');
+    await page.setInputFiles('#cp-arq', PDF);
+    await page.fill('#cp-nome', 'João Teste da Silva');
+    await page.click('#cp-enviar');
+    await expect(page.locator('#cp-ok')).toContainText('Comprovante recebido');
+    const c = ultima(banco, 'comprovantes_evento');
+    expect(c.arquivo).toMatch(/^jantar-2026\/[0-9a-f-]{36}\.pdf$/);
+    expect(banco.arquivos['comprovantes/' + c.arquivo]).toBe(true);
+  });
+});
+
+test.describe('Cadastro Kids (pais)', () => {
+  test('não envia sem foto e sem dados', async ({ page, banco }) => {
+    await page.goto('/cadastro-kids.html');
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('foto da criança é obrigatória');
+    expect(banco.gravacoes('atualizacoes_cadastrais', 'POST')).toHaveLength(0);
+  });
+  test('maior de 18 é mandado para o cadastro de adultos', async ({ page }) => {
+    await page.goto('/cadastro-kids.html');
+    await page.fill('#nascimento', '2000-01-01');
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('Maiores de 18');
+  });
+  test('cadastra a criança com foto e CPF @celular', async ({ page, banco }) => {
+    await page.goto('/cadastro-kids.html');
+    await page.setInputFiles('#foto-botoes input[type=file] >> nth=1', FOTO);
+    await expect(page.locator('#foto-titulo')).toContainText('Foto escolhida');
+    await page.fill('#nome', 'Joaninha Teste');
+    await page.fill('#nascimento', diasAtras(365 * 5));
+    await page.selectOption('#sexo', 'feminino');
+    await page.fill('#cpf', '529.982.247-25');
+    await page.fill('#mae_nome', 'Maria Teste');
+    await page.fill('#responsavel_nome', 'Maria Teste');
+    await page.fill('#telefone', '41 99999-0002');
+    await page.fill('#cep', '82000000');
+    await page.locator('#cep').blur();
+    await expect(page.locator('#endereco')).toHaveValue('Rua das Oliveiras');
+    await page.fill('#numero', '100');
+    await page.check('input[name=imagem][value=sim]');
+    await page.check('#lgpd');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toBeVisible();
+    const p = ultima(banco, 'atualizacoes_cadastrais');
+    expect(p).toMatchObject({ tipo: 'kids', nome: 'Joaninha Teste', sexo: 'feminino', situacao: 'pendente', bairro: 'Bacacheri', uf: 'PR' });
+    expect(p.foto).toMatch(/^pedidos\/[0-9a-f-]{36}\.jpg$/);
+    expect(banco.arquivos['fotos-membros/' + p.foto]).toBe(true);
+    expect(ultima(banco, 'atualizacoes_documentos')).toMatchObject({ pedido_id: p.id, cpf: '529.982.247-25' });
+  });
+  test('CPF inválido é recusado antes de enviar', async ({ page }) => {
+    await page.goto('/cadastro-kids.html');
+    await page.fill('#cpf', '111.111.111-11');
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('CPF não está correto');
+  });
+});
+
+test.describe('Atualizar cadastro (adulto)', () => {
+  const preencher = async (page) => {
+    await page.fill('#nome', 'Pessoa Teste Completa');
+    await page.fill('#telefone', '41 98888-7777');
+    await page.fill('#nascimento', '1985-04-10');
+    await page.selectOption('#sexo', 'masculino');
+    await page.selectOption('#estado_civil', 'casado');
+    await page.fill('#conjuge_nome', 'Cônjuge Teste');
+    await page.fill('#cep', '82000-000');
+    await page.fill('#endereco', 'Rua A');
+    await page.fill('#numero', '1');
+    await page.fill('#bairro', 'Centro');
+    await page.fill('#cidade', 'Curitiba');
+    await page.fill('#uf', 'pr');
+    await page.setInputFiles('#foto-botoes input[type=file] >> nth=1', FOTO);
+    await page.check('input[name=imagem][value=nao]');
+    await page.check('#lgpd');
+  };
+  test('envia o cadastro completo @celular', async ({ page, banco }) => {
+    await page.goto('/atualizar.html');
+    await preencher(page);
+    await page.fill('#casamento', '2010-06-12');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toBeVisible();
+    expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ nome: 'Pessoa Teste Completa', estado_civil: 'casado', casamento: '2010-06-12', uf: 'PR', autoriza_imagem_publica: false, tipo: 'adulto' });
+  });
+  test('data de casamento no futuro é avisada antes de enviar', async ({ page, banco }) => {
+    await page.goto('/atualizar.html');
+    await preencher(page);
+    await page.fill('#casamento', diasAtras(-30));
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('casamento está no futuro');
+    expect(banco.gravacoes('atualizacoes_cadastrais', 'POST')).toHaveLength(0);
+  });
+  test('data de nascimento muito antiga (erro de digitação) é avisada', async ({ page, banco }) => {
+    await page.goto('/atualizar.html');
+    await preencher(page);
+    await page.fill('#nascimento', '0198-04-10');
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('Confira a data de nascimento');
+    expect(banco.gravacoes('atualizacoes_cadastrais', 'POST')).toHaveLength(0);
+  });
+  test('link pessoal pede só o que falta (foto)', async ({ page, banco }) => {
+    await page.goto(`/atualizar.html?p=${ID.tokenJoao}&nome=Jo%C3%A3o%20Teste&f=foto`);
+    await expect(page.locator('#saudacao')).toContainText('Falta só: foto');
+    await expect(page.locator('#telefone')).toBeHidden();
+    await page.setInputFiles('#foto-botoes input[type=file] >> nth=1', FOTO);
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toBeVisible();
+    expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ pedido_para: ID.tokenJoao, campos: 'foto', telefone: '' });
+  });
+  test('foto não subiu (internet caiu): não grava o pedido sem foto', async ({ page, banco }) => {
+    banco.falhas.push({ quando: (r) => r.caminho.startsWith('/storage/v1/object/fotos-membros'), status: 500, corpo: { message: 'erro' } });
+    await page.goto('/atualizar.html');
+    await preencher(page);
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('Não consegui enviar a foto');
+    expect(banco.gravacoes('atualizacoes_cadastrais', 'POST')).toHaveLength(0);
+  });
+});
+
+test.describe('Presença pelo QR', () => {
+  test('membro marca ele e o filho @celular', async ({ page, banco }) => {
+    await page.goto('/presenca.html?c=culto-teste');
+    await expect(page.locator('#atividade')).toContainText('Culto de Teste');
+    await page.fill('#telefone', '(41) 99999-0001');
+    await page.click('#continuar');
+    await expect(page.locator('#pessoas label')).toHaveCount(2);
+    await expect(page.locator('#pessoas')).toContainText('Pedrinho');
+    await page.click('#confirmar');
+    await expect(page.locator('#sucesso-titulo')).toContainText('João e Pedrinho');
+    const hoje = banco.t.presencas.filter((p) => p.atividade_id === ID.culto && p.membro_id && p.origem === 'qrcode' && p.data === require('../apoio/banco-falso').hojeIso());
+    expect(hoje.map((p) => p.membro_id).sort()).toEqual([ID.joao, ID.pedrinho].sort());
+  });
+  test('quem não tem cadastro registra pelo nome', async ({ page, banco }) => {
+    await page.goto('/presenca.html?c=culto-teste');
+    await page.fill('#telefone', '41 90000-1111');
+    await page.click('#continuar');
+    await expect(page.locator('#passo-sem-cadastro')).toBeVisible();
+    await page.fill('#nome', 'Sem Cadastro Teste');
+    await page.check('#lgpd');
+    await page.click('#registrar-nome');
+    await expect(page.locator('#sucesso-texto')).toContainText('secretaria vai conferir');
+    expect(ultima(banco, 'presencas')).toMatchObject({ nome_informado: 'Sem Cadastro Teste', membro_id: null });
+  });
+  test('QR de célula em outro dia da semana avisa que hoje não tem', async ({ page }) => {
+    await page.goto('/presenca.html?c=celula-outra');
+    await expect(page.locator('#erro')).toContainText('Hoje não tem');
+  });
+  test('QR desativado ou errado', async ({ page }) => {
+    await page.goto('/presenca.html?c=nao-existe');
+    await expect(page.locator('#erro')).toContainText('não está mais ativo');
+  });
+});
+
+test.describe('Minha Somos Um (link pessoal)', () => {
+  test('mostra nome, escala e o que falta no cadastro @celular', async ({ page }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ola')).toContainText('Olá, João');
+    await expect(page.locator('#escalas')).toContainText('Apoio de Palco');
+    await expect(page.locator('#semana')).not.toContainText('Não foi possível');
+  });
+  test('link inventado não mostra dados de ninguém', async ({ page }) => {
+    await page.goto('/minha.html?p=00000000-0000-4000-8000-0000000000ff');
+    await expect(page.locator('#ola')).not.toContainText('João');
+    await expect(page.locator('#bloco-escalas')).toBeHidden();
+  });
+});
+
+test.describe('Agenda pública, Pix e cartazes', () => {
+  test('agenda mostra eventos públicos e esconde os internos', async ({ page }) => {
+    await page.goto('/agenda.html');
+    await expect(page.locator('body')).toContainText('Retiro Teste');
+    await expect(page.locator('body')).not.toContainText('Reunião interna');
+  });
+  test('página do Pix mostra a chave e copia o código', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/pix.html');
+    await expect(page.locator('body')).toContainText('50.959.252/0001-10');
+    await expect(page.locator('svg').first()).toBeVisible();
+  });
+  for (const p of ['cartaz.html', 'cartaz-visitante.html', 'cartaz-kids.html', 'cartaz-oracao.html', 'cartaz-pix.html', 'cartaz-aceitei.html', 'cartaz-presenca.html?c=culto-teste']) {
+    test(`cartaz abre sem erro: ${p}`, async ({ page }) => {
+      await page.goto('/' + p);
+      await expect(page.locator('body')).not.toBeEmpty();
+    });
+  }
+});

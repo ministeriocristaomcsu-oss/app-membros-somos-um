@@ -231,6 +231,8 @@ function esBadge(c) {
 }
 function esMesesDisponiveis() { return [...new Set(es.cultos.map((c) => c.date.slice(0, 7)))].sort(); }
 function esDoMes() { return esOrdenados().filter((c) => c.date.slice(0, 7) === es.mes); }
+// Mês do culto pela data dele (o id costuma ser a própria data, mas não dependemos disso)
+const esMesDoCulto = (id) => String(es.cultos.find((c) => c.id === id)?.date || id).slice(0, 7);
 const esNomeMes = (k) => `${MESES[+k.slice(5, 7) - 1].replace(/^./, (x) => x.toUpperCase())} de ${k.slice(0, 4)}`;
 
 function esTelaInicio(A) {
@@ -453,8 +455,8 @@ document.addEventListener('click', (e) => {
   const ds = alvo.dataset;
   if (ds.esEnviado) { es.envios[ds.esEnviado] = true; esGravar('envios', ds.esEnviado, { at: new Date().toISOString() }); setTimeout(renderEscalas, 300); return; }
   if (ds.esSub) { if (ds.esBusca !== undefined) es.busca = ds.esBusca; if (ds.esLembrete) es.lembrete = ds.esLembrete; return esIr(ds.esSub); }
-  if (ds.esCulto) { es.mes = ds.esCulto.slice(0, 7); esIr('escala'); const x = document.getElementById('es-culto-' + ds.esCulto); if (x) x.scrollIntoView({ block: 'start' }); return; }
-  if (ds.esCard) { es.card = ds.esCard; es.mes = ds.esCard.slice(0, 7); return esIr('cards'); }
+  if (ds.esCulto) { es.mes = esMesDoCulto(ds.esCulto); esIr('escala'); const x = document.getElementById('es-culto-' + ds.esCulto); if (x) x.scrollIntoView({ block: 'start' }); return; }
+  if (ds.esCard) { es.card = ds.esCard; es.mes = esMesDoCulto(ds.esCard); return esIr('cards'); }
   if (ds.esTirar) { const [id, k, i] = ds.esTirar.split('|'); return esMudarCulto(id, (c) => c.assign[k].splice(+i, 1)); }
   if (ds.esAviso) { const k = ds.esAviso; if (es.avisos[k]) { delete es.avisos[k]; esApagar('avisos', k); } else { es.avisos[k] = true; esGravar('avisos', k, { ok: true }); } return renderEscalas(); }
   if (ds.esSugerir) { const cc = esClone(es.cultos.find((x) => x.id === ds.esSugerir)); const n = esSugerir(cc, esAnalisar()); if (n) esMudarCulto(cc.id, (c) => (c.assign = cc.assign)); return toast(n ? `${n} nome${n > 1 ? 's' : ''} sugerido${n > 1 ? 's' : ''}. Abertura, Oferta, Encerramento e as funções da Santa Ceia ficam com você.` : 'Nada a sugerir: confira funções e dias dos voluntários.'); }

@@ -16,3 +16,8 @@ Site estático (HTML puro, sem build) publicado no Cloudflare Pages: https://min
 Banco: Supabase `kucctooazibqfzlmqsws`. Na Netlify: sem comando de build, pasta de publicação `.` (raiz).
 
 Publicação: cada envio na branch main publica sozinho na Netlify (repositório público desde 13/11/2026; não há dados de membros nem senhas no código).
+
+## Testes automáticos
+
+A pasta `testes/` tem os testes automáticos (navegador de verdade + banco simulado, sem tocar no banco real).
+Rodam sozinhos no GitHub a cada envio e em cada PR (`.github/workflows/testes.yml`). Para rodar no computador: veja `testes/README.md`.

@@ -264,7 +264,7 @@
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="agenda.js?v=20261212"></script>
 <script src="tesouraria.js?v=20261128b"></script>
-<script src="escalas.js?v=20261211"></script>
+<script src="escalas.js?v=20261212"></script>
 <script src="oracao.js?v=20261128"></script>
 <script src="jornada.js?v=20261212"></script>
 <script src="pix.js?v=20261207"></script>
@@ -350,7 +350,7 @@ function fmtIso(iso) { const p = partes(iso); return p ? `${String(p.d).padStart
 
 // ---------- Telefones e mensagens ----------
 function telefoneWa(tel) {
-  let n = String(tel || '').replace(/\D/g, '');
+  let n = String(tel || '').replace(/\D/g, '').replace(/^0+/, ''); // "041 9..." (0 antes do DDD) vira "41 9..."
   if (n.length === 10 || n.length === 11) n = '55' + n;
   return n.length >= 12 ? n : '';
 }
@@ -1109,7 +1109,7 @@ const PARTICULAS = new Set(['da', 'de', 'do', 'dos', 'das', 'e']);
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const tokens = (s) => semAcento(s).replace(/\(.*?\)/g, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((t) => t && !PARTICULAS.has(t));
 function digitos(t) {
-  let d = String(t || '').replace(/\D/g, '');
+  let d = String(t || '').replace(/\D/g, '').replace(/^0+/, '');
   if (d.startsWith('55') && d.length >= 12) d = d.slice(2);
   if (d.length === 10 && '6789'.includes(d[2])) d = d.slice(0, 2) + '9' + d.slice(2); // celular antigo sem o 9
   return d.length === 11 ? d : '';
@@ -2818,11 +2818,17 @@ async function mostrarTela(logado, sessao) {
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
+let telaMostradaPara; // id de quem está com a tela aberta (null = tela de login)
 sb.auth.onAuthStateChange((ev, sessao) => {
   if (ev === 'PASSWORD_RECOVERY') { // voltou pelo link de "Esqueci a senha"
     modo('nova'); $('#login').classList.remove('oculto'); $('#app').classList.add('oculto'); return;
   }
   if (ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') return;
+  // Ao abrir o app já logado, o supabase-js avisa duas vezes (INITIAL_SESSION e SIGNED_IN) com a mesma pessoa:
+  // sem esta trava, o app carregava todos os dados duas vezes (o dobro de consultas ao banco a cada abertura).
+  const quem = sessao?.user?.id || null;
+  if (quem === telaMostradaPara) return;
+  telaMostradaPara = quem;
   setTimeout(() => mostrarTela(!!sessao, sessao), 0);
 });
 </script>

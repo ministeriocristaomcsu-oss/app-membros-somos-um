@@ -1,0 +1,251 @@
+// Testes PONTA A PONTA do app da secretaria (index.html), do jeito que a equipe usa no dia a dia.
+const { test, expect, abertos } = require('../apoio/fixtures');
+const { ID, diasAtras } = require('../apoio/dados');
+const { FOTO } = require('../apoio/arquivos');
+
+const abrirApp = async (page, entrarComo, email = 'secretaria@teste.invalid') => {
+  await entrarComo(email);
+  await page.goto('/index.html');
+  await expect(page.locator('#app')).toBeVisible();
+  await expect(page.locator('#aba-hoje')).not.toBeEmpty();
+};
+const aba = (page, nome) => page.evaluate((a) => mostrarAba(a), nome);
+
+test.describe('Hoje: aniversários e casamentos', () => {
+  test('envia parabéns pelo WhatsApp e marca como enviado @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await expect(page.locator('#aba-hoje')).toContainText('Maria');
+    const botao = page.locator('#aba-hoje [data-enviar]').first();
+    await botao.click();
+    const links = await abertos(page);
+    expect(links[0]).toMatch(/^https:\/\/(api\.whatsapp\.com\/send\?phone=|wa\.me\/)55\d{10,11}/);
+    await expect.poll(() => banco.t.mensagens_enviadas.length).toBe(1);
+    expect(banco.t.mensagens_enviadas[0]).toMatchObject({ ano: new Date().getFullYear() });
+  });
+  test('gera o card dos aniversariantes', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await page.click('#hj-card');
+    await expect(page.locator('img[src^="blob:"], img[src^="data:image"], canvas').first()).toBeVisible();
+  });
+});
+
+test.describe('Membros', () => {
+  test('busca por nome e por telefone', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'membros');
+    await page.fill('#mb-busca', 'lucas');
+    await expect(page.locator('#aba-membros')).toContainText('Lucas Teste Rocha');
+    await expect(page.locator('#aba-membros')).not.toContainText('Carlos Teste Lima');
+    await page.fill('#mb-busca', '97777');
+    await expect(page.locator('#aba-membros')).toContainText('Carlos Teste Lima');
+  });
+  test('membro inativo só aparece no filtro de inativos', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'membros');
+    await expect(page.locator('#aba-membros')).not.toContainText('Roberto Teste Inativo');
+    await page.selectOption('#mb-filtro', { label: 'Inativos' });
+    await expect(page.locator('#aba-membros')).toContainText('Roberto Teste Inativo');
+  });
+  test('edita um cadastro e salva @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await page.evaluate((id) => abrirForm(id), ID.carlos);
+    await page.fill('#f-nascimento', '1980-02-29');
+    await page.fill('#f-email', 'carlos@teste.invalid');
+    await page.click('#f-salvar');
+    await expect(page.locator('#toast')).toContainText('Cadastro salvo');
+    expect(banco.t.membros.find((m) => m.id === ID.carlos)).toMatchObject({ nascimento: '1980-02-29', email: 'carlos@teste.invalid' });
+  });
+  test('novo cadastro sem foto não é aceito; com foto é criado', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'membros');
+    await page.click('#mb-novo');
+    await page.fill('#f-nome', 'Cadastro Novo Teste');
+    await page.fill('#f-telefone', '41 91234-5678');
+    await page.fill('#f-nascimento', '1995-07-20');
+    await page.locator('#f-nascimento').blur();
+    await page.check('#f-lgpd_consentimento');
+    await page.click('#f-salvar');
+    await expect(page.locator('#f-erro')).toContainText('foto é obrigatória');
+    await page.setInputFiles('#aba-form input[type=file] >> nth=1', FOTO);
+    await expect(page.locator('#f-consentimento_imagem')).toBeChecked(); // escolher a foto já marca a autorização
+    await page.click('#f-salvar');
+    await expect(page.locator('#toast')).toContainText('Cadastro salvo');
+    const novo = banco.t.membros.find((m) => m.nome === 'Cadastro Novo Teste');
+    expect(novo.foto).toMatch(new RegExp(`^${novo.id}/\\d+\\.jpg$`));
+  });
+  test('WhatsApp inválido é recusado no formulário', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await page.evaluate((id) => abrirForm(id), ID.carlos);
+    await page.fill('#f-telefone', '9999');
+    await page.click('#f-salvar');
+    await expect(page.locator('#f-erro')).toContainText('DDD');
+  });
+});
+
+test.describe('Pedidos de atualização', () => {
+  test('descarta um pedido', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'pedidos');
+    page.on('dialog', (d) => d.accept());
+    const card = page.locator('#aba-pedidos .card', { hasText: 'Fernanda Teste Nova' }).last();
+    await card.locator('button', { hasText: 'Descartar' }).click();
+    await expect.poll(() => banco.t.atualizacoes_cadastrais.find((p) => p.id === ID.pedido).situacao).toBe('descartado');
+  });
+  test('aplica um pedido criando cadastro novo', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'pedidos');
+    page.on('dialog', (d) => d.accept());
+    const card = page.locator('#aba-pedidos .card', { hasText: 'Fernanda Teste Nova' }).last();
+    await card.locator('button', { hasText: 'Aplicar' }).click();
+    await expect.poll(() => banco.t.membros.some((m) => m.nome === 'Fernanda Teste Nova')).toBe(true);
+    await expect.poll(() => banco.t.atualizacoes_cadastrais.find((p) => p.id === ID.pedido).situacao).toBe('aplicado');
+  });
+});
+
+test.describe('Visitantes', () => {
+  test('primeiro contato pelo WhatsApp avança a régua @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'visitantes');
+    await page.locator(`#aba-visitantes [data-vis-wa="${ID.visNovo}"]`).first().click();
+    const links = await abertos(page);
+    expect(links.at(-1)).toContain('phone=5541911110010');
+    await expect.poll(() => banco.t.visitantes_contatos.filter((c) => c.visitante_id === ID.visNovo).length).toBe(1);
+    expect(banco.t.visitantes.find((v) => v.id === ID.visNovo).situacao).toBe('acompanhando');
+  });
+});
+
+test.describe('Oração', () => {
+  test('marca "estamos orando"', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'oracao');
+    await page.locator('#aba-oracao [data-ora-sit=orando]').first().click();
+    await expect.poll(() => banco.t.pedidos_oracao.filter((p) => p.situacao === 'orando').length).toBe(1);
+  });
+  test('pedido sigiloso não mostra o texto na lista para a intercessão', async ({ page, context, entrarComo }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await abrirApp(page, entrarComo);
+    await aba(page, 'oracao');
+    await page.click('#ora-copiar');
+    const txt = await page.evaluate(() => navigator.clipboard.readText());
+    expect(txt).toContain('Pela saúde da minha mãe');
+    expect(txt).not.toContain('Pedido particular');
+  });
+});
+
+test.describe('Inscrições', () => {
+  test('inclui inscrição manual e encerra as inscrições', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'inscricoes');
+    await expect(page.locator('#aba-inscricoes')).toContainText('João Teste da Silva');
+    page.on('dialog', (d) => d.accept());
+    await page.click('#ins-encerrar');
+    await expect.poll(() => banco.t.eventos_inscricao.find((e) => e.codigo === 'jantar-teste').ativo).toBe(false);
+  });
+});
+
+test.describe('Agenda', () => {
+  test('cria evento e recusa data final antes do início @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'agenda');
+    await page.click('#ag-novo');
+    await page.fill('#ag-titulo', 'Vigília de Teste');
+    await page.fill('#ag-data', diasAtras(-5));
+    await page.fill('#ag-fim', diasAtras(-4)); // termina antes de começar
+    await page.click('#ag-salvar');
+    await expect(page.locator('#toast')).toContainText('data final é antes');
+    await page.fill('#ag-fim', '');
+    await page.fill('#ag-hora', '22:00');
+    await page.click('#ag-salvar');
+    await expect(page.locator('#toast')).toContainText('Agenda salva');
+    expect(banco.t.agenda.find((a) => a.titulo === 'Vigília de Teste')).toMatchObject({ tipo: 'evento', data: diasAtras(-5), publico: true });
+  });
+  test('mídia também consegue criar evento', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo, 'midia@teste.invalid').catch(() => {});
+    await expect(page.locator('#aba-agenda')).toBeVisible();
+    await page.click('#ag-novo');
+    await page.fill('#ag-titulo', 'Evento da Mídia');
+    await page.fill('#ag-data', diasAtras(-7));
+    await page.click('#ag-salvar');
+    await expect(page.locator('#toast')).toContainText('Agenda salva');
+    expect(banco.t.agenda.some((a) => a.titulo === 'Evento da Mídia')).toBe(true);
+  });
+});
+
+test.describe('Presença e Kids', () => {
+  test('chamada manual marca presença', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'presenca');
+    await page.selectOption('#pr-ativ', { label: 'Culto de Teste (todo dia)' });
+    await page.fill('#pr-busca', 'Lucas');
+    await page.locator('[data-pr-marcar]').first().click();
+    await expect.poll(() => banco.t.presencas.some((p) => p.membro_id === ID.lucas && p.origem === 'chamada' && p.data === new Date().toLocaleDateString('en-CA'))).toBe(true);
+  });
+  test('Kids mostra criança na faixa certa', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'kids');
+    await page.click('[data-kj-faixa=kids]');
+    await expect(page.locator('#aba-kids')).toContainText('Pedrinho');
+  });
+});
+
+test.describe('Escalas', () => {
+  test('abre a escala do culto e mostra os voluntários', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'escalas');
+    await page.locator('[data-es-culto]').first().click();
+    await expect(page.locator('#aba-escalas')).toContainText('Lucas');
+  });
+});
+
+test.describe('Tesouraria', () => {
+  test('lança uma entrada e o saldo muda', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
+    await page.click('#nav-tesouraria');
+    await expect(page.locator('#aba-tesouraria')).toContainText('Dízimo João Teste');
+    const antes = banco.t.tesouraria_lancamentos.length;
+    await page.click('#ts-novo');
+    await page.selectOption('#tsf-tipo', 'entrada');
+    await page.fill('#tsf-desc', 'Oferta do culto (teste)');
+    await page.fill('#tsf-valor', '25.50');
+    await page.selectOption('#tsf-cat', 'Ofertas');
+    await page.click('#tsf-salvar');
+    await expect.poll(() => banco.t.tesouraria_lancamentos.length).toBe(antes + 1);
+    expect(banco.t.tesouraria_lancamentos.at(-1)).toMatchObject({ tipo: 'entrada', valor: 25.5, categoria: 'Ofertas' });
+    await expect(page.locator('#aba-tesouraria')).toContainText('Oferta do culto (teste)');
+  });
+});
+
+test.describe('Páginas de impressão (logado)', () => {
+  test('listagem de membros', async ({ page, entrarComo }) => {
+    await entrarComo('secretaria@teste.invalid');
+    await page.goto('/listagem.html');
+    await expect(page.locator('body')).toContainText('João Teste da Silva');
+    await expect(page.locator('body')).not.toContainText('Roberto Teste Inativo');
+  });
+  test('listagem sem login não mostra ninguém', async ({ page }) => {
+    await page.goto('/listagem.html');
+    await expect(page.locator('body')).not.toContainText('João Teste da Silva');
+  });
+  test('certificado de apresentação da criança', async ({ page, banco, entrarComo }) => {
+    await entrarComo('secretaria@teste.invalid');
+    await page.goto(`/certificado.html?id=${ID.pedrinho}`);
+    await expect(page.locator('body')).toContainText('Pedrinho');
+  });
+});
+
+test.describe('Página do líder de célula', () => {
+  test('marca presença e salva o relatório da célula @celular', async ({ page, banco, entrarComo }) => {
+    await entrarComo('lider@teste.invalid');
+    await page.goto('/lider.html');
+    await expect(page.locator('body')).toContainText('Lucas');
+    await page.click(`[data-marcar="${ID.lucas}"]`);
+    await expect.poll(() => banco.t.presencas.some((p) => p.atividade_id === ID.celula && p.membro_id === ID.lucas)).toBe(true);
+    await expect(page.locator(`[data-marcar="${ID.lucas}"]`)).toContainText('Veio');
+    await page.fill('#r-vis', '2');
+    await page.fill('#r-dec', '1');
+    await page.fill('#r-ofe', '35,00');
+    await page.click('#r-salvar');
+    await expect.poll(() => banco.t.celula_relatorios.length).toBe(1);
+    expect(banco.t.celula_relatorios[0]).toMatchObject({ atividade_id: ID.celula, visitantes: 2, decisoes: 1 });
+  });
+});

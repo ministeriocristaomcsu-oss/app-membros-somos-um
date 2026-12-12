@@ -214,9 +214,15 @@ $('#enviar').onclick = async () => {
   const erros = [];
   if (!parcial && v('nome').split(/\s+/).length < 2) erros.push('Escreva o nome completo.');
   if (!parcial && (digitos.length < 10 || digitos.length > 13)) erros.push('Confira o WhatsApp: DDD + número, por exemplo 41 99999-9999.');
+  // Mesmos limites do banco (nascimento desde 1900, casamento desde 1930, nunca no futuro): sem isso a pessoa via só "Não foi possível enviar"
+  const hojeIso = new Date().toLocaleDateString('en-CA');
   if (pede('nascimento') && !v('nascimento')) erros.push('Preencha a data de nascimento.');
-  else if (v('nascimento') && new Date(v('nascimento')) > new Date()) erros.push('A data de nascimento está no futuro.');
+  else if (v('nascimento') && v('nascimento') > hojeIso) erros.push('A data de nascimento está no futuro.');
+  else if (v('nascimento') && v('nascimento') < '1900-01-01') erros.push('Confira a data de nascimento: o ano parece errado.');
   if (parcial && pede('casamento') && !v('casamento')) erros.push('Preencha a data de casamento.');
+  const usaCasamento = parcial ? pede('casamento') : casado();
+  if (usaCasamento && v('casamento') > hojeIso) erros.push('A data de casamento está no futuro.');
+  else if (usaCasamento && v('casamento') && v('casamento') < '1930-01-01') erros.push('Confira a data de casamento: o ano parece errado.');
   if (pede('endereco') && v('cep').replace(/\D/g, '').length !== 8) erros.push('Confira o CEP (8 números).');
   if (pede('endereco') && (!v('endereco') || !v('numero') || !v('bairro') || !v('cidade') || v('uf').length !== 2)) erros.push('Preencha o endereço completo: rua, número, bairro, cidade e UF.');
   const cpf = v('cpf').replace(/\D/g, '');

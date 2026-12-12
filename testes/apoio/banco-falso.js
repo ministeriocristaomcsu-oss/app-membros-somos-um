@@ -1,0 +1,448 @@
+// Banco SIMULADO para os testes (nunca toca no Supabase de verdade).
+//
+// O navegador do teste roda o supabase-js de verdade; só que todo pedido para
+// https://kucctooazibqfzlmqsws.supabase.co é desviado para cá. Aqui imitamos:
+//   - a API REST (PostgREST): select / insert / update / upsert / delete com filtros e ordem
+//   - as funções (RPC) usadas pelas páginas públicas
+//   - login (Auth), fotos/comprovantes (Storage) e Edge Functions
+//   - as REGRAS DE PERMISSÃO (RLS) do banco real, por perfil (as mesmas de testes/banco-real/permissoes.sql)
+const crypto = require('crypto');
+const { dadosIniciais, PESSOAS } = require('./dados');
+
+const SUPABASE = 'https://kucctooazibqfzlmqsws.supabase.co';
+const uuid = () => crypto.randomUUID();
+const agoraIso = () => new Date().toISOString();
+const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const digitos = (t) => String(t || '').replace(/\D/g, '');
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+
+// Chave primária de cada tabela (o padrão é "id")
+const CHAVES = {
+  config_mensagens: ['tipo'], usuarios_autorizados: ['email'], eventos_inscricao: ['codigo'], membros_documentos: ['membro_id'],
+  atualizacoes_documentos: ['pedido_id'], resumo_destinatarios: ['email'], celula_membros: ['atividade_id', 'membro_id'],
+  resumos_enviados: ['dia'], celula_relatorios: ['id'],
+};
+// Valores padrão das colunas (iguais aos do banco real)
+const PADROES = {
+  membros: () => ({ telefone: '', email: '', estado_civil: 'solteiro', categoria: 'membro', situacao: 'ativo', batizado: false, foto: '', observacoes: '', token_link: uuid(), aceita_mensagens: true }),
+  visitantes: () => ({ telefone: '', email: '', bairro: '', como_conheceu: '', convidado_por: '', primeira_vez: true, pedido_oracao: '', quer_contato_pastor: false, aceita_mensagens: true, lgpd_consentimento: false, primeira_visita: hojeIso(), ultima_visita: hojeIso(), visitas: 1, situacao: 'novo', responsavel: '', observacoes: '', origem: 'qrcode', membro_id: null, aceitou_jesus: null }),
+  pedidos_oracao: () => ({ nome: '', telefone: '', sigilo: false, quer_contato: false, situacao: 'novo', observacoes: '' }),
+  atualizacoes_cadastrais: () => ({ email: '', situacao: 'pendente', membro_id: null, resolvido_em: null, foto: '', tipo: 'adulto', campos: '', pedido_para: null }),
+  inscricoes_evento: () => ({ telefone: '', acompanhantes: [], observacoes: '', pago: false, pago_em: null }),
+  comprovantes_evento: () => ({ telefone: '', situacao: 'novo', conferido_em: null }),
+  agenda: () => ({ hora: '', local: '', descricao: '', culto: false, publico: true, ativo: true, criado_por: '' }),
+  atividades: () => ({ tipo: 'culto', horario: '', lider: '', local: '', codigo: crypto.randomBytes(4).toString('hex'), ativa: true, lider_email: '' }),
+  usuarios_autorizados: () => ({ nome: '', administrador: false, tesoureiro: false, midia: false }),
+  presencas: () => ({ nome_informado: '', telefone_informado: '', origem: 'chamada', registrado_por: '', membro_id: null }),
+  celula_relatorios: () => ({ visitantes: 0, decisoes: 0, oferta: 0, observacoes: '', pedidos_oracao: '', enviado_por: '' }),
+  visitantes_contatos: () => ({ etapa: 'avulso', canal: 'whatsapp', nota: '' }),
+};
+
+// Regras (CHECK) do banco real nas tabelas que o público preenche: se o app deixar passar
+// um dado que o banco recusa, a pessoa veria só "Não foi possível enviar" (o teste pega isso).
+const hojeStr = () => hojeIso();
+const CHECKS = {
+  visitantes: (l) => l.nome?.length >= 2 && l.nome.length <= 120 && String(l.telefone).length <= 30 && String(l.bairro || '').length <= 80 && String(l.pedido_oracao || '').length <= 1000,
+  pedidos_oracao: (l) => String(l.nome).length <= 120 && String(l.telefone).length <= 20 && l.pedido?.length >= 3 && l.pedido.length <= 2000,
+  inscricoes_evento: (l) => l.nome?.length >= 2 && l.nome.length <= 120 && String(l.telefone).length <= 20 && Array.isArray(l.acompanhantes) && l.acompanhantes.length <= 20 && JSON.stringify(l.acompanhantes).length <= 4000,
+  comprovantes_evento: (l) => l.nome?.length >= 2 && l.nome.length <= 120 && String(l.telefone).length <= 20 && /^[a-z0-9-]{3,40}\/[0-9a-f-]{36}\.(jpg|pdf)$/.test(l.arquivo),
+  atualizacoes_cadastrais: (l) => l.nome?.length >= 3 && l.nome.length <= 120 && l.lgpd_consentimento === true
+    && ((l.pedido_para && l.telefone === '') || (String(l.telefone).length >= 10 && String(l.telefone).length <= 20))
+    && (!l.nascimento || (l.nascimento >= '1900-01-01' && l.nascimento <= hojeStr()))
+    && (!l.casamento || (l.casamento >= '1930-01-01' && l.casamento <= hojeStr()))
+    && (!l.foto || /^pedidos\/[0-9a-f-]{36}\.jpg$/.test(l.foto)) && (!l.sexo || ['masculino', 'feminino'].includes(l.sexo))
+    && (!l.estado_civil || ['solteiro', 'casado', 'divorciado', 'viuvo', 'uniao_estavel'].includes(l.estado_civil)) && String(l.uf || '').length <= 2,
+};
+
+class ErroBanco extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
+const negado = (tabela) => new ErroBanco(403, '42501', `new row violates row-level security policy for table "${tabela}"`);
+
+class BancoFalso {
+  constructor() {
+    this.t = dadosIniciais();
+    this.arquivos = {}; // storage: "bucket/caminho" -> true
+    this.chamadas = []; // registro de tudo o que o app pediu (para conferir nos testes)
+    this.falhas = []; // falhas forçadas: { quando: (req) => bool, status, corpo }
+    this.emailsEnviados = [];
+  }
+
+  // ---------- quem está usando ----------
+  ctx(token) {
+    const email = token ? (this.sessoes?.[token] || null) : null;
+    const u = email ? this.t.usuarios_autorizados.find((x) => x.email === email) : null;
+    const lider = (atividadeId) => !!email && this.t.atividades.some((a) => a.id === atividadeId && a.tipo === 'celula' && a.lider_email && a.lider_email.toLowerCase() === email);
+    return { email, anon: !email, autorizado: !!u && !u.midia, admin: !!u && u.administrador && !u.midia, tesoureiro: !!u && u.tesoureiro && !u.midia, midia: !!u && u.midia, lider };
+  }
+
+  // ---------- regras de permissão (espelho do RLS do banco real) ----------
+  pode(tabela, op, linha, c) {
+    const aut = c.autorizado;
+    switch (tabela) {
+      case 'membros':
+        if (aut) return true;
+        return op === 'select' && this.t.celula_membros.some((cm) => cm.membro_id === linha.id && c.lider(cm.atividade_id));
+      case 'membros_documentos': case 'atualizacoes_documentos':
+        if (tabela === 'atualizacoes_documentos' && op === 'insert') return true;
+        return c.admin;
+      case 'atualizacoes_cadastrais':
+        if (op === 'insert' && linha.situacao === 'pendente' && linha.membro_id == null && linha.resolvido_em == null) return true;
+        return aut;
+      case 'visitantes':
+        if (op === 'insert' && linha.situacao === 'novo' && linha.membro_id == null && linha.responsavel === '' && linha.observacoes === '' && linha.visitas === 1 && linha.origem === 'qrcode') return true;
+        return aut;
+      case 'pedidos_oracao':
+        if (op === 'insert' && linha.situacao === 'novo' && linha.observacoes === '') return true;
+        return aut;
+      case 'inscricoes_evento':
+        if (op === 'insert' && this.inscricaoAberta(linha.evento) && linha.observacoes === '' && !linha.pago && linha.pago_em == null) return true;
+        return aut;
+      case 'comprovantes_evento':
+        if (op === 'insert' && linha.situacao === 'novo' && linha.conferido_em == null && String(linha.arquivo).split('/')[0] === linha.evento && this.t.eventos_inscricao.some((e) => e.codigo === linha.evento)) return true;
+        return aut;
+      case 'eventos_inscricao': return op === 'select' || aut;
+      case 'tesouraria_lancamentos': case 'tesouraria_contas_fixas': return c.tesoureiro;
+      case 'resumo_destinatarios': return c.admin;
+      case 'resumos_enviados': return op === 'select' && aut;
+      case 'agenda': return aut || c.midia;
+      case 'atividades': return aut || (op === 'select' && linha.tipo === 'celula' && !!linha.lider_email && linha.lider_email.toLowerCase() === c.email);
+      case 'presencas': case 'celula_membros': case 'celula_relatorios': return aut || c.lider(linha.atividade_id);
+      case 'usuarios_autorizados':
+        if (op === 'select') return aut || linha.email === c.email;
+        if (op === 'delete') return c.admin && linha.email !== c.email;
+        return c.admin;
+      default: return aut; // demais tabelas: só quem tem acesso liberado (e não é mídia)
+    }
+  }
+
+  inscricaoAberta(codigo) { return this.t.eventos_inscricao.some((e) => e.codigo === codigo && e.ativo && new Date(e.prazo) > new Date()); }
+
+  linhas(tabela) {
+    if (tabela === 'presencas_resumo') {
+      const g = {};
+      for (const p of this.t.presencas) { const k = p.atividade_id + '|' + p.data; g[k] = g[k] || { atividade_id: p.atividade_id, data: p.data, total: 0, pelo_qr: 0, sem_cadastro: 0 }; g[k].total++; if (p.origem === 'qrcode') g[k].pelo_qr++; if (!p.membro_id) g[k].sem_cadastro++; }
+      return Object.values(g);
+    }
+    if (tabela === 'ultima_presenca') {
+      const g = {};
+      for (const p of this.t.presencas.filter((x) => x.membro_id)) { const x = g[p.membro_id] = g[p.membro_id] || { membro_id: p.membro_id, ultima: p.data, primeira: p.data, vezes: 0 }; x.vezes++; if (p.data > x.ultima) x.ultima = p.data; if (p.data < x.primeira) x.primeira = p.data; }
+      return Object.values(g);
+    }
+    if (!this.t[tabela]) throw new ErroBanco(404, '42P01', `relation "public.${tabela}" does not exist`);
+    return this.t[tabela];
+  }
+
+  // ---------- filtros do PostgREST ----------
+  static valor(v) { if (v === 'null') return null; if (v === 'true') return true; if (v === 'false') return false; return v; }
+  static lista(v) { return v.replace(/^\(|\)$/g, '').match(/("([^"\\]|\\.)*"|[^,]+)/g)?.map((x) => x.replace(/^"|"$/g, '')) || []; }
+  static compara(a, b) { if (a == null && b == null) return 0; if (a == null) return 1; if (b == null) return -1; if (typeof a === 'number' || typeof b === 'number') return Number(a) - Number(b); return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0; }
+  static testa(linha, col, expr) {
+    let neg = false;
+    if (expr.startsWith('not.')) { neg = true; expr = expr.slice(4); }
+    const i = expr.indexOf('.'); const op = expr.slice(0, i); const v = expr.slice(i + 1);
+    const a = linha[col];
+    let r;
+    switch (op) {
+      case 'eq': r = v === 'true' || v === 'false' ? a === (v === 'true') : String(a) === v && a != null; break;
+      case 'neq': r = String(a) !== v; break;
+      case 'gt': r = a != null && BancoFalso.compara(a, isNaN(v) ? v : Number(v)) > 0; break;
+      case 'gte': r = a != null && BancoFalso.compara(a, isNaN(v) ? v : Number(v)) >= 0; break;
+      case 'lt': r = a != null && BancoFalso.compara(a, isNaN(v) ? v : Number(v)) < 0; break;
+      case 'lte': r = a != null && BancoFalso.compara(a, isNaN(v) ? v : Number(v)) <= 0; break;
+      case 'is': r = v === 'null' ? a == null : a === BancoFalso.valor(v); break;
+      case 'in': r = BancoFalso.lista(v).includes(String(a)); break;
+      case 'like': case 'ilike': {
+        const re = new RegExp('^' + v.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[*%]/g, '.*') + '$', op === 'ilike' ? 'i' : '');
+        r = a != null && re.test(String(a)); break;
+      }
+      case 'cs': {
+        const alvo = v.startsWith('{') && !v.startsWith('{"') && !v.includes(':') ? BancoFalso.lista(v.replace(/^\{|\}$/g, '')) : JSON.parse(v);
+        if (Array.isArray(alvo)) r = Array.isArray(a) && alvo.every((x) => a.includes(x));
+        else r = a && Object.entries(alvo).every(([k, x]) => JSON.stringify(a[k]) === JSON.stringify(x));
+        break;
+      }
+      default: throw new ErroBanco(400, 'PGRST100', `operador não suportado no banco simulado: ${op}`);
+    }
+    return neg ? !r : r;
+  }
+  static filtra(linhas, params) {
+    let out = linhas;
+    for (const [k, v] of params) {
+      if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue;
+      if (k === 'or') {
+        const partes = v.replace(/^\(|\)$/g, '').split(',');
+        out = out.filter((l) => partes.some((p) => { const [c, ...resto] = p.split('.'); return BancoFalso.testa(l, c, resto.join('.')); }));
+        continue;
+      }
+      out = out.filter((l) => BancoFalso.testa(l, k, v));
+    }
+    return out;
+  }
+  static ordena(linhas, ordem) {
+    if (!ordem) return linhas;
+    const regras = ordem.split(',').map((o) => { const [c, dir = 'asc', nulos] = o.split('.'); return { c, dir, nulos }; });
+    return [...linhas].sort((a, b) => {
+      for (const { c, dir } of regras) { const x = BancoFalso.compara(a[c], b[c]) * (dir === 'desc' ? -1 : 1); if (x) return x; }
+      return 0;
+    });
+  }
+  static colunas(linhas, select) {
+    if (!select || select === '*') return linhas.map((l) => ({ ...l }));
+    const cols = select.split(',').map((s) => s.trim());
+    return linhas.map((l) => Object.fromEntries(cols.map((c) => [c, l[c] ?? null])));
+  }
+
+  // ---------- REST ----------
+  rest(metodo, tabela, params, corpo, cab, c) {
+    const prefer = cab['prefer'] || '';
+    const umSo = (cab['accept'] || '').includes('vnd.pgrst.object');
+    const devolve = prefer.includes('return=representation');
+    let resultado;
+    if (metodo === 'GET' || metodo === 'HEAD') {
+      const todas = this.linhas(tabela).filter((l) => this.pode(tabela, 'select', l, c));
+      let r = BancoFalso.ordena(BancoFalso.filtra(todas, params), params.get('order'));
+      const total = r.length;
+      const off = Number(params.get('offset') || 0); if (params.get('limit')) r = r.slice(off, off + Number(params.get('limit')));
+      resultado = { linhas: BancoFalso.colunas(r, params.get('select')), total };
+    } else if (metodo === 'POST') {
+      const lista = Array.isArray(corpo) ? corpo : [corpo];
+      const upsert = prefer.includes('resolution=merge-duplicates');
+      const chave = params.get('on_conflict') ? params.get('on_conflict').split(',') : (CHAVES[tabela] || ['id']);
+      const novas = [];
+      for (const bruto of lista) {
+        const linha = { ...(PADROES[tabela] ? PADROES[tabela]() : {}), ...(chave.length === 1 && chave[0] === 'id' && !bruto.id ? { id: uuid() } : {}), criado_em: agoraIso(), ...bruto };
+        if (tabela === 'membros' && !linha.foto) throw new ErroBanco(400, 'P0001', 'FOTO_OBRIGATORIA: todo cadastro precisa de foto');
+        const tabelaArr = this.linhas(tabela);
+        const existente = tabelaArr.find((l) => chave.every((k) => String(l[k]) === String(linha[k])));
+        if (existente && !upsert) throw new ErroBanco(409, '23505', `duplicate key value violates unique constraint "${tabela}_pkey"`);
+        if (existente) {
+          if (!this.pode(tabela, 'update', existente, c)) throw negado(tabela);
+          Object.assign(existente, bruto); novas.push(existente);
+        } else {
+          if (!this.pode(tabela, 'insert', linha, c)) throw negado(tabela);
+          if (CHECKS[tabela] && !CHECKS[tabela](linha)) throw new ErroBanco(400, '23514', `new row for relation "${tabela}" violates check constraint`);
+          // gatilho do banco real: visitante repetido (mesmo WhatsApp) não duplica, só soma a visita
+          if (tabela === 'visitantes' && digitos(linha.telefone).length >= 10) {
+            const ja = tabelaArr.find((v) => digitos(v.telefone).slice(-10) === digitos(linha.telefone).slice(-10));
+            if (ja) { ja.visitas += ja.ultima_visita < linha.ultima_visita ? 1 : 0; ja.ultima_visita = linha.ultima_visita; if (linha.pedido_oracao) ja.pedido_oracao = (ja.pedido_oracao + '\n' + linha.pedido_oracao).trim(); continue; }
+          }
+          tabelaArr.push(linha); novas.push(linha);
+        }
+      }
+      resultado = { linhas: devolve ? novas.map((l) => ({ ...l })) : [], total: novas.length, status: 201 };
+    } else if (metodo === 'PATCH') {
+      const alvo = BancoFalso.filtra(this.linhas(tabela), params).filter((l) => this.pode(tabela, 'select', l, c) && this.pode(tabela, 'update', l, c));
+      for (const l of alvo) {
+        if (tabela === 'membros' && l.foto && corpo.foto === '') throw new ErroBanco(400, 'P0001', 'FOTO_OBRIGATORIA: não é possível remover a foto sem colocar outra');
+        const depois = { ...l, ...corpo };
+        if (!this.pode(tabela, 'update', depois, c)) throw negado(tabela);
+        Object.assign(l, corpo);
+      }
+      resultado = { linhas: devolve ? alvo.map((l) => ({ ...l })) : [], total: alvo.length };
+    } else if (metodo === 'DELETE') {
+      const arr = this.linhas(tabela);
+      const alvo = BancoFalso.filtra(arr, params).filter((l) => this.pode(tabela, 'select', l, c) && this.pode(tabela, 'delete', l, c));
+      this.t[tabela] = arr.filter((l) => !alvo.includes(l));
+      resultado = { linhas: devolve ? alvo : [], total: alvo.length };
+    }
+    if (devolve || metodo === 'GET') {
+      if (umSo) {
+        if (resultado.linhas.length !== 1) throw new ErroBanco(406, 'PGRST116', 'JSON object requested, multiple (or no) rows returned');
+        return { status: 200, corpo: resultado.linhas[0], total: resultado.total };
+      }
+      return { status: resultado.status || 200, corpo: resultado.linhas, total: resultado.total };
+    }
+    return { status: resultado.status || 204, corpo: null, total: resultado.total };
+  }
+
+  // ---------- funções (RPC), iguais às do banco real ----------
+  rpc(nome, a, c) {
+    const hoje = hojeIso();
+    const atividadeHoje = (cod) => this.t.atividades.find((x) => x.codigo === cod && x.ativa && (x.dia_semana == null || new Date().getDay() === x.dia_semana));
+    switch (nome) {
+      case 'agenda_publica': {
+        const ontem = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+        const itens = this.t.agenda.filter((x) => x.ativo && x.publico && (x.tipo === 'fixo' || (x.data_fim || x.data) >= ontem))
+          .map(({ id, tipo, titulo, data, data_fim, dia_semana, semana_do_mes, hora, local, descricao, culto }) => ({ id, tipo, titulo, data, data_fim: data_fim ?? null, dia_semana: dia_semana ?? null, semana_do_mes: semana_do_mes ?? null, hora, local, descricao, culto }));
+        const cultos = this.t.cultos.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.data.date || '') && x.data.date >= ontem).map((x) => ({ data: x.data.date, hora: x.data.hora, nome: x.data.nome }));
+        return { itens, cultos };
+      }
+      case 'inscricao_aberta': return this.inscricaoAberta(a.p_evento);
+      case 'presenca_atividade': {
+        const x = this.t.atividades.find((y) => y.codigo === a.p_codigo && y.ativa);
+        return x ? [{ nome: x.nome, tipo: x.tipo, dia_semana: x.dia_semana ?? null, horario: x.horario, hoje_ok: x.dia_semana == null || new Date().getDay() === x.dia_semana }] : [];
+      }
+      case 'presenca_familia': return this.familia(a.p_codigo, a.p_telefone).map(({ pos, nome: n, titular }) => ({ pos, nome: n, titular }));
+      case 'presenca_registrar': {
+        const at = this.t.atividades.find((y) => y.codigo === a.p_codigo && y.ativa);
+        if (!at) return { ok: false, motivo: 'codigo' };
+        if (at.dia_semana != null && new Date().getDay() !== at.dia_semana) return { ok: false, motivo: 'dia' };
+        const tel = digitos(a.p_telefone).slice(0, 15);
+        if ((a.p_pos || []).length) {
+          const fam = this.familia(a.p_codigo, a.p_telefone).filter((f) => a.p_pos.includes(f.pos));
+          if (!fam.length) return { ok: false, motivo: 'pessoa' };
+          for (const f of fam) if (!this.t.presencas.some((p) => p.atividade_id === at.id && p.data === hoje && p.membro_id === f.id)) this.t.presencas.push({ ...PADROES.presencas(), id: uuid(), atividade_id: at.id, data: hoje, membro_id: f.id, telefone_informado: tel, origem: 'qrcode', criado_em: agoraIso() });
+          return { ok: true, atividade: at.nome, nomes: fam.map((f) => f.nome) };
+        }
+        if (String(a.p_nome || '').trim().length < 3 || tel.length < 10) return { ok: false, motivo: 'nome' };
+        if (!this.t.presencas.some((p) => p.atividade_id === at.id && p.data === hoje && !p.membro_id && p.telefone_informado === tel)) this.t.presencas.push({ ...PADROES.presencas(), id: uuid(), atividade_id: at.id, data: hoje, nome_informado: a.p_nome.trim().slice(0, 80), telefone_informado: tel, origem: 'qrcode', criado_em: agoraIso() });
+        return { ok: true, atividade: at.nome, nomes: [a.p_nome.trim().split(' ')[0]], sem_cadastro: true };
+      }
+      case 'minha_somos_um': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const v = this.t.voluntarios.find((x) => x.data.membro_id === m.id && x.data.ativo !== false);
+        const nomes = v ? [v.data.nome, ...(v.data.apelidos || [])].map(norm) : [];
+        const escalas = [];
+        if (v) for (const cu of this.t.cultos) for (const [f, ns] of Object.entries(cu.data.assign || {})) for (const n of ns) if (nomes.includes(norm(n)) && cu.data.date >= hoje) escalas.push({ data: cu.data.date, culto: cu.data.nome, hora: cu.data.hora, funcao: f });
+        const falta = [];
+        if (!m.nascimento) falta.push('nascimento');
+        if (['casado', 'uniao_estavel'].includes(m.estado_civil) && !m.casamento) falta.push('casamento');
+        if (!m.endereco || !m.numero) falta.push('endereco');
+        if (!m.foto) falta.push('foto');
+        if (m.autoriza_imagem_publica == null) falta.push('imagem');
+        if (!m.email) falta.push('email');
+        return { nome: m.nome.trim(), aniversario: m.nascimento ? m.nascimento.slice(8, 10) + '/' + m.nascimento.slice(5, 7) : null, voluntario: !!v, escalas, falta };
+      }
+      case 'celula_buscar_membro': {
+        if (c.anon) throw new ErroBanco(401, '42501', 'permission denied for function celula_buscar_membro');
+        if (!(c.lider(a.p_atividade) || c.autorizado) || String(a.p_nome || '').trim().length < 3) return [];
+        return this.t.membros.filter((m) => m.situacao === 'ativo' && norm(m.nome).includes(norm(a.p_nome))).sort((x, y) => x.nome.localeCompare(y.nome)).slice(0, 15).map((m) => ({ id: m.id, nome: m.nome }));
+      }
+      case 'usuario_autorizado': case 'usuario_administrador': case 'usuario_lider_celula':
+        if (c.anon) throw new ErroBanco(401, '42501', `permission denied for function ${nome}`);
+        return nome === 'usuario_autorizado' ? c.autorizado : nome === 'usuario_administrador' ? c.admin : c.lider(a.p_atividade);
+      default: throw new ErroBanco(404, 'PGRST202', `Could not find the function public.${nome}`);
+    }
+  }
+  familia(codigo, telefone) {
+    const tel = digitos(telefone).slice(-8);
+    const at = this.t.atividades.find((x) => x.codigo === codigo && x.ativa && (x.dia_semana == null || new Date().getDay() === x.dia_semana));
+    if (tel.length < 8 || !at) return [];
+    const ativos = this.t.membros.filter((m) => m.situacao === 'ativo');
+    const tit = ativos.filter((m) => digitos(m.telefone).slice(-8) === tel).map((m) => m.id);
+    const menor = (m) => !m.telefone || (m.nascimento && (Date.now() - new Date(m.nascimento)) / 31557600000 < 18);
+    const fam = ativos.filter((m) => tit.includes(m.id) || ((tit.includes(m.pai_id) || tit.includes(m.mae_id) || digitos(m.responsavel_telefone).slice(-8) === tel) && menor(m)));
+    fam.sort((x, y) => (tit.includes(y.id) - tit.includes(x.id)) || String(x.nascimento || '').localeCompare(String(y.nascimento || '')));
+    return fam.map((m, i) => ({ pos: i + 1, id: m.id, nome: m.nome.trim().split(' ')[0], titular: tit.includes(m.id) }));
+  }
+
+  // ---------- Auth ----------
+  sessao(email) {
+    this.sessoes = this.sessoes || {};
+    const p = PESSOAS[email];
+    const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: p.id, email, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.assinatura-de-teste`;
+    this.sessoes[token] = email;
+    return { access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'refresh-' + email, user: this.usuario(email) };
+  }
+  usuario(email) { return { id: PESSOAS[email].id, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: { provider: 'email' }, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }; }
+  auth(metodo, caminho, params, corpo, token) {
+    if (caminho === 'token') {
+      const tipo = params.get('grant_type');
+      if (tipo === 'password') {
+        const p = PESSOAS[String(corpo.email || '').toLowerCase()];
+        if (!p || p.senha !== corpo.password) return { status: 400, corpo: { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' } };
+        if (p.naoConfirmado) return { status: 400, corpo: { code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' } };
+        return { status: 200, corpo: this.sessao(corpo.email.toLowerCase()) };
+      }
+      if (tipo === 'refresh_token') {
+        const email = String(corpo.refresh_token || '').replace(/^refresh-/, '');
+        if (!PESSOAS[email] || this.sessaoExpirada) return { status: 400, corpo: { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' } };
+        return { status: 200, corpo: this.sessao(email) };
+      }
+    }
+    if (caminho === 'user' && metodo === 'GET') {
+      const email = this.sessoes?.[token];
+      return email && !this.sessaoExpirada ? { status: 200, corpo: this.usuario(email) } : { status: 401, corpo: { code: 401, error_code: 'bad_jwt', msg: 'invalid JWT' } };
+    }
+    if (caminho === 'user' && metodo === 'PUT') { const email = this.sessoes?.[token]; return { status: 200, corpo: this.usuario(email) }; }
+    if (caminho === 'logout') { if (this.sessoes) delete this.sessoes[token]; return { status: 204, corpo: null }; }
+    if (caminho === 'signup') {
+      if (PESSOAS[String(corpo.email).toLowerCase()]) return { status: 422, corpo: { code: 422, error_code: 'user_already_exists', msg: 'User already registered' } };
+      this.emailsEnviados.push({ tipo: 'confirmacao', para: corpo.email });
+      return { status: 200, corpo: { id: uuid(), email: corpo.email, aud: 'authenticated', role: '', confirmation_sent_at: agoraIso(), identities: [{}] } };
+    }
+    if (caminho === 'recover') { this.emailsEnviados.push({ tipo: 'senha', para: corpo.email }); return { status: 200, corpo: {} }; }
+    return { status: 404, corpo: { msg: 'não simulado: ' + caminho } };
+  }
+
+  // ---------- Storage ----------
+  storage(metodo, caminho, corpo, c) {
+    const partes = caminho.split('/');
+    if (partes[0] === 'object' && partes[1] === 'sign') {
+      const bucket = partes[2];
+      const ok = (p) => c.autorizado && (bucket === 'fotos-membros' || bucket === 'comprovantes');
+      if (partes.length === 3) return { status: 200, corpo: (corpo.paths || []).map((p) => ({ path: p, signedURL: ok(p) ? `/object/sign/${bucket}/${p}?token=t` : null, error: ok(p) ? null : 'not found' })) };
+      const p = partes.slice(3).join('/');
+      return ok(p) ? { status: 200, corpo: { signedURL: `/object/sign/${bucket}/${p}?token=t` } } : { status: 400, corpo: { statusCode: '404', error: 'not_found', message: 'Object not found' } };
+    }
+    if (partes[0] === 'object' && metodo === 'GET') return { status: 200, imagem: true };
+    if (partes[0] === 'object' && metodo === 'POST') {
+      const bucket = partes[1]; const p = partes.slice(2).join('/');
+      const permitido = c.autorizado || (bucket === 'fotos-membros' && /^pedidos\/[0-9a-f-]{36}\.jpg$/.test(p)) || (bucket === 'comprovantes' && /^[a-z0-9-]{3,40}\/[0-9a-f-]{36}\.(jpg|pdf)$/.test(p));
+      if (!permitido) return { status: 400, corpo: { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' } };
+      this.arquivos[bucket + '/' + p] = true;
+      return { status: 200, corpo: { Key: `${bucket}/${p}`, Id: uuid() } };
+    }
+    if (partes[0] === 'object' && metodo === 'DELETE') {
+      const bucket = partes[1];
+      (corpo?.prefixes || []).forEach((p) => { if (c.autorizado) delete this.arquivos[bucket + '/' + p]; });
+      return { status: 200, corpo: [] };
+    }
+    return { status: 404, corpo: { message: 'não simulado' } };
+  }
+
+  // ---------- ligação com o navegador (Playwright) ----------
+  async ligar(page) {
+    // Nada sai para a internet: CEP, fontes e mapas são respondidos aqui
+    await page.route(/viacep\.com\.br/, (r) => r.fulfill({ json: { cep: '82000-000', logradouro: 'Rua das Oliveiras', bairro: 'Bacacheri', localidade: 'Curitiba', uf: 'PR' } }));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+    await page.route(SUPABASE + '/**', (route) => this.atender(route));
+  }
+
+  async atender(route) {
+    const req = route.request();
+    const url = new URL(req.url());
+    const cab = req.headers();
+    const token = (cab['authorization'] || '').replace(/^Bearer /, '');
+    let corpo = null;
+    try { corpo = req.postDataJSON(); } catch (e) { corpo = req.postData(); }
+    const registro = { metodo: req.method(), caminho: url.pathname, params: Object.fromEntries(url.searchParams), corpo };
+    this.chamadas.push(registro);
+    const falha = this.falhas.find((f) => f.quando(registro));
+    if (falha) {
+      if (falha.abortar) return route.abort('internetdisconnected');
+      return route.fulfill({ status: falha.status || 500, json: falha.corpo || { code: 'XX000', message: 'erro simulado' } });
+    }
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204 });
+    const c = this.ctx(this.sessaoExpirada ? null : token); if (process.env.DEBUG_BANCO) console.log("[ctx]", url.pathname, token.slice(0, 20), c.email);
+    try {
+      const [, servico, , ...resto] = url.pathname.split('/');
+      const caminho = resto.join('/');
+      let r;
+      if (servico === 'rest') {
+        if (resto[0] === 'rpc') {
+          const res = this.rpc(resto[1], corpo || {}, c);
+          const umSo = (cab['accept'] || '').includes('vnd.pgrst.object');
+          r = { status: 200, corpo: umSo && Array.isArray(res) ? res[0] : res };
+        } else r = this.rest(req.method(), resto[0], url.searchParams, corpo, cab, c);
+      } else if (servico === 'auth') r = this.auth(req.method(), caminho, url.searchParams, corpo || {}, token);
+      else if (servico === 'storage') {
+        r = this.storage(req.method(), caminho, corpo, c);
+        if (r.imagem) return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+      } else if (servico === 'functions') r = { status: 200, corpo: { ok: true } };
+      else r = { status: 404, corpo: { message: 'não simulado' } };
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+      if (r.total != null) headers['Content-Range'] = `0-${Math.max(0, r.total - 1)}/${r.total}`;
+      return route.fulfill({ status: r.status, headers, body: r.corpo == null ? '' : JSON.stringify(r.corpo) });
+    } catch (e) {
+      if (!(e instanceof ErroBanco)) { console.error('[banco simulado]', e); return route.fulfill({ status: 500, json: { code: 'XX000', message: String(e.message) } }); }
+      return route.fulfill({ status: e.status, json: { code: e.code, message: e.message, details: null, hint: null } });
+    }
+  }
+
+  // Atalhos para os testes
+  gravacoes(tabela, metodo) { return this.chamadas.filter((x) => x.caminho === `/rest/v1/${tabela}` && (!metodo || x.metodo === metodo)); }
+}
+
+module.exports = { BancoFalso, SUPABASE, hojeIso };
