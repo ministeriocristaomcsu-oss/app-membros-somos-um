@@ -24,11 +24,14 @@ function expandirAgenda(itens, cultos, inicio, dias) {
   const fim = new Date(inicio); fim.setDate(fim.getDate() + dias);
   const lista = [];
   const diasComCulto = new Set();
+  // Dias que já têm um evento marcado como culto na Agenda (ex.: "Montar a escala do mês"): o culto da escala não se repete
+  const diasEventoCulto = new Set((itens || []).filter((it) => it.ativo !== false && it.tipo === 'evento' && it.culto && it.data).map((it) => agIso(agDia(it.data))));
   for (const c of cultos || []) {
     if (!c.data) continue;
     const d = agDia(c.data);
     if (d < inicio || d >= fim) continue;
     diasComCulto.add(agIso(d));
+    if (diasEventoCulto.has(agIso(d))) continue;
     lista.push({ data: d, hora: c.hora || '', titulo: c.nome || 'Culto', local: '', descricao: '', origem: 'escala' });
   }
   // Evento com data marcado como culto (ex.: Cantata de Natal num domingo) também substitui o culto fixo do dia
