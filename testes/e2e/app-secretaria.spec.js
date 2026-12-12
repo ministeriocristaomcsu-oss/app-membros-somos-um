@@ -110,7 +110,8 @@ test.describe('Visitantes', () => {
     const links = await abertos(page);
     expect(links.at(-1)).toContain('phone=5541911110010');
     await expect.poll(() => banco.t.visitantes_contatos.filter((c) => c.visitante_id === ID.visNovo).length).toBe(1);
-    expect(banco.t.visitantes.find((v) => v.id === ID.visNovo).situacao).toBe('acompanhando');
+    // o app grava o contato e só depois muda a situação: espera as duas coisas
+    await expect.poll(() => banco.t.visitantes.find((v) => v.id === ID.visNovo).situacao).toBe('acompanhando');
   });
 });
 
