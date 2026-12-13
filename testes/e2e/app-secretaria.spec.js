@@ -178,6 +178,25 @@ test.describe('Inscrições', () => {
     await page.click('#ins-encerrar');
     await expect.poll(() => banco.t.eventos_inscricao.find((e) => e.codigo === 'jantar-teste').ativo).toBe(false);
   });
+  test('muda quem vai junto depois da inscrição e recalcula o valor @celular', async ({ page, banco, entrarComo }) => {
+    const i = banco.t.inscricoes_evento[0]; i.pago = true; i.pago_em = new Date().toISOString();
+    await abrirApp(page, entrarComo);
+    await page.evaluate(() => { EVENTOS_VALORES['jantar-teste'] = { faixas: [[3, 30], [Infinity, 50]], textos: [] }; });
+    await aba(page, 'inscricoes');
+    const card = page.locator(`[data-ins="${i.id}"]`);
+    await expect(card).toContainText('2 pessoas · R$ 30,00');
+    await card.locator('[data-ins-mais]').click();
+    await expect(card.locator('.ins-p-adultos')).toHaveValue('Maria Teste da Silva');
+    await card.locator('.ins-p-adultos').fill('Maria Teste da Silva\nconvidado');
+    await card.locator('.ins-p-criancas').fill('Pedro\nAna');
+    await expect(card.locator('.ins-p-resumo')).toContainText('Total: 5 pessoas · R$ 50,00 (antes: 2 · R$ 30,00) · falta pagar R$ 20,00');
+    page.once('dialog', (d) => d.accept()); // já pagou a diferença
+    await card.locator('[data-ins-pessoas]').click();
+    await expect.poll(() => banco.t.inscricoes_evento[0].acompanhantes.length).toBe(4);
+    expect(banco.t.inscricoes_evento[0].acompanhantes.filter((a) => a.crianca).map((a) => a.nome)).toEqual(['Pedro', 'Ana']);
+    expect(banco.t.inscricoes_evento[0].pago).toBe(true);
+    await expect(page.locator(`[data-ins="${i.id}"]`)).toContainText('5 pessoas · R$ 50,00');
+  });
 });
 
 test.describe('Agenda', () => {

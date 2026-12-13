@@ -250,6 +250,7 @@ function renderInscricoes() {
       i.telefone = tel; renderInscricoes(); toast(tel ? 'WhatsApp salvo.' : 'WhatsApp apagado.');
     };
     card.querySelector('[data-ins-mais]').onclick = () => { ins.aberto = ins.aberto === i.id ? null : i.id; renderInscricoes(); };
+    if (card.querySelector('[data-ins-pessoas]')) insLigarPessoas(card, i);
     const sv = card.querySelector('[data-ins-salvar]');
     if (sv) sv.onclick = async () => {
       const campos = { observacoes: card.querySelector('.ins-obs').value.trim().slice(0, 500) };
@@ -372,6 +373,47 @@ async function insLigarMembro(i, m) {
   toast(telefoneWa(tel) ? `✅ Ligado a ${m.nome}, com WhatsApp.` : `✅ Ligado a ${m.nome} (o cadastro não tem WhatsApp).`);
 }
 
+// Mudar quem vai junto depois de feita a inscrição (ex.: a família resolveu trazer mais gente). O valor é recalculado pela regra do evento.
+const insLinhasNomes = (el) => (el.value || '').split(/\n|,/).map((t) => t.trim()).filter(Boolean).map((t) => t.slice(0, 80));
+function insFormPessoas(i) {
+  const acomp = i.acompanhantes || [];
+  const nomes = (cr) => esc(acomp.filter((a) => !!a.crianca === cr).map((a) => a.nome).join('\n'));
+  return `<div class="ins-pessoas" style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px">
+    <div class="nome" style="font-size:15px">👨‍👩‍👧 Quem vai junto com ${esc(i.nome.split(' ')[0])}</div>
+    <p class="dica" style="margin:4px 0 0">Um nome por linha. Não sabe o nome? Escreva "convidado".</p>
+    <label>Adultos que vão junto</label><textarea class="ins-p-adultos" style="min-height:60px">${nomes(false)}</textarea>
+    <label>Crianças que vão junto</label><textarea class="ins-p-criancas" style="min-height:60px">${nomes(true)}</textarea>
+    <p class="dica ins-p-resumo" style="margin:6px 0 0;font-weight:600"></p>
+    <div class="acoes"><button class="btn btn-pri" data-ins-pessoas style="width:100%">Salvar pessoas</button></div>
+  </div>`;
+}
+function insLigarPessoas(card, i) {
+  const ad = card.querySelector('.ins-p-adultos'), cr = card.querySelector('.ins-p-criancas'), rs = card.querySelector('.ins-p-resumo');
+  const antes = insPessoas(i), vAntes = eventoValor(i.evento, antes);
+  const novos = () => [...insLinhasNomes(ad).map((n) => ({ nome: n, crianca: false })), ...insLinhasNomes(cr).map((n) => ({ nome: n, crianca: true }))];
+  const resumo = () => {
+    const n = 1 + novos().length, v = eventoValor(i.evento, n);
+    let t = `Total: ${n} ${n === 1 ? 'pessoa' : 'pessoas'}${v ? ' · ' + reais(v) : ''}`;
+    if (n !== antes) t += ` (antes: ${antes}${vAntes ? ' · ' + reais(vAntes) : ''})`;
+    if (i.pago && v && vAntes && v > vAntes) t += ` · falta pagar ${reais(v - vAntes)}`;
+    rs.textContent = t;
+  };
+  ad.oninput = cr.oninput = resumo; resumo();
+  card.querySelector('[data-ins-pessoas]').onclick = async () => {
+    const acompanhantes = novos();
+    if (acompanhantes.length > 20) return toast('No máximo 20 acompanhantes por inscrição.');
+    const n = 1 + acompanhantes.length, v = eventoValor(i.evento, n);
+    let manterPago = true;
+    if (i.pago && v && vAntes && v > vAntes) manterPago = confirm(`O valor passa de ${reais(vAntes)} para ${reais(v)} (diferença de ${reais(v - vAntes)}).\n\nOK = já pagou a diferença (continua como pago)\nCancelar = ainda falta pagar (fica como não pago)`);
+    const campos = { acompanhantes };
+    if (!manterPago) Object.assign(campos, { pago: false, pago_em: null });
+    const { error } = await sb.from('inscricoes_evento').update(campos).eq('id', i.id);
+    if (error) return toast('Não consegui salvar: ' + error.message);
+    Object.assign(i, campos); renderInscricoes();
+    toast(`✅ ${i.nome}: agora ${n} ${n === 1 ? 'pessoa' : 'pessoas'}${v ? ' · ' + reais(v) : ''}.`);
+  };
+}
+
 function insCard(i, num, porTel) {
   const tel = telefoneWa(i.telefone);
   const acomp = i.acompanhantes || [];
@@ -395,6 +437,7 @@ function insCard(i, num, porTel) {
       <button class="btn btn-sec" data-ins-mais>${aberto ? 'Fechar' : 'Mais'}</button>
     </div>
     ${aberto ? `${tel || !cobrar ? `<label>WhatsApp</label><div style="display:flex;gap:6px"><input class="ins-tel" inputmode="tel" maxlength="20" value="${esc(i.telefone)}" style="flex:1;min-width:0"><button class="btn btn-sec" data-ins-tel style="flex:none">Salvar</button></div>` : ''}
+      ${insFormPessoas(i)}
       <label>Anotação da equipe</label><textarea class="ins-obs" style="min-height:60px" maxlength="500">${esc(i.observacoes)}</textarea>
       <div class="acoes"><button class="btn btn-sec" data-ins-salvar>Salvar anotação</button><button class="btn btn-perigo" data-ins-excluir>Excluir inscrição</button></div>` : ''}
   </div>`;
