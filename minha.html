@@ -80,6 +80,27 @@
   .inst-btn { display: block; width: 100%; margin-top: 12px; background: var(--red); color: #fff; border: 0; border-radius: 10px; padding: 13px; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; text-align: center; text-decoration: none; }
   .inst-depois { display: block; margin: 10px auto 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
   #dica-salvar a { color: var(--red); font-weight: 600; }
+  /* Novidades de 13/12/2026: caminhada, célula, inscrições, família, oração, presença, convite */
+  .bt { display: inline-block; margin: 10px 6px 0 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--green); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; text-decoration: none; cursor: pointer; }
+  .bt.r { background: var(--red); color: #fff; border-color: transparent; }
+  .bt[disabled] { opacity: .6; cursor: default; }
+  .feito { display: block; margin-top: 10px; color: var(--green); font-weight: 600; font-size: 14px; }
+  .lin { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .lin:first-child { border-top: 0; padding-top: 0; }
+  .tag { flex: none; font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  .tag.ok { background: var(--green-soft); color: var(--green); }
+  .tag.esp { background: #FFF1C9; color: #7a5a00; }
+  .trilha { display: flex; justify-content: space-between; margin: 4px 0 6px; position: relative; }
+  .trilha::before { content: ''; position: absolute; top: 15px; left: 10%; right: 10%; height: 3px; background: var(--line); }
+  .passo { position: relative; text-align: center; width: 20%; font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+  .passo i { display: flex; margin: 0 auto 4px; width: 32px; height: 32px; border-radius: 50%; background: var(--line); align-items: center; justify-content: center; font-style: normal; font-size: 15px; }
+  .passo.f { color: var(--ink); font-weight: 600; } .passo.f i { background: var(--green); color: #fff; }
+  .passo.a { color: var(--red); font-weight: 700; } .passo.a i { background: var(--card); border: 3px solid var(--red); }
+  .barras { display: flex; gap: 6px; margin: 10px 0 4px; } .barras span { flex: 1; height: 10px; border-radius: 5px; background: var(--line); } .barras span.s { background: var(--green); }
+  .checkin { border: 2px solid var(--green); text-align: center; }
+  .checkin b { font-size: 17px; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2A1418; color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; text-align: center; z-index: 9; }
+  #toast.on { opacity: 1; }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
   footer a { color: var(--red); }
 </style>
@@ -96,23 +117,37 @@
   <div id="aniver"></div>
   <div id="cadastro"></div>
   <div id="instalar"></div>
+  <div id="checkin"></div>
   <div id="versiculo"></div>
   <div id="bloco-escalas" hidden><h2>Minhas escalas</h2><div class="card" id="escalas"></div></div>
+  <div id="bloco-inscricoes" hidden><h2>Minhas inscrições</h2><div class="card" id="inscricoes"></div></div>
+  <div id="bloco-caminhada" hidden><h2>Minha caminhada</h2><div class="card" id="caminhada"></div></div>
+  <div id="bloco-celula" hidden><h2>Minha célula</h2><div class="card" id="celula"></div></div>
+  <div id="bloco-familia" hidden><h2>Minha família</h2><div class="card" id="familia"></div></div>
+  <div id="bloco-oracao" hidden><h2>Meus pedidos de oração</h2><div class="card" id="oracoes"></div></div>
+  <div id="bloco-presenca" hidden><h2>Minha presença</h2><div class="card" id="presenca"></div></div>
   <h2>Esta semana na igreja</h2>
   <div class="card" id="semana"><span class="vazio">Carregando…</span></div>
+  <div id="bloco-convite" hidden><h2>Convide alguém</h2><div class="card" id="convite"></div></div>
   <div class="grade">
     <a class="atalho" href="agenda.html"><span>📅</span>Agenda completa</a>
     <a class="atalho" href="pix.html"><span>💝</span>Dízimos e ofertas</a>
     <a class="atalho" href="oracao.html"><span>🙏</span>Pedido de oração</a>
     <a class="atalho" href="https://www.instagram.com/mcsomosum" target="_blank" rel="noopener"><span>📸</span>Instagram</a>
+    <a class="atalho" href="cadastro-kids.html"><span>🧸</span>Cadastrar meus filhos</a>
+    <a class="atalho" href="#bloco-convite"><span>💌</span>Convidar alguém</a>
   </div>
   <p class="sub" style="text-align:center;margin-top:16px" id="dica-salvar" hidden><a href="#instalar" id="ver-instalar">📲 Como deixar esta página no celular</a></p>
+  <div id="toast" role="status"></div>
   <footer>Este link é só seu. Não compartilhe.<br>Somos um em Cristo Jesus. 🙌</footer>
 </main>
 <script src="lib/supabase-2.45.4.min.js"></script>
 <script src="agenda.js"></script>
+<script src="culto.js"></script>
+<script src="eventos-valores.js"></script>
 <script src="versiculo.js"></script>
 <script src="instalar.js?v=1"></script>
+<script src="minha.js?v=1"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);
@@ -143,21 +178,13 @@ async function carregarPessoa() {
     const link = `atualizar.html?p=${id}&nome=${encodeURIComponent(data.nome)}&f=${falta.join(',')}`;
     $('#cadastro').innerHTML = `<div class="card alerta"><b>Seu cadastro está quase completo</b><div class="sub">Falta: ${esc(txt)}. Leva 1 minuto.</div><a href="${esc(link)}">Completar meu cadastro</a></div>`;
   }
-  if (data.voluntario) {
-    $('#bloco-escalas').hidden = false;
-    const lista = data.escalas || [];
-    $('#escalas').innerHTML = lista.length ? lista.map((e) => {
-      const d = agDia(e.data);
-      return `<div class="esc"><div class="dt">${d.getDate()}<small>${MESES_AG[d.getMonth()].slice(0, 3)}</small></div>
-        <div><b>${esc(FUNCOES[e.funcao] || e.funcao)}</b><div class="sub">${esc(AG_DIAS_SEMANA[d.getDay()])} · ${esc(e.culto || 'Culto')}${e.hora ? ' · ' + esc(agHora(e.hora)) : ''}</div></div></div>`;
-    }).join('') + '<p class="sub" style="margin:10px 0 0">Chegue 30 minutos antes. Não pode ir? Avise a Diaconia o quanto antes. 🙏</p>'
-      : '<span class="vazio">Você não está escalado nos próximos dias.</span>';
-  }
+  minhaNovidades(data);
 }
 
 async function carregarSemana() {
   const { data, error } = await sb.rpc('agenda_publica');
   if (error || !data) { $('#semana').innerHTML = '<span class="vazio">Não foi possível carregar agora.</span>'; return; }
+  minhaConvite(data);
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
   $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
 }

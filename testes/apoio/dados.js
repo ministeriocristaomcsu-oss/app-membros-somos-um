@@ -71,7 +71,9 @@ function dadosIniciais() {
     pedidos_oracao: [
       { id: crypto.randomUUID(), criado_em: diasAtras(1) + 'T08:00:00Z', nome: 'Pessoa Teste', telefone: '(41) 90000-0012', pedido: 'Pela saúde da minha mãe', sigilo: false, quer_contato: true, situacao: 'novo', observacoes: '', atualizado_em: diasAtras(1) + 'T08:00:00Z' },
       { id: crypto.randomUUID(), criado_em: diasAtras(2) + 'T08:00:00Z', nome: '', telefone: '', pedido: 'Pedido particular', sigilo: true, quer_contato: false, situacao: 'novo', observacoes: '', atualizado_em: diasAtras(2) + 'T08:00:00Z' },
+      { id: 'b0000000-0000-4000-8000-0000000000a1', criado_em: diasAtras(3) + 'T08:00:00Z', nome: 'João', telefone: '41999990001', pedido: 'Pelo emprego (texto que não pode aparecer na Minha Somos Um)', sigilo: true, quer_contato: false, situacao: 'orando', observacoes: '', atualizado_em: diasAtras(3) + 'T08:00:00Z' },
     ],
+    minha_recados: [],
     config_mensagens: [],
     mensagens_enviadas: [],
     agenda: [

@@ -103,6 +103,7 @@ class BancoFalso {
       case 'eventos_inscricao': return op === 'select' || aut;
       case 'tesouraria_lancamentos': case 'tesouraria_contas_fixas': return c.tesoureiro;
       case 'resumo_destinatarios': return c.admin;
+      case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
       case 'agenda': return aut || c.midia;
       case 'atividades': return aut || (op === 'select' && linha.tipo === 'celula' && !!linha.lider_email && linha.lider_email.toLowerCase() === c.email);
@@ -302,7 +303,57 @@ class BancoFalso {
         if (!m.foto) falta.push('foto');
         if (m.autoriza_imagem_publica == null) falta.push('imagem');
         if (!m.email) falta.push('email');
-        return { nome: m.nome.trim(), aniversario: m.nascimento ? m.nascimento.slice(8, 10) + '/' + m.nascimento.slice(5, 7) : null, voluntario: !!v, escalas, falta };
+        // Novidades de 13/12/2026 (mesma lógica da função do banco real)
+        for (const e of escalas) {
+          const cu = this.t.cultos.find((x) => x.data.date === e.data);
+          e.colegas = [...new Set(Object.values(cu.data.assign || {}).flat().filter((n) => n.trim() && !nomes.includes(norm(n))).map((n) => n.trim().replace(/^(dc|dca|di[aá]c|pr|pra|pb|presb|ev|miss|ir|irm[aã]o?)\.?\s+/i, '').split(' ')[0]))];
+        }
+        const tel8 = digitos(m.telefone).slice(-8), mesmoTel = (t) => tel8.length === 8 && digitos(t).slice(-8) === tel8;
+        const cm = this.t.celula_membros.find((x) => x.membro_id === m.id && this.t.atividades.some((a) => a.id === x.atividade_id && a.ativa && a.tipo === 'celula'));
+        const cel = cm && this.t.atividades.find((a) => a.id === cm.atividade_id);
+        const ev = (cod) => this.t.eventos_inscricao.find((e) => e.codigo === cod);
+        const inscricoes = this.t.inscricoes_evento.filter((i) => mesmoTel(i.telefone) && ev(i.evento) && (ev(i.evento).ativo || new Date(ev(i.evento).prazo) > Date.now() - 30 * 864e5))
+          .map((i) => ({ evento: i.evento, titulo: ev(i.evento).titulo, quando: ev(i.evento).quando, local: ev(i.evento).local, pessoas: 1 + i.acompanhantes.length, nome: i.nome, pago: i.pago,
+            comprovante: this.t.comprovantes_evento.some((c2) => c2.inscricao_id === i.id || (c2.evento === i.evento && mesmoTel(c2.telefone))) }));
+        const abertos = this.t.eventos_inscricao.filter((e) => e.ativo && (!e.prazo || new Date(e.prazo) > new Date()) && !this.t.inscricoes_evento.some((i) => i.evento === e.codigo && mesmoTel(i.telefone)))
+          .map((e) => ({ evento: e.codigo, titulo: e.titulo, quando: e.quando, prazo: e.prazo }));
+        const familia = this.t.membros.filter((f) => f.situacao === 'ativo' && f.id !== m.id && (f.pai_id === m.id || f.mae_id === m.id))
+          .map((f) => ({ nome: f.nome.trim().split(' ')[0], nascimento: f.nascimento || null, token: f.token_link, falta: [!f.nascimento && 'nascimento', !f.foto && 'foto'].filter(Boolean) }));
+        const oracoes = this.t.pedidos_oracao.filter((o) => mesmoTel(o.telefone) && o.situacao !== 'arquivado').sort((x, y) => (x.criado_em < y.criado_em ? 1 : -1)).slice(0, 3)
+          .map((o) => ({ id: o.id, criado_em: o.criado_em, situacao: o.situacao }));
+        const ini = new Date(hoje + 'T00:00:00'); ini.setDate(ini.getDate() - ((ini.getDay() + 6) % 7) - 49);
+        const semanas = Array.from({ length: 8 }, (_, k) => { const a = new Date(ini); a.setDate(a.getDate() + 7 * k); const b = new Date(a); b.setDate(b.getDate() + 6);
+          const f = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          return this.t.presencas.some((p) => p.membro_id === m.id && p.data >= f(a) && p.data <= f(b)); });
+        const mes = new Set(this.t.presencas.filter((p) => p.membro_id === m.id && p.data.slice(0, 7) === hoje.slice(0, 7)).map((p) => p.atividade_id + p.data)).size;
+        const ch = this.checkinAtividade();
+        return { nome: m.nome.trim(), aniversario: m.nascimento ? m.nascimento.slice(8, 10) + '/' + m.nascimento.slice(5, 7) : null, voluntario: !!v, escalas, falta,
+          jornada: { aceitou_jesus: m.aceitou_jesus || null, discipulado_inicio: m.discipulado_inicio || null, discipulado_fim: m.discipulado_fim || null, batizado: !!m.batizado, data_batismo: m.data_batismo || null,
+            membro: ['membro', 'obreiro', 'lider', 'pastor'].includes(m.categoria), lideranca: ['obreiro', 'lider', 'pastor'].includes(m.categoria), menor: !!m.nascimento && (Date.now() - new Date(m.nascimento)) / 31557600000 < 12 },
+          celula: cel ? { nome: cel.nome, dia_semana: cel.dia_semana ?? null, horario: cel.horario, local: cel.local, lider: cel.lider } : null,
+          tem_celulas: this.t.atividades.some((a) => a.ativa && a.tipo === 'celula'),
+          inscricoes, eventos_abertos: abertos, familia, oracoes,
+          recados: this.t.minha_recados.filter((r) => r.membro_id === m.id).map(({ tipo, texto, situacao, criado_em }) => ({ tipo, texto, situacao, criado_em })),
+          presenca: { mes, semanas, hoje: ch ? { atividade: ch.nome, marcado: this.t.presencas.some((p) => p.membro_id === m.id && p.atividade_id === ch.id && p.data === hoje) } : null } };
+      }
+      case 'minha_recado': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return { ok: false, motivo: 'link' };
+        if (!['batismo', 'discipulado', 'membro', 'servir', 'celula', 'escala_falta', 'oracao_respondida'].includes(a.p_tipo)) return { ok: false, motivo: 'tipo' };
+        const texto = String(a.p_texto || '').trim().slice(0, 1000);
+        if (this.t.minha_recados.some((r) => r.membro_id === m.id && r.tipo === a.p_tipo && r.texto === texto)) return { ok: true, repetido: true };
+        this.t.minha_recados.push({ id: uuid(), membro_id: m.id, tipo: a.p_tipo, texto, criado_em: agoraIso(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
+        const o = a.p_tipo === 'oracao_respondida' && this.t.pedidos_oracao.find((x) => x.id === a.p_oracao && digitos(x.telefone).slice(-8) === digitos(m.telefone).slice(-8));
+        if (o) { o.situacao = 'respondido'; o.observacoes = (o.observacoes + '\npela Minha Somos Um: ' + (texto || 'Deus respondeu!')).trim(); }
+        return { ok: true };
+      }
+      case 'minha_checkin': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return { ok: false, motivo: 'link' };
+        const at = this.checkinAtividade();
+        if (!at) return { ok: false, motivo: 'horario' };
+        if (!this.t.presencas.some((p) => p.membro_id === m.id && p.atividade_id === at.id && p.data === hoje)) this.t.presencas.push({ ...PADROES.presencas(), id: uuid(), atividade_id: at.id, data: hoje, membro_id: m.id, origem: 'qrcode', registrado_por: 'Minha Somos Um', criado_em: agoraIso() });
+        return { ok: true, atividade: at.nome };
       }
       case 'celula_buscar_membro': {
         if (c.anon) throw new ErroBanco(401, '42501', 'permission denied for function celula_buscar_membro');
@@ -314,6 +365,12 @@ class BancoFalso {
         return nome === 'usuario_autorizado' ? c.autorizado : nome === 'usuario_administrador' ? c.admin : c.lider(a.p_atividade);
       default: throw new ErroBanco(404, 'PGRST202', `Could not find the function public.${nome}`);
     }
+  }
+  // Culto com "Cheguei" liberado agora: do dia da semana de hoje, de 1h antes até 3h depois do horário
+  checkinAtividade() {
+    const d = new Date(), agora = d.getHours() * 60 + d.getMinutes();
+    return this.t.atividades.find((x) => { const h = String(x.horario).match(/^(\d{1,2}):(\d{2})/); if (!h || !x.ativa || x.tipo !== 'culto' || x.dia_semana !== d.getDay()) return false;
+      const ini = +h[1] * 60 + +h[2]; return agora >= ini - 60 && agora <= ini + 180; });
   }
   familia(codigo, telefone) {
     const tel = digitos(telefone).slice(-8);

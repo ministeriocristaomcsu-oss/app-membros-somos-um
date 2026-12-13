@@ -325,6 +325,56 @@ test.describe('Minha Somos Um (link pessoal)', () => {
     await page.click('#ver-instalar');
     await expect(page.locator('#instalar')).toContainText('Deixe a Minha Somos Um');
   });
+  test('novidades: escala com colegas, inscrição, caminhada, família, oração, presença e convite @celular', async ({ page, banco }) => {
+    banco.t.membros.find((m) => m.id === ID.joao).batizado = false;
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#escalas')).toContainText('Servindo com você: Lucas');
+    await expect(page.locator('#escalas [data-cal]')).toHaveCount(1);
+    await expect(page.locator('#inscricoes')).toContainText('Jantar de Teste');
+    await expect(page.locator('#inscricoes')).toContainText('Inscrito');
+    await expect(page.locator('#caminhada .passo')).toHaveCount(5);
+    await expect(page.locator('#caminhada')).toContainText('Próximo passo: o discipulado');
+    await expect(page.locator('#celula')).toContainText('Quero participar de uma célula');
+    await expect(page.locator('#familia')).toContainText('Pedrinho');
+    await expect(page.locator('#familia')).toContainText('Kids');
+    await expect(page.locator('#oracoes')).toContainText('A igreja está orando por você');
+    await expect(page.locator('#oracoes')).not.toContainText('emprego'); // o texto do pedido nunca volta
+    await expect(page.locator('#presenca')).toContainText('Só você vê isto');
+    await expect(page.locator('#caminhada')).toContainText('Já é batizado(a) nas águas?');
+    await expect(page.locator('#convite a')).toHaveAttribute('href', /api\.whatsapp\.com\/send\?text=.*Culto/);
+  });
+  test('pedidos da página viram recados para a liderança', async ({ page, banco }) => {
+    page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Consegui o emprego!' : undefined));
+    banco.t.membros.find((m) => m.id === ID.joao).batizado = false;
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#mn-passo');
+    await expect(page.locator('#caminhada')).toContainText('Recebemos!');
+    await page.click('#mn-celula');
+    await page.click('#escalas [data-falta]');
+    await expect(page.locator('#escalas')).toContainText('Diaconia avisada');
+    await page.click('#oracoes [data-respondeu]');
+    await expect(page.locator('#oracoes')).toContainText('Deus respondeu');
+    await expect.poll(() => banco.t.minha_recados.map((r) => r.tipo).sort()).toEqual(['celula', 'discipulado', 'escala_falta', 'oracao_respondida']);
+    expect(banco.t.minha_recados.every((r) => r.membro_id === ID.joao)).toBe(true);
+    expect(banco.t.pedidos_oracao.find((o) => o.id === 'b0000000-0000-4000-8000-0000000000a1')).toMatchObject({ situacao: 'respondido' });
+    // ao abrir de novo, não pede de novo
+    await page.reload();
+    await expect(page.locator('#celula')).toContainText('Você já pediu');
+    await expect(page.locator('#escalas')).toContainText('Você avisou a Diaconia');
+  });
+  test('"Cheguei no culto" só aparece no horário e marca a presença', async ({ page, banco }) => {
+    const d = new Date();
+    banco.t.atividades.push({ id: 'c0000000-0000-4000-8000-0000000000c1', nome: 'Culto Agora', tipo: 'culto', dia_semana: d.getDay(), horario: `${String(d.getHours()).padStart(2, '0')}:00`, lider: '', local: '', codigo: 'agora', ativa: true, criado_em: '2026-01-01T00:00:00Z', lider_email: '' });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#mn-cheguei');
+    await expect(page.locator('#checkin')).toContainText('Presença marcada no Culto Agora');
+    expect(banco.t.presencas.filter((p) => p.membro_id === ID.joao && p.atividade_id === 'c0000000-0000-4000-8000-0000000000c1')).toHaveLength(1);
+  });
+  test('sem culto agora, não mostra o "Cheguei"', async ({ page }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ola')).toContainText('Olá, João');
+    await expect(page.locator('#checkin')).toBeEmpty();
+  });
   test('no computador não mostra o aviso de instalar', async ({ page, isMobile }) => {
     test.skip(isMobile);
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
