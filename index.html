@@ -1047,10 +1047,13 @@ async function salvarMembro(id) {
   if (id && (dados.pai_id === id || dados.mae_id === id)) erros.push('A pessoa não pode ser pai ou mãe dela mesma.');
   if (dados.nascimento && new Date(dados.nascimento) > new Date()) erros.push('A data de nascimento está no futuro.');
   const anterior = estado.membros.find((x) => x.id === id);
-  // Regra da igreja: nenhum cadastro sem foto
+  // Regra da igreja (Anderson, 13/12/2026): cadastro NOVO sempre exige foto (o banco também trava).
+  // Cadastros antigos que ainda não têm foto podem ser salvos sem ela, até todos serem regularizados.
+  // Para voltar a exigir de todos, troque a linha abaixo por: const semFotoLiberado = false;
+  const semFotoLiberado = !!id && !anterior?.foto;
   const temFoto = !!fotoNova || (!!anterior?.foto && !removerFoto);
-  if (!temFoto) erros.push('A foto é obrigatória. Toque em "Colocar foto" para tirar ou escolher a foto da pessoa.');
-  else if (!dados.consentimento_imagem) erros.push('Marque a autorização de uso da foto no cadastro da igreja.');
+  if (!temFoto && !semFotoLiberado) erros.push('A foto é obrigatória. Toque em "Colocar foto" para tirar ou escolher a foto da pessoa.');
+  else if (temFoto && !dados.consentimento_imagem) erros.push('Marque a autorização de uso da foto no cadastro da igreja.');
   const doc = estado.souAdmin ? { cpf: fmtCpf($('#f-cpf').value), rg: $('#f-rg').value.trim() } : null;
   if (doc && doc.cpf && doc.cpf !== (estado.docs[id]?.cpf || '') && doc.cpf.replace(/\D/g, '').length !== 11) erros.push('O CPF precisa ter 11 números.');
   if (erros.length) { const e = $('#f-erro'); e.innerHTML = erros.map(esc).join('<br>'); e.classList.remove('oculto'); return; }

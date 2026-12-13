@@ -85,6 +85,16 @@ test.describe('Membros', () => {
     const novo = banco.t.membros.find((m) => m.nome === 'Cadastro Novo Teste');
     expect(novo.foto).toMatch(new RegExp(`^${novo.id}/\\d+\\.jpg$`));
   });
+  test('cadastro antigo sem foto pode ser salvo e inativado sem foto', async ({ page, banco, entrarComo }) => {
+    const sem = banco.t.membros.find((m) => m.id === ID.carlos);
+    sem.foto = ''; sem.consentimento_imagem = false; sem.lgpd_consentimento = true;
+    await abrirApp(page, entrarComo);
+    await page.evaluate((id) => abrirForm(id), ID.carlos);
+    await page.selectOption('#f-situacao', 'inativo');
+    await page.click('#f-salvar');
+    await expect(page.locator('#toast')).toContainText('Cadastro salvo');
+    expect(banco.t.membros.find((m) => m.id === ID.carlos)).toMatchObject({ situacao: 'inativo', foto: '' });
+  });
   test('WhatsApp inválido é recusado no formulário', async ({ page, entrarComo }) => {
     await abrirApp(page, entrarComo);
     await page.evaluate((id) => abrirForm(id), ID.carlos);
