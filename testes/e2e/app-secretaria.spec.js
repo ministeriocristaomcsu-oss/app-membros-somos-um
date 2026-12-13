@@ -22,6 +22,18 @@ test.describe('Hoje: aniversários e casamentos', () => {
     await expect.poll(() => banco.t.mensagens_enviadas.length).toBe(1);
     expect(banco.t.mensagens_enviadas[0]).toMatchObject({ ano: new Date().getFullYear() });
   });
+  test('recados da Minha Somos Um aparecem e são resolvidos', async ({ page, banco, entrarComo }) => {
+    banco.t.minha_recados.push({ id: 'd0000000-0000-4000-8000-0000000000d1', membro_id: ID.joao, tipo: 'batismo', texto: 'Já sou batizado(a)', criado_em: new Date().toISOString(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
+    banco.t.membros.find((m) => m.id === ID.joao).batizado = false;
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await expect(page.locator('#aba-hoje')).toContainText('Recados da Minha Somos Um (1)');
+    await expect(page.locator('#aba-hoje')).toContainText('João Teste da Silva');
+    await page.click('[data-rc-batizado]');
+    await expect.poll(() => banco.t.membros.find((m) => m.id === ID.joao).batizado).toBe(true);
+    await expect.poll(() => banco.t.minha_recados[0].situacao).toBe('resolvido');
+    await expect(page.locator('#aba-hoje')).not.toContainText('Recados da Minha Somos Um');
+  });
   test('gera o card dos aniversariantes', async ({ page, entrarComo }) => {
     await abrirApp(page, entrarComo);
     await page.click('#hj-card');

@@ -230,6 +230,9 @@ Deno.serve(async () => {
   // Pedidos de oração que chegaram nas últimas 24h (sem a tabela, o resumo segue sem esta parte)
   const po = await sb.from("pedidos_oracao").select("nome,pedido,sigilo,quer_contato,telefone").eq("situacao", "novo").gte("criado_em", new Date(Date.now() - 86400000).toISOString()).order("criado_em");
   const oracoes = po.error ? [] : po.data || [];
+  // Recados da Minha Somos Um dos últimos 3 dias ainda não resolvidos (sem a tabela, o resumo segue sem esta parte)
+  const rq = await sb.from("minha_recados").select("membro_id,tipo,texto,criado_em").eq("situacao", "novo").gte("criado_em", new Date(Date.now() - 3 * 86400000).toISOString()).order("criado_em");
+  const recados = rq.error ? [] : (rq.data || []) as { membro_id: string; tipo: string; texto: string; criado_em: string }[];
   // Escala de hoje e amanhã (sem as tabelas, o resumo segue sem esta parte)
   const amanhaIso = new Date(+hoje + 86400000).toISOString().slice(0, 10);
   const [ec, ev, ee] = await Promise.all([
@@ -242,10 +245,10 @@ Deno.serve(async () => {
     new Set((ee.data || []).map((x) => x.id)), membros as Membro[], dia, amanhaIso).filter((e) => e.lista.length || e.vazias.length);
   // Sumidos sozinhos só disparam o e-mail na segunda-feira (depois do culto de domingo), para não repetir todo dia
   const segunda = hoje.getUTCDay() === 1;
-  if (!deHoje.length && !visitas.length && !oracoes.length && !escala.length && !(segunda && sumidos.length)) return Response.json({ ok: true, enviado: false, motivo: "nada para hoje" });
+  if (!deHoje.length && !visitas.length && !oracoes.length && !escala.length && !recados.length && !(segunda && sumidos.length)) return Response.json({ ok: true, enviado: false, motivo: "nada para hoje" });
 
   // Trava de um e-mail por dia
-  const { error: trava } = await sb.from("resumos_enviados").insert({ dia, quantidade: deHoje.length + visitas.length + sumidos.length + oracoes.length + escala.length });
+  const { error: trava } = await sb.from("resumos_enviados").insert({ dia, quantidade: deHoje.length + visitas.length + sumidos.length + oracoes.length + escala.length + recados.length });
   if (trava) return Response.json({ ok: true, enviado: false, motivo: "resumo de hoje já enviado" });
 
   const textos = Object.fromEntries((modelos || []).map((x) => [x.tipo, x.texto]));
@@ -291,6 +294,16 @@ Deno.serve(async () => {
     <div style="color:#444;font-size:14px;white-space:pre-wrap">${o.sigilo ? "🔒 Pedido particular: leia no app." : esc(o.pedido.length > 300 ? o.pedido.slice(0, 300) + "…" : o.pedido)}</div>
     ${o.quer_contato && telefoneWa(o.telefone) ? `<a href="https://wa.me/${telefoneWa(o.telefone)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>` : ""}</td></tr>`;
 
+  const RC_TIPOS: Record<string, string> = { batismo: "💧 Batismo", discipulado: "📖 Discipulado", membro: "🏠 Ser membro", servir: "🙌 Quer servir",
+    celula: "🏡 Quer uma célula", escala_falta: "🙋 Não vai poder servir", oracao_respondida: "🙌 Deus respondeu a oração" };
+  const linhaRecado = (r: { membro_id: string; tipo: string; texto: string; criado_em: string }) => {
+    const m = (membros as Membro[]).find((x) => x.id === r.membro_id);
+    const tel = m && telefoneWa(m.telefone);
+    return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee"><div style="font-weight:600">${esc(m ? m.nome : "Membro")} · ${esc(RC_TIPOS[r.tipo] || r.tipo)}</div>
+    ${r.texto ? `<div style="color:#444;font-size:14px;white-space:pre-wrap">${esc(r.texto.length > 300 ? r.texto.slice(0, 300) + "…" : r.texto)}</div>` : ""}
+    ${tel ? `<a href="https://wa.me/${tel}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>` : ""}</td></tr>`;
+  };
+
   const lembreteEscala = (c: Culto, p: { nome: string; f: string[] }, hojeC: boolean) => {
     const t = Date.UTC(+c.date.slice(0, 4), +c.date.slice(5, 7) - 1, +c.date.slice(8, 10)), d = ES_DIAS[new Date(t).getUTCDay()];
     return `Paz, ${p.nome}!\n\nPassando com este lembrete para o culto de ${hojeC ? "hoje" : "amanhã"}, ${d} (${c.date.slice(8, 10)}/${c.date.slice(5, 7)}), às ${c.hora}.\n\nVocê serve em: ${[...new Set(p.f)].join(" e ")}.\n\n${ES_AMOR}\n\nChegue pelo menos 30 minutos antes, para nos prepararmos juntos com calma.${new Date(t).getUTCDay() === 2 ? "\n\nImportante: ao final do culto, vamos empilhar as cadeiras para a aula de jiu-jitsu de quinta-feira." : ""}\n\nDeus abençoe!\n\nDiaconia — Ministério Cristão Somos Um`;
@@ -314,6 +327,8 @@ Deno.serve(async () => {
     <table style="width:100%;border-collapse:collapse">${sumidos.map(linhaSumido).join("")}</table>` : ""}
     ${oracoes.length ? `<h2 style="margin:${deHoje.length || visitas.length || sumidos.length ? "20px" : "0"} 0 4px">Pedidos de oração novos</h2>
     <table style="width:100%;border-collapse:collapse">${oracoes.map(linhaOracao).join("")}</table>` : ""}
+    ${recados.length ? `<h2 style="margin:20px 0 4px">📬 Recados da Minha Somos Um</h2><div style="color:#666;font-size:13px">A mensagem pronta e o botão "Resolvido" ficam na aba Hoje do app.</div>
+    <table style="width:100%;border-collapse:collapse">${recados.map(linhaRecado).join("")}</table>` : ""}
     ${escala.map(blocoEscala).join("")}
     <p style="font-size:13px;color:#666">Toque no botão verde: o WhatsApp abre com a mensagem pronta. Depois marque como feito no <a href="${APP_URL}">app</a>.</p>
     ${semana.length ? `<h3 style="margin:20px 0 6px">Próximos dias</h3><ul style="padding-left:18px;margin:0">${semana.map(linhaSemana).join("")}</ul>` : ""}
@@ -330,6 +345,7 @@ Deno.serve(async () => {
         visitas.length ? `🙋 ${visitas.length} ${visitas.length === 1 ? "visitante" : "visitantes"} para contatar` : "",
         sumidos.length ? `🙏 ${sumidos.length} sem vir há 3 semanas` : "",
         oracoes.length ? `🙏 ${oracoes.length} ${oracoes.length === 1 ? "pedido" : "pedidos"} de oração` : "",
+        recados.length ? `📬 ${recados.length} ${recados.length === 1 ? "recado" : "recados"} da Minha Somos Um` : "",
         escala.length ? `⛪ escala ${escala.map((e) => (e.hoje ? "de hoje" : "de amanhã")).join(" e ")}` : "",
       ].filter(Boolean).join(" · "),
       html,
@@ -339,5 +355,5 @@ Deno.serve(async () => {
     await sb.from("resumos_enviados").delete().eq("dia", dia); // libera para tentar de novo
     return Response.json({ ok: false, erro: await r.text() }, { status: 502 });
   }
-  return Response.json({ ok: true, enviado: true, aniversarios: deHoje.length, visitantes: visitas.length, sumidos: sumidos.length, oracoes: oracoes.length, escala: escala.length, destinatarios: para.length });
+  return Response.json({ ok: true, enviado: true, aniversarios: deHoje.length, visitantes: visitas.length, sumidos: sumidos.length, oracoes: oracoes.length, escala: escala.length, recados: recados.length, destinatarios: para.length });
 });
