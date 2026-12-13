@@ -220,6 +220,21 @@ test.describe('Escalas', () => {
     await page.locator('[data-es-culto]').first().click();
     await expect(page.locator('#aba-escalas')).toContainText('Lucas');
   });
+  test('mensagens aos voluntários levam os emojis, o rodapé Somos Um e o convite da Minha Somos Um @celular', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'escalas');
+    await page.click('#aba-escalas [data-es-sub="msg"]');
+    const aba_ = page.locator('#aba-escalas');
+    await expect(aba_).toContainText('Resgatando Vidas');
+    await expect(aba_).toContainText('Minha Somos Um');
+    const link = await aba_.locator('a.btn-wa').first().getAttribute('href');
+    const txt = new URL(link).searchParams.get('text');
+    expect(link).toContain('api.whatsapp.com/send');
+    expect(txt).toContain('🙏');
+    expect(txt).toContain('Resgatando Vidas');
+    expect(txt).toContain('instagram.com/mcsomosum');
+    expect(txt).toContain('minha.html?p=');
+  });
 });
 
 test.describe('Tesouraria', () => {
