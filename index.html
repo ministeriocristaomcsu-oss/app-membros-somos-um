@@ -49,6 +49,11 @@
     #btn-mais { display: flex; }
     nav .tag { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; padding: 0 5px; font-size: 10px; line-height: 16px; background: var(--red); color: #fff; }
   }
+  /* Barra "Voltar" fixa no topo das telas de edição (o app instalado no iPhone não tem botão voltar) */
+  .barra-voltar { position: sticky; top: var(--topo, 110px); z-index: 3; display: flex; align-items: center; gap: 8px; margin: -16px -16px 12px; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+  .barra-voltar .titulo { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .barra-voltar button { border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; border-radius: 10px; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+  .barra-voltar button.x { width: 40px; padding: 0; font-size: 20px; line-height: 1; }
   main { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(110px + env(safe-area-inset-bottom)); }
   h2 { font-size: 15px; margin: 22px 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
   h2:first-child { margin-top: 4px; }
@@ -854,6 +859,25 @@ function pedirDados(m) {
   window.open(`https://api.whatsapp.com/send?phone=${telefoneWa(m.telefone)}&text=${encodeURIComponent(texto)}`, '_blank');
 }
 
+// Barra fixa no topo com "← Voltar" e "✕" (os dois voltam para a tela anterior).
+// Se a pessoa mexeu em algum campo e não salvou, pergunta antes de sair.
+let telaSuja = false;
+function barraVoltar(titulo, destino) {
+  return `<div class="barra-voltar"><button data-voltar="${esc(destino)}" aria-label="Voltar">← Voltar</button><div class="titulo">${esc(titulo)}</div><button class="x" data-voltar="${esc(destino)}" aria-label="Fechar">✕</button></div>`;
+}
+function vigiarAlteracoes(secao) {
+  telaSuja = false;
+  secao.oninput = secao.onchange = () => { telaSuja = true; };
+}
+function podeSair() {
+  return !telaSuja || confirm('Você mudou alguma coisa e ainda não salvou.\n\nSair sem salvar?');
+}
+function sairPara(destino) {
+  if (!podeSair()) return;
+  mostrarAba(destino);
+  window.scrollTo(0, 0);
+}
+
 function abrirForm(id, novo = {}) {
   const m = estado.membros.find((x) => x.id === id) || { estado_civil: 'solteiro', categoria: 'membro', situacao: 'ativo', aceita_mensagens: true, cidade: 'Colombo', uf: 'PR', ...novo };
   formVisitante = novo.visitante_id || null;
@@ -865,7 +889,7 @@ function abrirForm(id, novo = {}) {
   const outros = estado.membros.filter((x) => x.id !== id);
   mostrarAba('form');
   $('#aba-form').innerHTML = `
-    <h2>${id ? 'Editar cadastro' : 'Novo cadastro'}</h2>
+    ${barraVoltar(id ? 'Editar cadastro' : 'Novo cadastro', formVoltar)}
     ${id && faltando(m).length ? `<div class="card">
       <div class="nome">Falta no cadastro</div>
       <div class="sub">${esc(faltando(m).join(', '))}</div>
@@ -960,15 +984,17 @@ function abrirForm(id, novo = {}) {
   montarBotoesFoto('#f-foto-botoes', { camera: 'environment', aoEscolher: (b) => {
     fotoNova = b;
     removerFoto = false;
+    telaSuja = true;
     $('#f-foto-prev').innerHTML = `<img class="avatar grande" src="${URL.createObjectURL(fotoNova)}" alt="">`;
     $('#f-consentimento_imagem').checked = true;
   } });
   if ($('#f-foto-remover')) $('#f-foto-remover').onclick = () => {
-    fotoNova = null; removerFoto = true;
+    fotoNova = null; removerFoto = true; telaSuja = true;
     $('#f-foto-prev').innerHTML = avatar({ nome: $('#f-nome').value || '?' }, 'grande');
     $('#f-foto-remover').classList.add('oculto');
   };
-  $('#f-cancelar').onclick = () => mostrarAba(formVoltar);
+  $('#f-cancelar').onclick = () => sairPara(formVoltar);
+  vigiarAlteracoes($('#aba-form'));
   const atualizaBatismo = () => $('#f-bloco-batismo').classList.toggle('oculto', !$('#f-batizado').checked);
   $('#f-batizado').onchange = () => {
     atualizaBatismo();
@@ -999,6 +1025,7 @@ function abrirForm(id, novo = {}) {
   $('#f-nascimento').onchange = () => { atualizaMenor(); atualizaKids(); };
   atualizaMenor(); atualizaKids();
   if ($('#f-novo-filho')) $('#f-novo-filho').onclick = () => {
+    if (!podeSair()) return;
     const pai = m.sexo === 'feminino' ? { mae_id: m.id, pai_id: m.conjuge_id || null } : { pai_id: m.id, mae_id: m.conjuge_id || null };
     abrirForm(null, { ...pai, categoria: 'crianca_jovem', cep: m.cep, endereco: m.endereco, numero: m.numero, complemento: m.complemento, bairro: m.bairro, cidade: m.cidade, uf: m.uf, voltar: formVoltar });
   };
@@ -1278,7 +1305,7 @@ let planoImportacao = null;
 function abrirImportacao() {
   mostrarAba('importar');
   $('#aba-importar').innerHTML = `
-    <h2>Importar planilha</h2>
+    ${barraVoltar('Importar planilha', 'membros')}
     <div class="card">
       <p class="dica">Exporte a lista de membros do software da Secretaria (em <b>CSV</b> ou <b>XLS</b>) e escolha o arquivo aqui. O app compara com quem já está cadastrado (pelo telefone e pelo nome) e <b>não duplica ninguém</b>: quem já existe só ganha o que estiver faltando. Antes de gravar, você vê o resumo.</p>
       <label for="imp-arquivo">Arquivo CSV</label>
@@ -1286,7 +1313,7 @@ function abrirImportacao() {
     </div>
     <div id="imp-resumo"></div>
     <div class="acoes"><button class="btn btn-sec" id="imp-voltar">Voltar</button></div>`;
-  $('#imp-voltar').onclick = () => mostrarAba('membros');
+  $('#imp-voltar').onclick = () => sairPara('membros');
   $('#imp-arquivo').onchange = async (ev) => {
     const arq = ev.target.files[0]; if (!arq) return;
     const bytes = await arq.arrayBuffer();
@@ -1778,7 +1805,7 @@ function abrirConviteVisitantes() {
   let escolhido = null;
   mostrarAba('visitante');
   $('#aba-visitante').innerHTML = `
-    <h2>📣 Mensagem para todos os visitantes</h2>
+    ${barraVoltar('📣 Mensagem para todos', 'visitantes')}
     <div class="card">
       <label for="cv-texto">Mensagem (use <b>{nome}</b> para o primeiro nome da pessoa)</label>
       ${cultos.length ? `<label>Convites prontos dos cultos da Agenda (toque para usar)</label>
@@ -1820,7 +1847,9 @@ function abrirConviteVisitantes() {
   };
   $('#cv-copiar').onclick = () => navigator.clipboard.writeText($('#cv-texto').value.replaceAll('{nome}', '').replace('Olá, !', 'Olá!'))
     .then(() => toast('Mensagem copiada.'), () => toast('Não foi possível copiar.'));
-  $('#cv-voltar').onclick = () => mostrarAba('visitantes');
+  $('#cv-voltar').onclick = () => sairPara('visitantes');
+  // O texto já fica guardado sozinho: não precisa perguntar antes de sair
+  telaSuja = false; $('#aba-visitante').oninput = $('#aba-visitante').onchange = null;
   document.querySelectorAll('[data-cv-enviar]').forEach((b) => (b.onclick = () => conviteEnviar(b.dataset.cvEnviar)));
 }
 function conviteEnviar(id) {
@@ -1848,7 +1877,7 @@ function abrirVisitante(id) {
   const como = Object.fromEntries([['', ''], ...COMO_CONHECEU.map((c) => [c, c]), ...(v.como_conheceu && !COMO_CONHECEU.includes(v.como_conheceu) ? [[v.como_conheceu, v.como_conheceu]] : [])]);
   mostrarAba('visitante');
   $('#aba-visitante').innerHTML = `
-    <h2>${id ? 'Visitante' : 'Novo visitante'}</h2>
+    ${barraVoltar(id ? 'Visitante' : 'Novo visitante', 'visitantes')}
     ${id ? `<div class="card">
       <div class="nome">Acompanhamento</div>
       ${v.aceitou_jesus ? `<div class="sub">✝️ Aceitou Jesus em ${fmtIso(v.aceitou_jesus)}: régua "Novo na fé"</div>` : ''}
@@ -1891,7 +1920,8 @@ function abrirVisitante(id) {
     <div class="acoes"><button class="btn btn-sec" id="v-cancelar">Voltar</button><button class="btn btn-pri" id="v-salvar">Salvar</button></div>
     ${id ? `<div class="acoes">${v.situacao !== 'membro' ? '<button class="btn btn-sec" id="v-membro">⛪ Virou membro: criar cadastro</button>' : v.membro_id ? '<button class="btn btn-sec" id="v-ver-membro">Ver cadastro de membro</button>' : ''}
       <button class="btn btn-perigo" id="v-excluir">Excluir</button></div>` : ''}`;
-  $('#v-cancelar').onclick = () => mostrarAba('visitantes');
+  $('#v-cancelar').onclick = () => sairPara('visitantes');
+  vigiarAlteracoes($('#aba-visitante'));
   $('#v-salvar').onclick = () => salvarVisitante(id);
   if (id) {
     $('#v-excluir').onclick = () => excluirVisitante(v);
@@ -2506,7 +2536,7 @@ function abrirAtividade(id, tipo) {
   const a = atividadePorId(id) || { nome: '', tipo, dia_semana: null, horario: '', lider: '', local: '', ativa: true };
   mostrarAba('atividade');
   $('#aba-atividade').innerHTML = `
-    <h2>${id ? 'Editar' : tipo === 'celula' ? 'Nova célula' : 'Novo culto ou encontro'}</h2>
+    ${barraVoltar(id ? 'Editar ' + (a.tipo === 'celula' ? 'célula' : 'culto ou encontro') : tipo === 'celula' ? 'Nova célula' : 'Novo culto ou encontro', 'presenca')}
     <div class="card"><div class="grade">
       <div class="inteiro"><label for="at-nome">Nome *</label><input id="at-nome" value="${esc(a.nome)}" placeholder="${a.tipo === 'celula' ? 'Ex.: Célula Família Silva' : 'Ex.: Culto de Santa Ceia'}"></div>
       <div><label for="at-tipo">Tipo</label><select id="at-tipo">${Object.entries(TIPOS_ATIV).map(([k, t]) => `<option value="${k}" ${k === a.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -2525,7 +2555,8 @@ function abrirAtividade(id, tipo) {
   const mostraEmail = () => { const e = $('#at-lider-email'); if (e) e.closest('.so-celula').classList.toggle('oculto', $('#at-tipo').value !== 'celula'); };
   $('#at-tipo').onchange = mostraEmail; mostraEmail();
   if (id && a.tipo === 'celula') carregarCelulaAdmin(a);
-  $('#at-voltar').onclick = () => mostrarAba('presenca');
+  $('#at-voltar').onclick = () => sairPara('presenca');
+  vigiarAlteracoes($('#aba-atividade'));
   $('#at-salvar').onclick = async () => {
     const dados = { nome: $('#at-nome').value.trim(), tipo: $('#at-tipo').value, dia_semana: $('#at-dia').value === '' ? null : Number($('#at-dia').value),
       horario: $('#at-horario').value.trim(), lider: $('#at-lider').value.trim(), local: $('#at-local').value.trim(), ativa: $('#at-ativa').checked };
@@ -2704,6 +2735,7 @@ function renderPainel() {
 function mostrarAba(aba) {
   if (estado.souMidia) aba = 'agenda';
   estado.aba = aba;
+  telaSuja = false;
   document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('oculto', s.id !== 'aba-' + aba));
   document.querySelectorAll('nav button[data-aba], #menu-mais button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
   $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas', 'oracao', 'jornada', 'inscricoes'].includes(aba));
@@ -2728,9 +2760,12 @@ function render() {
   if (estado.aba === 'jornada') renderJornada();
   if (estado.aba === 'inscricoes') renderInscricoes();
 }
-document.querySelectorAll('nav button[data-aba], #menu-mais button[data-aba]').forEach((b) => (b.onclick = () => { mostrarAba(b.dataset.aba); window.scrollTo(0, 0); }));
+document.querySelectorAll('nav button[data-aba], #menu-mais button[data-aba]').forEach((b) => (b.onclick = () => { if (!podeSair()) { $('#menu-mais').classList.add('oculto'); return; } mostrarAba(b.dataset.aba); window.scrollTo(0, 0); }));
 document.querySelectorAll('#menu-mais button[data-link]').forEach((b) => (b.onclick = () => { $('#menu-mais').classList.add('oculto'); window.open(b.dataset.link, '_blank', 'noopener'); }));
-const ajustaNav = () => { $('nav').style.top = $('header').offsetHeight + 'px'; };
+const ajustaNav = () => {
+  $('nav').style.top = $('header').offsetHeight + 'px';
+  document.documentElement.style.setProperty('--topo', $('header').offsetHeight + $('nav').offsetHeight + 'px');
+};
 addEventListener('resize', ajustaNav); setTimeout(ajustaNav, 0);
 $('#btn-mais').onclick = () => {
   $('#menu-mais .folha').style.top = $('nav').getBoundingClientRect().bottom + 6 + 'px';
@@ -2738,6 +2773,8 @@ $('#btn-mais').onclick = () => {
 };
 $('#menu-mais').onclick = (e) => { if (e.target.id === 'menu-mais') $('#menu-mais').classList.add('oculto'); };
 document.addEventListener('click', (e) => {
+  const vt = e.target.closest('[data-voltar]');
+  if (vt) return sairPara(vt.dataset.voltar);
   const env = e.target.closest('[data-enviar]');
   if (env) return enviar(Number(env.dataset.enviar), env.dataset.pessoa);
   const vw = e.target.closest('[data-vis-wa]');
@@ -2763,7 +2800,7 @@ document.addEventListener('click', (e) => {
   const ir = e.target.closest('[data-ir-aba]');
   if (ir) { e.preventDefault(); mostrarAba(ir.dataset.irAba); return window.scrollTo(0, 0); }
   const ed = e.target.closest('[data-editar]');
-  if (ed) { e.preventDefault(); abrirForm(ed.dataset.editar); }
+  if (ed) { e.preventDefault(); if (estado.aba === 'form' && !podeSair()) return; abrirForm(ed.dataset.editar); }
 });
 
 // ---------- Login ----------

@@ -67,6 +67,28 @@ test.describe('Membros', () => {
     await expect(page.locator('#toast')).toContainText('Cadastro salvo');
     expect(banco.t.membros.find((m) => m.id === ID.carlos)).toMatchObject({ nascimento: '1980-02-29', email: 'carlos@teste.invalid' });
   });
+  test('botão Voltar fixo no topo do editar cadastro, avisando se mudou algo @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'membros');
+    await page.evaluate((id) => abrirForm(id), ID.carlos);
+    const voltar = page.locator('#aba-form .barra-voltar button.x');
+    // Sem mexer em nada: sai direto para a lista
+    await voltar.click();
+    await expect(page.locator('#aba-membros')).toBeVisible();
+    // Rola até o fim do formulário: o botão continua na tela
+    await page.evaluate((id) => abrirForm(id), ID.carlos);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(voltar).toBeInViewport();
+    // Mudou algo: pergunta antes; "Cancelar" fica na tela, "OK" sai sem salvar
+    await page.fill('#f-email', 'mudou@teste.invalid');
+    page.once('dialog', (d) => d.dismiss());
+    await voltar.click();
+    await expect(page.locator('#aba-form')).toBeVisible();
+    page.once('dialog', (d) => d.accept());
+    await page.click('#aba-form .barra-voltar [data-voltar]:not(.x)');
+    await expect(page.locator('#aba-membros')).toBeVisible();
+    expect(banco.t.membros.find((m) => m.id === ID.carlos).email).not.toBe('mudou@teste.invalid');
+  });
   test('novo cadastro sem foto não é aceito; com foto é criado', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo);
     await aba(page, 'membros');
