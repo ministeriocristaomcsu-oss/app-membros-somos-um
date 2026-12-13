@@ -17,6 +17,8 @@ const ES_HORA = { 2: '20h', 6: '19h30', 0: '19h' };
 const ES_NOTA_CHEGADA = 'Com carinho: pedimos que todos os obreiros e voluntários cheguem com 30 minutos de antecedência. Assim nos preparamos com calma e recebemos bem cada irmão.';
 const ES_NOTA_TER = 'Lembrete: ao final do culto, os voluntários empilham as cadeiras para a aula de jiu-jitsu de quinta-feira.';
 const ES_ASSIN = 'Diaconia — Ministério Cristão Somos Um';
+// Rodapé padrão das mensagens da igreja (o mesmo dos convites aos visitantes)
+const ES_RODAPE = ES_ASSIN + ' – Resgatando Vidas\n📸 Instagram: https://www.instagram.com/mcsomosum\n📅 Agenda da igreja: https://ministeriocristaosomosum.com.br/agenda';
 const ES_AMOR = 'Seu serviço voluntário é feito com amor e faz toda a diferença. Cada irmão é parte do conjunto, e juntos somos a família que acolhe quem chega à casa do Senhor. ❤️';
 
 const es = { agenda: [], novoMembro: null, semAcesso: false, cultos: null, vols: [], avisos: {}, envios: {}, sub: 'inicio', mes: null, busca: '', lembrete: null, verMensal: false, card: null, erro: null };
@@ -205,15 +207,20 @@ function esLinhas(itens) {
   for (const it of itens) (por[it.c.id] = por[it.c.id] || { c: it.c, f: [] }).f.push(esFuncaoMsg(it.k));
   return Object.values(por).map((o) => `• ${esDm(o.c.date)} (${esDia(o.c.date).toLowerCase()}, ${o.c.hora}) — ${o.f.join(' e ')}`).join('\n');
 }
-const esMsgMensal = (p, mes) => `Paz do Senhor, ${p.nome}! 🙏\n\nCom muita alegria, compartilhamos a escala de ${mes} da Diaconia. Você vai servir em:\n\n${esLinhas(p.itens)}\n\n${ES_AMOR}\n\nPedimos que chegue pelo menos 30 minutos antes, para nos prepararmos juntos com calma.\n\nObrigado por servir com amor na obra de Deus!\n\n${ES_ASSIN}`;
+const esMsgMensal = (p, mes) => `Paz do Senhor, ${p.nome}! 🙏\n\nCom muita alegria, compartilhamos a escala de ${mes} da Diaconia. Você vai servir em:\n\n${esLinhas(p.itens)}\n\n${ES_AMOR}\n\nPedimos que chegue pelo menos 30 minutos antes, para nos prepararmos juntos com calma.\n\nObrigado por servir com amor na obra de Deus!${esConviteMinha(p)}\n\n${ES_RODAPE}`;
 function esQuando(d) { const df = Math.round((esPd(d) - esPd(esYmd(new Date()))) / 86400000); return df === 0 ? 'hoje, ' : df === 1 ? 'amanhã, ' : ''; }
 function esMsgLembrete(p, c) {
   const f = [...new Set(p.itens.map((it) => esFuncaoMsg(it.k)))].join(' e ');
-  return `Paz, ${p.nome}! 🙏\n\nPassando com este lembrete para o culto de ${esQuando(c.date)}${esDia(c.date).toLowerCase()} (${esDm(c.date)}), às ${c.hora}.\n\nVocê serve em: ${f}.\n\n${ES_AMOR}\n\nChegue pelo menos 30 minutos antes, para nos prepararmos juntos com calma.${esPd(c.date).getDay() === 2 ? '\n\n📌 Ao final do culto, vamos empilhar as cadeiras para a aula de jiu-jitsu de quinta-feira.' : ''}\n\nDeus abençoe! ❤️\n\n${ES_ASSIN}`;
+  return `Paz, ${p.nome}! 🙏\n\nPassando com este lembrete para o culto de ${esQuando(c.date)}${esDia(c.date).toLowerCase()} (${esDm(c.date)}), às ${c.hora}.\n\nVocê serve em: ${f}.\n\n${ES_AMOR}\n\nChegue pelo menos 30 minutos antes, para nos prepararmos juntos com calma.${esPd(c.date).getDay() === 2 ? '\n\n📌 Ao final do culto, vamos empilhar as cadeiras para a aula de jiu-jitsu de quinta-feira.' : ''}\n\nDeus abençoe! ❤️${esConviteMinha(p)}\n\n${ES_RODAPE}`;
 }
-// O WhatsApp de alguns celulares estraga emoji no link; o texto do link vai sem emoji
-const esSemEmoji = (t) => t.replace(/📌\s*/g, 'Importante: ').replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '').replace(/[ \t]+$/gm, '').replace(/ +([!.,?])/g, '$1');
-const esLinkWa = (tel, txt) => `https://api.whatsapp.com/send?phone=${telefoneWa(tel)}&text=${encodeURIComponent(esSemEmoji(txt))}`;
+// Convite para a Minha Somos Um: com o link pessoal quando o voluntário está ligado ao cadastro de membro
+function esConviteMinha(p) {
+  const m = esMembro(ES_VBY[p.ident]);
+  if (m && m.token_link) return `\n\n📲 Suas escalas também ficam na *Minha Somos Um*, junto com a agenda, o Pix e o pedido de oração. Seu link pessoal (não compartilhe): ${LINK_MINHA}?p=${m.token_link}\nAo abrir, siga o aviso *"Deixe a Minha Somos Um no seu celular"* e o ícone da igreja fica na sua tela inicial.`;
+  return '\n\n📲 Ainda não tem a *Minha Somos Um*, o app da igreja com suas escalas, a agenda, o Pix e o pedido de oração? Responda esta mensagem que enviamos o seu link pessoal.';
+}
+// Link com o texto completo, emojis inclusos (api.whatsapp.com mantém os emojis; o wa.me é que estragava)
+const esLinkWa = (tel, txt) => `https://api.whatsapp.com/send?phone=${telefoneWa(tel)}&text=${encodeURIComponent(txt)}`;
 function esItemMsg(p, chave, txt) {
   const v = ES_VBY[p.ident], tel = esTelefone(v), feito = !!es.envios[chave];
   return `<div class="card"><div class="linha" style="align-items:flex-start"><div class="info"><div class="nome">${esc(p.nome)} ${feito ? '<span class="es-pill ok">enviado</span>' : ''}</div>
