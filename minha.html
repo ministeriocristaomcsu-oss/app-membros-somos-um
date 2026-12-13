@@ -135,7 +135,7 @@
     <a class="atalho" href="oracao.html"><span>🙏</span>Pedido de oração</a>
     <a class="atalho" href="https://www.instagram.com/mcsomosum" target="_blank" rel="noopener"><span>📸</span>Instagram</a>
     <a class="atalho" href="cadastro-kids.html"><span>🧸</span>Cadastrar meus filhos</a>
-    <a class="atalho" href="#bloco-convite"><span>💌</span>Convidar alguém</a>
+    <a class="atalho" id="at-convite" href="https://api.whatsapp.com/send?text=" target="_blank" rel="noopener"><span>💌</span>Convidar alguém</a>
   </div>
   <p class="sub" style="text-align:center;margin-top:16px" id="dica-salvar" hidden><a href="#instalar" id="ver-instalar">📲 Como deixar esta página no celular</a></p>
   <div id="toast" role="status"></div>
@@ -147,7 +147,7 @@
 <script src="eventos-valores.js"></script>
 <script src="versiculo.js"></script>
 <script src="instalar.js?v=1"></script>
-<script src="minha.js?v=1"></script>
+<script src="minha.js?v=2"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);

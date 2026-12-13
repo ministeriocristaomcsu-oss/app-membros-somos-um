@@ -230,12 +230,20 @@ function mnCheckin(d) {
 }
 
 // ---------- 8. Convide alguém (próximo culto da Agenda) ----------
+// O atalho "Convidar alguém" da grade abre o WhatsApp direto (com o próximo culto, quando houver)
+const mnTextoConvite = (frase) => {
+  const site = location.origin.startsWith('http') ? location.origin : 'https://ministeriocristaosomosum.com.br';
+  return `Oi! Tudo bem? 😊\n\nQuero te convidar para ir comigo à igreja.${frase ? `\n\n${frase}` : ''}\n\n📍 Rua Jerônimo Alberti, 204 – Arruda, Colombo\n\nVou te esperar! 🙏\n\nMinistério Cristão Somos Um – Resgatando Vidas\n📸 Instagram: https://www.instagram.com/mcsomosum\n📅 Agenda da igreja: ${site}/agenda`;
+};
+const mnLinkConvite = (frase) => 'https://api.whatsapp.com/send?text=' + encodeURIComponent(mnTextoConvite(frase));
+document.addEventListener('DOMContentLoaded', () => { const a = $('#at-convite'); if (a) a.href = mnLinkConvite(''); });
 function minhaConvite(ag) {
   const h = hoje(), iso = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
   const agora = new Date(), frase = cultoProximo(ag.itens, ag.cultos, iso, agora.getHours() * 60 + agora.getMinutes());
+  const at = $('#at-convite');
+  if (at) at.href = mnLinkConvite(frase);
   if (!frase) return;
-  const site = location.origin.startsWith('http') ? location.origin : 'https://ministeriocristaosomosum.com.br';
-  const texto = `Oi! Tudo bem? 😊\n\nQuero te convidar para ir comigo à igreja.\n\n${frase}\n\n📍 Rua Jerônimo Alberti, 204 – Arruda, Colombo\n\nVou te esperar! 🙏\n\nMinistério Cristão Somos Um – Resgatando Vidas\n📸 Instagram: https://www.instagram.com/mcsomosum\n📅 Agenda da igreja: ${site}/agenda`;
+  const texto = mnTextoConvite(frase);
   $('#bloco-convite').hidden = false;
   $('#convite').innerHTML = `<div class="sub" style="color:var(--ink)">${esc(frase.replace(/^📅\s*/, '').replace(/\*/g, ''))}</div>
     <div class="sub">Pense em alguém que precisa ouvir a Palavra e mande o convite. 💌</div>

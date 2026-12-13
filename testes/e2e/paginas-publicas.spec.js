@@ -342,6 +342,8 @@ test.describe('Minha Somos Um (link pessoal)', () => {
     await expect(page.locator('#presenca')).toContainText('Só você vê isto');
     await expect(page.locator('#caminhada')).toContainText('Já é batizado(a) nas águas?');
     await expect(page.locator('#convite a')).toHaveAttribute('href', /api\.whatsapp\.com\/send\?text=.*Culto/);
+    await expect(page.locator('#at-convite')).toHaveAttribute('href', /api\.whatsapp\.com\/send\?text=.*Culto/); // atalho da grade abre o WhatsApp
+    await expect(page.locator('a.atalho[href="cadastro-kids.html"]')).toHaveCount(1);
   });
   test('pedidos da página viram recados para a liderança', async ({ page, banco }) => {
     page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Consegui o emprego!' : undefined));
