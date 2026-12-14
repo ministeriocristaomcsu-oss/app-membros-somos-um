@@ -99,7 +99,7 @@ function dadosIniciais() {
       { codigo: 'evento-encerrado', titulo: 'Evento Encerrado', quando: '', local: '', descricao: '', prazo: new Date(Date.now() - 864e5).toISOString(), ativo: true, criado_em: '2026-01-01T00:00:00Z' },
     ],
     inscricoes_evento: [
-      { id: crypto.randomUUID(), evento: 'jantar-teste', criado_em: diasAtras(1) + 'T10:00:00Z', nome: 'João Teste da Silva', telefone: '(41) 99999-0001', acompanhantes: [{ nome: 'Maria Teste da Silva', crianca: false }], observacoes: '', pago: false, pago_em: null },
+      { id: crypto.randomUUID(), evento: 'jantar-teste', criado_em: diasAtras(1) + 'T10:00:00Z', nome: 'João Teste da Silva', telefone: '(41) 99999-0001', acompanhantes: [{ nome: 'Maria Teste da Silva', crianca: false }], observacoes: '', pago: false, pago_em: null, forma_pagamento: null },
     ],
     comprovantes_evento: [],
     ofertas_evento: [],
