@@ -173,7 +173,8 @@ test.describe('Visitantes', () => {
     // mensagem pronta "Sentimos sua falta" já traz o próximo culto no lugar de {culto}
     await page.click('[data-cv-avulsa="falta"]');
     await expect(texto).toHaveValue(/sentimos sua falta/);
-    await expect(texto).toHaveValue(/\*Culto de Domingo\*/);
+    // o próximo culto pode ser o domingo fixo ou o culto da escala (daqui a 2 dias), conforme o dia da semana em que o teste roda
+    await expect(texto).toHaveValue(/\*Culto de (Domingo|Teste)\*/);
     await expect(texto).not.toHaveValue(/\{culto\}/);
     await expect(page.locator('#cv-versao')).toBeHidden();
     // envio: o WhatsApp abre com o nome da pessoa no lugar de {nome}
