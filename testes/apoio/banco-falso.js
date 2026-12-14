@@ -31,6 +31,7 @@ const PADROES = {
   atualizacoes_cadastrais: () => ({ email: '', situacao: 'pendente', membro_id: null, resolvido_em: null, foto: '', tipo: 'adulto', campos: '', pedido_para: null }),
   inscricoes_evento: () => ({ telefone: '', acompanhantes: [], observacoes: '', pago: false, pago_em: null }),
   comprovantes_evento: () => ({ telefone: '', situacao: 'novo', conferido_em: null }),
+  ofertas_evento: () => ({ telefone: '', pago: false, pago_em: null, observacoes: '' }),
   agenda: () => ({ hora: '', local: '', descricao: '', culto: false, publico: true, ativo: true, criado_por: '' }),
   atividades: () => ({ tipo: 'culto', horario: '', lider: '', local: '', codigo: crypto.randomBytes(4).toString('hex'), ativa: true, lider_email: '' }),
   usuarios_autorizados: () => ({ nome: '', administrador: false, tesoureiro: false, midia: false }),
@@ -46,6 +47,7 @@ const CHECKS = {
   visitantes: (l) => l.nome?.length >= 2 && l.nome.length <= 120 && String(l.telefone).length <= 30 && String(l.bairro || '').length <= 80 && String(l.pedido_oracao || '').length <= 1000,
   pedidos_oracao: (l) => String(l.nome).length <= 120 && String(l.telefone).length <= 20 && l.pedido?.length >= 3 && l.pedido.length <= 2000,
   inscricoes_evento: (l) => l.nome?.length >= 2 && l.nome.length <= 120 && String(l.telefone).length <= 20 && Array.isArray(l.acompanhantes) && l.acompanhantes.length <= 20 && JSON.stringify(l.acompanhantes).length <= 4000,
+  ofertas_evento: (l) => l.nome?.length >= 2 && l.nome.length <= 120 && String(l.telefone).length <= 20 && Number(l.valor) > 0 && Number(l.valor) <= 100000,
   comprovantes_evento: (l) => l.nome?.length >= 2 && l.nome.length <= 120 && String(l.telefone).length <= 20 && /^[a-z0-9-]{3,40}\/[0-9a-f-]{36}\.(jpg|pdf)$/.test(l.arquivo),
   atualizacoes_cadastrais: (l) => l.nome?.length >= 3 && l.nome.length <= 120 && l.lgpd_consentimento === true
     && ((l.pedido_para && l.telefone === '') || (String(l.telefone).length >= 10 && String(l.telefone).length <= 20))

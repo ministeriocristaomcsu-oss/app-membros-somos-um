@@ -102,6 +102,7 @@ function dadosIniciais() {
       { id: crypto.randomUUID(), evento: 'jantar-teste', criado_em: diasAtras(1) + 'T10:00:00Z', nome: 'João Teste da Silva', telefone: '(41) 99999-0001', acompanhantes: [{ nome: 'Maria Teste da Silva', crianca: false }], observacoes: '', pago: false, pago_em: null },
     ],
     comprovantes_evento: [],
+    ofertas_evento: [],
     tesouraria_lancamentos: [
       { id: 'l1', data: diasAtras(0), descricao: 'Dízimo João Teste', categoria: 'Dízimos', tipo: 'entrada', fixa: false, valor: 100, forma_pagamento: 'Pix', conta_fixa_id: null, membro_id: ID.joao, criado_em: hoje + 'T10:00:00Z', criado_por: '' },
       { id: 'l2', data: diasAtras(0), descricao: 'Conta de luz', categoria: 'Luz', tipo: 'saida', fixa: false, valor: 40.5, forma_pagamento: 'Pix', conta_fixa_id: null, membro_id: null, criado_em: hoje + 'T11:00:00Z', criado_por: '' },

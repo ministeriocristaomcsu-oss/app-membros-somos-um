@@ -81,6 +81,7 @@ async function insCarregarLista() {
     const { data, error } = await sb.from('inscricoes_evento').select('*').eq('evento', ins.atual).order('criado_em');
     if (error) ins.erro = error; else ins.lista = data || [];
     await insCarregarComprovantes();
+    if (typeof ofeCarregar === 'function') await ofeCarregar(ins.atual);
   }
   if (estado.aba === 'inscricoes') renderInscricoes();
 }
@@ -153,6 +154,8 @@ function renderInscricoes() {
         <button class="btn btn-sec" id="ins-texto" ${ins.lista.length ? '' : 'disabled'}>Copiar lista</button>
       </div>
     </div>
+    ${typeof ofeHtml === 'function' ? ofeHtml(ev) : ''}
+    ${typeof ofe !== 'undefined' && ofe.aberta && !ofe.erro ? `<h2>📝 Inscrições (${t.inscricoes})</h2>` : ''}
     ${ins.compOk === false && temPago ? '<div class="aviso">Para receber comprovantes pela página, falta rodar uma vez o arquivo 2026-11-30-comprovantes.sql no Supabase (SQL Editor).</div>' : ''}
     ${novos.length ? `<h2>📎 Comprovantes para conferir (${novos.length})</h2><p class="dica">Confira se o valor e a data batem com o extrato do banco, escolha a família e dê baixa.</p>${novos.map(insCompCard).join('')}<h2>Famílias inscritas</h2>` : ''}
     ${temPago && ins.lista.length ? `<div class="barra">${[['todos', `Todos (${t.inscricoes})`], ['faltam', `Falta pagar (${t.inscricoes - t.pagos})`], ['pagos', `Pagaram (${t.pagos})`]].map(([k, tx]) => `<button class="btn ${ins.filtroPago === k ? 'btn-pri' : 'btn-sec'}" style="flex:1;min-width:0;padding:9px 4px;font-size:13px" data-ins-filtro="${k}">${tx}</button>`).join('')}</div>` : ''}
@@ -164,7 +167,7 @@ function renderInscricoes() {
     ${lista.map((i, k) => insCard(i, ins.lista.indexOf(i) + 1, porTel)).join('') || `<div class="card vazio">${ins.lista.length ? 'Ninguém com esse nome.' : 'Ainda não há inscrições. Mande o link no WhatsApp!'}</div>`}
     <div class="acoes"><button class="btn btn-sec" id="ins-novo-evento">+ Criar outro evento com inscrição</button></div>`;
 
-  const texto = `🍽️ *${ev.titulo}*${ev.quando ? `\n📅 ${ev.quando}` : ''}${ev.local ? `\n📍 ${ev.local}` : ''}\n\nFaça a inscrição de você e de quem vai com você até ${insPrazoTexto(ev.prazo).slice(0, 5)}: ${link}`;
+  const texto = `${/jantar/i.test(ev.titulo) ? '🍽️' : /natal/i.test(ev.titulo) ? '🎄' : '📣'} *${ev.titulo}*${ev.quando ? `\n📅 ${ev.quando}` : ''}${ev.local ? `\n📍 ${ev.local}` : ''}\n\nFaça a inscrição de você e de quem vai com você até ${insPrazoTexto(ev.prazo).slice(0, 5)}: ${link}`;
   $('#ins-copiar').onclick = () => navigator.clipboard.writeText(texto).then(() => toast('Mensagem com o link copiada.'), () => toast(link));
   $('#ins-wa').onclick = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(texto), '_blank');
   $('#ins-qr-btn').onclick = () => {
@@ -205,6 +208,7 @@ function renderInscricoes() {
     };
     ['im-adultos', 'im-criancas'].forEach((id) => ($('#' + id).oninput = resumo)); resumo();
   }
+  if (typeof ofeLigar === 'function') ofeLigar(ev);
   $('#ins-imprimir').onclick = () => insImprimir(ev);
   $('#ins-planilha').onclick = () => insPlanilha(ev);
   $('#ins-texto').onclick = () => {

@@ -173,7 +173,8 @@ test.describe('Visitantes', () => {
     // mensagem pronta "Sentimos sua falta" já traz o próximo culto no lugar de {culto}
     await page.click('[data-cv-avulsa="falta"]');
     await expect(texto).toHaveValue(/sentimos sua falta/);
-    await expect(texto).toHaveValue(/\*Culto de Domingo\*/);
+    // o próximo culto pode ser o domingo fixo ou o culto da escala (daqui a 2 dias), conforme o dia da semana em que o teste roda
+    await expect(texto).toHaveValue(/\*Culto de (Domingo|Teste)\*/);
     await expect(texto).not.toHaveValue(/\{culto\}/);
     await expect(page.locator('#cv-versao')).toBeHidden();
     // envio: o WhatsApp abre com o nome da pessoa no lugar de {nome}
@@ -198,6 +199,40 @@ test.describe('Oração', () => {
     const txt = await page.evaluate(() => navigator.clipboard.readText());
     expect(txt).toContain('Pela saúde da minha mãe');
     expect(txt).not.toContain('Pedido particular');
+  });
+});
+
+test.describe('Ofertas do evento', () => {
+  test('cola a lista do WhatsApp, soma, marca entregue e lembra no WhatsApp @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'inscricoes');
+    await page.click('#ofe-abrir');
+    await page.fill('#ofe-texto', 'Festa das crianças 19 de dezembro 2026\nOziel 50.00\nJoão Teste da Silva 20\nVice 20.00 pago\nPr Fernando 50\nBruno 50 pago\n190.00');
+    await expect(page.locator('#ofe-previa')).toContainText('5 ofertas · total R$ 190,00 · 2 já entregues');
+    await expect(page.locator('#ofe-previa')).toContainText('deixadas de fora (sem nome e valor): Festa das crianças 19 de dezembro 2026');
+    await page.click('#ofe-importar');
+    await expect.poll(() => banco.t.ofertas_evento.length).toBe(5);
+    expect(banco.t.ofertas_evento.find((o) => o.nome === 'Pr Fernando').valor).toBe(50);
+    expect(banco.t.ofertas_evento.filter((o) => o.pago).map((o) => o.nome)).toEqual(['Vice', 'Bruno']);
+    // nome igual ao cadastro já vem com o WhatsApp
+    expect(banco.t.ofertas_evento.find((o) => o.nome === 'João Teste da Silva').telefone).not.toBe('');
+    const resumo = page.locator('#ofe-resumo');
+    await expect(resumo).toContainText('R$ 190,00');
+    await expect(resumo).toContainText('R$ 70,00');
+    await expect(resumo).toContainText('R$ 120,00');
+    const oziel = banco.t.ofertas_evento.find((o) => o.nome === 'Oziel');
+    await page.locator(`[data-ofe="${oziel.id}"] [data-ofe-pago]`).click();
+    await expect.poll(() => banco.t.ofertas_evento.find((o) => o.nome === 'Oziel').pago).toBe(true);
+    await expect(resumo).toContainText('R$ 70,00');
+    const joao = banco.t.ofertas_evento.find((o) => o.nome === 'João Teste da Silva');
+    const lembrar = page.locator(`[data-ofe="${joao.id}"] a.btn-wa`);
+    const href = decodeURIComponent(await lembrar.getAttribute('href'));
+    expect(href).toContain('R$ 20,00');
+    expect(href).toContain('Paz do Senhor');
+    expect(href).toContain('@mcsomosum');
+    const txt = await page.evaluate(() => ofeTextoLista(ins.eventos.find((e) => e.codigo === ins.atual)));
+    expect(txt).toContain('Oziel – R$ 50,00 ✅');
+    expect(txt).toContain('Total: *R$ 190,00*');
   });
 });
 
