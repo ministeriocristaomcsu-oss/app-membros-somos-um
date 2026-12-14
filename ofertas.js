@@ -2,20 +2,28 @@
 // Aparece na aba "Inscrições", dentro do evento escolhido. Primeiro uso: Festa de Natal das Crianças (19/12/2026).
 // Tabela ofertas_evento (supabase/sql/2026-12-14-ofertas-evento.sql). Só a equipe vê.
 // Usa do index.html / inscricoes.js: sb, $, esc, toast, telefoneWa, primeiroNome, reais, ins, insNorm, insMembros, insTz, PIX_IGREJA, pixCopiaECola.
-const ofe = { lista: [], erro: null, evento: null, aberta: false, filtro: 'todos', novo: false, colar: false, aberto: null };
+const ofe = { lista: [], erro: null, evento: null, aberta: false, filtro: 'todos', novo: false, colar: false, aberto: null, escolhendo: null, temForma: true };
+
+// Formas de pagamento de quem já entregou
+const OFE_FORMAS = [['pix', 'Pix', '📱'], ['dinheiro', 'Dinheiro', '💵'], ['debito', 'Cartão débito', '💳'], ['credito', 'Cartão crédito', '💳']];
+const ofeForma = (k) => OFE_FORMAS.find((f) => f[0] === k);
+const ofeFormaTexto = (k) => { const f = ofeForma(k); return f ? f[2] + ' ' + f[1] : ''; };
 
 async function ofeCarregar(evento) {
   ofe.evento = evento; ofe.lista = []; ofe.erro = null; ofe.aberto = null;
   if (!evento) return;
   const { data, error } = await sb.from('ofertas_evento').select('*').eq('evento', evento).order('criado_em');
   if (error) ofe.erro = error; else ofe.lista = data || [];
+  ofe.temForma = !ofe.lista.length || 'forma_pagamento' in ofe.lista[0]; // coluna nova (2026-12-14-ofertas-forma.sql)
   if (ofe.lista.length) ofe.aberta = true;
 }
 
 function ofeTotais() {
   const soma = (l) => l.reduce((s, o) => s + Number(o.valor || 0), 0);
   const pagos = ofe.lista.filter((o) => o.pago);
-  return { qtd: ofe.lista.length, prometido: soma(ofe.lista), recebido: soma(pagos), pagos: pagos.length, faltam: ofe.lista.length - pagos.length, falta: soma(ofe.lista) - soma(pagos) };
+  const porForma = {};
+  pagos.forEach((o) => { const k = o.forma_pagamento || ''; porForma[k] = (porForma[k] || 0) + Number(o.valor || 0); });
+  return { porForma, qtd: ofe.lista.length, prometido: soma(ofe.lista), recebido: soma(pagos), pagos: pagos.length, faltam: ofe.lista.length - pagos.length, falta: soma(ofe.lista) - soma(pagos) };
 }
 
 // "50", "50.00", "50,00", "R$ 50" -> 50
@@ -25,12 +33,14 @@ const ofeValor = (t) => { const m = String(t || '').replace(/\s/g, '').replace(/
 function ofeLerLista(txt) {
   const linhas = [], ignoradas = [];
   String(txt || '').split(/\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
-    const pago = /\bpag[oa]\b|✅/i.test(l);
-    const semPago = l.replace(/\bpag[oa]\b|✅/gi, ' ').trim();
+    const n = l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const forma = /\bpix\b/.test(n) ? 'pix' : /\bdinheiro\b|\bespecie\b/.test(n) ? 'dinheiro' : /\bdebito\b/.test(n) ? 'debito' : /\bcredito\b/.test(n) ? 'credito' : null;
+    const pago = /\bpag[oa]\b|✅/i.test(l) || !!forma;
+    const semPago = l.replace(/\bpag[oa]\b|✅|\bpix\b|\bdinheiro\b|\besp[eé]cie\b|\b(cart[aã]o\s+)?(de\s+)?(d[eé]bito|cr[eé]dito)\b|\bno\b|\bem\b|[()–-]+\s*$/gi, ' ').replace(/\s+/g, ' ').trim();
     const m = semPago.match(/^(.*?)[\s:–-]*(?:R\$\s*)?(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:reais)?$/i);
     const nome = m ? m[1].replace(/[\s:–-]+$/, '').trim().replace(/\s+/g, ' ') : '';
     const valor = m ? ofeValor(m[2]) : null;
-    if (nome.length >= 2 && !/\d/.test(nome) && valor > 0) linhas.push({ nome: nome.slice(0, 120), valor, pago });
+    if (nome.length >= 2 && !/\d/.test(nome) && valor > 0) linhas.push({ nome: nome.slice(0, 120), valor, pago, forma });
     else if (!/^\s*(R\$\s*)?[\d.,]+\s*$/.test(l)) ignoradas.push(l);
   });
   return { linhas, ignoradas };
@@ -117,6 +127,8 @@ function ofeHtml(ev) {
       </div>
       <div style="height:10px;border-radius:6px;background:var(--line,#ddd);margin-top:10px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--green)"></div></div>
       <div class="sub" style="text-align:center;margin-top:4px">${pct}% já entregue</div>
+      ${t.pagos && ofe.temForma ? `<div class="sub" style="text-align:center;margin-top:6px">${Object.entries(t.porForma).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k ? ofeFormaTexto(k) : '❓ Sem forma'}: <b>${reais(v)}</b>`).join(' · ')}</div>` : ''}
+      ${!ofe.temForma ? '<div class="aviso" style="margin-top:10px">Para anotar a forma de pagamento (Pix, dinheiro, cartão), falta rodar uma vez o arquivo 2026-12-14-ofertas-forma.sql no Supabase (SQL Editor).</div>' : ''}
       <div class="acoes">
         <button class="btn btn-pri" id="ofe-novo">${ofe.novo ? 'Fechar' : '➕ Incluir oferta'}</button>
         <button class="btn btn-sec" id="ofe-colar">${ofe.colar ? 'Fechar' : '📋 Colar lista'}</button>
@@ -130,11 +142,12 @@ function ofeHtml(ev) {
       <div class="grade"><div><label>Valor (R$) *</label><input id="ofe-valor" inputmode="decimal" placeholder="50"></div>
       <div><label>WhatsApp (se souber)</label><input id="ofe-tel" inputmode="tel" maxlength="20" placeholder="(41) 9 9999-9999"></div></div>
       <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="ofe-pago" style="width:auto"> Já entregou</label>
+      ${ofe.temForma ? `<div id="ofe-forma-box" class="oculto"><label>Forma de pagamento</label><select id="ofe-forma">${OFE_FORMAS.map(([k, tx]) => `<option value="${k}">${tx}</option>`).join('')}</select></div>` : ''}
       <div class="acoes"><button class="btn btn-pri" id="ofe-salvar" style="width:100%">Salvar oferta</button></div>
     </div>` : ''}
     ${ofe.colar ? `<div class="card">
       <div class="nome">Colar a lista do WhatsApp</div>
-      <p class="dica">Uma pessoa por linha, com o nome e o valor. Se já entregou, escreva <b>pago</b> no fim. Ex.:<br>Oziel 50.00<br>Bruno 50 pago</p>
+      <p class="dica">Uma pessoa por linha, com o nome e o valor. Se já entregou, escreva <b>pago</b> ou a forma (<b>pix</b>, <b>dinheiro</b>, <b>débito</b>, <b>crédito</b>) no fim. Ex.:<br>Oziel 50.00<br>Bruno 50 pago pix</p>
       <textarea id="ofe-texto" style="min-height:160px"></textarea>
       <p class="dica" id="ofe-previa" style="font-weight:600"></p>
       <div class="acoes"><button class="btn btn-pri" id="ofe-importar" style="width:100%">Incluir estas ofertas</button></div>
@@ -151,7 +164,7 @@ function ofeCard(o) {
   const igual = ofeMembroIgual(o);
   return `<div class="card" data-ofe="${o.id}">
     <div class="nome">${num}. ${esc(o.nome)} <span style="font-weight:600">· ${reais(o.valor)}</span></div>
-    ${o.pago ? `<div style="margin:6px 0"><span class="tag" style="background:var(--green-soft);color:var(--green)">✅ Entregue${o.pago_em ? ' em ' + new Date(o.pago_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' }) : ''}</span></div>` : '<div style="margin:6px 0"><span class="tag">⏳ Falta entregar</span></div>'}
+    ${o.pago ? `<div style="margin:6px 0"><span class="tag" style="background:var(--green-soft);color:var(--green)">✅ Entregue${o.pago_em ? ' em ' + new Date(o.pago_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' }) : ''}${o.forma_pagamento ? ' · ' + ofeFormaTexto(o.forma_pagamento) : ''}</span>${ofe.temForma && !o.forma_pagamento ? ' <span class="tag">❓ forma de pagamento</span>' : ''}</div>` : '<div style="margin:6px 0"><span class="tag">⏳ Falta entregar</span></div>'}
     ${o.telefone ? `<div class="sub">${esc(o.telefone)}</div>` : ''}
     ${o.observacoes ? `<div class="sub" style="margin-top:4px">📝 ${esc(o.observacoes)}</div>` : ''}
     ${ofeBlocoCadastro(o)}
@@ -160,12 +173,18 @@ function ofeCard(o) {
       ${!o.pago && tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent(ofeTextoCobranca(o))}">💬 Lembrar no WhatsApp</a>` : ''}
       <button class="btn btn-sec" data-ofe-mais>${aberto ? 'Fechar' : 'Mais'}</button>
     </div>
+    ${ofe.escolhendo === o.id ? `<div style="margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px">
+      <div class="sub" style="margin-bottom:6px">Como ${esc(primeiroNome(o.nome))} entregou ${reais(o.valor)}?</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${OFE_FORMAS.map(([k, tx, ic]) => `<button type="button" class="btn btn-pri" data-ofe-forma="${k}">${ic} ${tx}</button>`).join('')}</div>
+      <div class="acoes"><button type="button" class="btn btn-sec" data-ofe-forma-cancelar style="width:100%">Cancelar</button></div>
+    </div>` : ''}
     ${aberto ? `
       ${!tel && igual && telefoneWa(igual.telefone) ? `<div class="acoes"><button class="btn btn-sec" data-ofe-membro="${igual.id}" style="width:100%">📲 Puxar o WhatsApp do cadastro (${esc(igual.nome)})</button></div>` : ''}
       <div class="grade">
         <div class="inteiro"><label>Nome</label><input class="ofe-e-nome" maxlength="120" value="${esc(o.nome)}"></div>
         <div><label>Valor (R$)</label><input class="ofe-e-valor" inputmode="decimal" value="${Number(o.valor).toFixed(2).replace('.', ',')}"></div>
         <div><label>WhatsApp</label><input class="ofe-e-tel" inputmode="tel" maxlength="20" value="${esc(o.telefone)}"></div>
+        ${o.pago && ofe.temForma ? `<div class="inteiro"><label>Forma de pagamento</label><select class="ofe-e-forma"><option value="">(não informada)</option>${OFE_FORMAS.map(([k, tx]) => `<option value="${k}" ${o.forma_pagamento === k ? 'selected' : ''}>${tx}</option>`).join('')}</select></div>` : ''}
         <div class="inteiro"><label>Anotação</label><input class="ofe-e-obs" maxlength="500" value="${esc(o.observacoes)}"></div>
       </div>
       <div class="acoes"><button class="btn btn-pri" data-ofe-salvar>Salvar</button><button class="btn btn-perigo" data-ofe-excluir>Excluir oferta</button></div>` : ''}
@@ -190,6 +209,7 @@ function ofeLigar(ev) {
 
   if (ofe.novo) {
     const nome = $('#ofe-nome');
+    $('#ofe-pago').onchange = () => { const b = $('#ofe-forma-box'); if (b) b.classList.toggle('oculto', !$('#ofe-pago').checked); };
     nome.onchange = () => { const m = insMembros().find((x) => x.nome === nome.value); if (m && telefoneWa(m.telefone) && !$('#ofe-tel').value) $('#ofe-tel').value = m.telefone; };
     $('#ofe-salvar').onclick = async () => {
       const n = nome.value.trim().replace(/\s+/g, ' '), v = ofeValor($('#ofe-valor').value), tel = $('#ofe-tel').value.trim().slice(0, 20);
@@ -198,6 +218,7 @@ function ofeLigar(ev) {
       if (tel && !telefoneWa(tel)) return toast('Número incompleto: coloque o DDD e o número.');
       const pago = $('#ofe-pago').checked;
       const linha = { evento: ev.codigo, nome: n.slice(0, 120), valor: v, telefone: tel, pago, pago_em: pago ? new Date().toISOString() : null };
+      if (pago && $('#ofe-forma')) linha.forma_pagamento = $('#ofe-forma').value;
       const { data, error } = await sb.from('ofertas_evento').insert(linha).select().single();
       if (error) return toast('Não consegui salvar: ' + error.message);
       ofe.lista.push(data); ofe.novo = false; renderInscricoes(); toast(`✅ Oferta de ${data.nome} anotada: ${reais(data.valor)}.`);
@@ -219,7 +240,9 @@ function ofeLigar(ev) {
       const agora = new Date().toISOString();
       const novos = linhas.map((l) => {
         const m = insMembros().find((x) => insNorm(x.nome) === insNorm(l.nome));
-        return { evento: ev.codigo, nome: l.nome, valor: l.valor, telefone: m && telefoneWa(m.telefone) ? m.telefone.slice(0, 20) : '', pago: l.pago, pago_em: l.pago ? agora : null };
+        const linha = { evento: ev.codigo, nome: l.nome, valor: l.valor, telefone: m && telefoneWa(m.telefone) ? m.telefone.slice(0, 20) : '', pago: l.pago, pago_em: l.pago ? agora : null };
+        if (ofe.temForma && l.forma) linha.forma_pagamento = l.forma;
+        return linha;
       });
       const bt = $('#ofe-importar'); bt.disabled = true; bt.textContent = 'Salvando…';
       const { data, error } = await sb.from('ofertas_evento').insert(novos).select();
@@ -232,9 +255,19 @@ function ofeLigar(ev) {
   document.querySelectorAll('[data-ofe]').forEach((card) => {
     const o = ofe.lista.find((x) => x.id === card.dataset.ofe);
     card.querySelector('[data-ofe-pago]').onclick = () => {
-      if (o.pago && !confirm(`Desmarcar a oferta de ${o.nome} como entregue?`)) return;
-      ofeAtualizar(o, { pago: !o.pago, pago_em: o.pago ? null : new Date().toISOString() }, o.pago ? 'Desmarcado.' : `✅ ${o.nome}: ${reais(o.valor)} entregue.`);
+      if (o.pago) {
+        if (!confirm(`Desmarcar a oferta de ${o.nome} como entregue?`)) return;
+        return ofeAtualizar(o, ofe.temForma ? { pago: false, pago_em: null, forma_pagamento: null } : { pago: false, pago_em: null }, 'Desmarcado.');
+      }
+      if (!ofe.temForma) return ofeAtualizar(o, { pago: true, pago_em: new Date().toISOString() }, `✅ ${o.nome}: ${reais(o.valor)} entregue.`);
+      ofe.escolhendo = ofe.escolhendo === o.id ? null : o.id; renderInscricoes(); // pergunta a forma de pagamento
     };
+    card.querySelectorAll('[data-ofe-forma]').forEach((b) => (b.onclick = () => {
+      ofe.escolhendo = null;
+      ofeAtualizar(o, { pago: true, pago_em: new Date().toISOString(), forma_pagamento: b.dataset.ofeForma }, `✅ ${o.nome}: ${reais(o.valor)} entregue (${ofeForma(b.dataset.ofeForma)[1]}).`);
+    }));
+    const fc = card.querySelector('[data-ofe-forma-cancelar]');
+    if (fc) fc.onclick = () => { ofe.escolhendo = null; renderInscricoes(); };
     card.querySelector('[data-ofe-mais]').onclick = () => { ofe.aberto = ofe.aberto === o.id ? null : o.id; renderInscricoes(); };
     const ligar = (root) => root.querySelectorAll('[data-ofe-membro]').forEach((b) => (b.onclick = () => {
       const m = insMembros().find((x) => x.id === b.dataset.ofeMembro);
@@ -255,7 +288,10 @@ function ofeLigar(ev) {
       if (n.length < 2) return toast('Escreva o nome.');
       if (!(v > 0)) return toast('Valor inválido (ex.: 50 ou 50,00).');
       if (tel && !telefoneWa(tel)) return toast('Número incompleto: coloque o DDD e o número.');
-      ofeAtualizar(o, { nome: n.slice(0, 120), valor: v, telefone: tel, observacoes: card.querySelector('.ofe-e-obs').value.trim().slice(0, 500) }, 'Oferta salva.');
+      const campos = { nome: n.slice(0, 120), valor: v, telefone: tel, observacoes: card.querySelector('.ofe-e-obs').value.trim().slice(0, 500) };
+      const fs = card.querySelector('.ofe-e-forma');
+      if (fs) campos.forma_pagamento = fs.value || null;
+      ofeAtualizar(o, campos, 'Oferta salva.');
     };
     const ex = card.querySelector('[data-ofe-excluir]');
     if (ex) ex.onclick = async () => {

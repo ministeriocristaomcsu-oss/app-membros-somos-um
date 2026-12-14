@@ -228,7 +228,7 @@ test.describe('Ofertas do evento', () => {
     await abrirApp(page, entrarComo);
     await aba(page, 'inscricoes');
     await page.click('#ofe-abrir');
-    await page.fill('#ofe-texto', 'Festa das crianças 19 de dezembro 2026\nOziel 50.00\nJoão Teste da Silva 20\nVice 20.00 pago\nPr Fernando 50\nBruno 50 pago\n190.00');
+    await page.fill('#ofe-texto', 'Festa das crianças 19 de dezembro 2026\nOziel 50.00\nJoão Teste da Silva 20\nVice 20.00 pago\nPr Fernando 50\nBruno 50 pago dinheiro\n190.00');
     await expect(page.locator('#ofe-previa')).toContainText('5 ofertas · total R$ 190,00 · 2 já entregues');
     await expect(page.locator('#ofe-previa')).toContainText('deixadas de fora (sem nome e valor): Festa das crianças 19 de dezembro 2026');
     await page.click('#ofe-importar');
@@ -242,8 +242,13 @@ test.describe('Ofertas do evento', () => {
     await expect(resumo).toContainText('R$ 70,00');
     await expect(resumo).toContainText('R$ 120,00');
     const oziel = banco.t.ofertas_evento.find((o) => o.nome === 'Oziel');
+    expect(banco.t.ofertas_evento.find((o) => o.nome === 'Bruno').forma_pagamento).toBe('dinheiro');
     await page.locator(`[data-ofe="${oziel.id}"] [data-ofe-pago]`).click();
+    await page.locator(`[data-ofe="${oziel.id}"] [data-ofe-forma="pix"]`).click();
     await expect.poll(() => banco.t.ofertas_evento.find((o) => o.nome === 'Oziel').pago).toBe(true);
+    expect(banco.t.ofertas_evento.find((o) => o.nome === 'Oziel').forma_pagamento).toBe('pix');
+    await expect(page.locator(`[data-ofe="${oziel.id}"]`)).toContainText('📱 Pix');
+    await expect(resumo).toContainText('💵 Dinheiro: R$ 50,00');
     await expect(resumo).toContainText('R$ 70,00');
     const joao = banco.t.ofertas_evento.find((o) => o.nome === 'João Teste da Silva');
     const lembrar = page.locator(`[data-ofe="${joao.id}"] a.btn-wa`);
