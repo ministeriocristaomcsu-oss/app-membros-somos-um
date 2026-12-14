@@ -38,10 +38,43 @@ function ofeLerLista(txt) {
 
 // Nome igual no cadastro de membros (para puxar o WhatsApp)
 const ofeMembroIgual = (o) => insMembros().find((m) => insNorm(m.nome) === insNorm(o.nome)) || null;
+// Sugestões parecidas no cadastro: apelido (Manu → Emanuel, Vice → Vicentina), grafia (Michelle → Michele, Aliff → Alef)
+function ofeDist(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
 function ofeSugestoes(o) {
-  const p = insNorm(o.nome).split(' ').filter((t) => t.length > 1);
+  const p = insNorm(o.nome).replace(/^(cunhad[oa]|irma[o]?|esposa|marido|filh[oa]|mae|pai|tia?|tio) (d[aoe]s? )?/, '').split(' ').filter((t) => t.length > 1);
   if (!p.length) return [];
-  return insMembros().filter((m) => { const mp = insNorm(m.nome).split(' '); return mp[0] === p[0] && p.slice(1).every((t) => mp.includes(t)); }).slice(0, 4);
+  const pontos = (m) => {
+    const mp = insNorm(m.nome).split(' ');
+    let melhor = 0;
+    mp.forEach((w, k) => {
+      const peso = k === 0 ? 1 : 0.6; // primeiro nome conta mais
+      p.forEach((t) => {
+        let v = 0;
+        if (w === t) v = 4;
+        else if (t.length >= 3 && (w.startsWith(t) || t.startsWith(w) && w.length >= 3)) v = 3;
+        else if (t.length >= 4 && ofeDist(w, t) <= (t.length >= 5 ? 2 : 1)) v = 3;
+        else if (t.length >= 3 && w.includes(t)) v = 2;
+        melhor = Math.max(melhor, v * peso);
+      });
+    });
+    return melhor + p.slice(1).filter((t) => mp.includes(t)).length * 2;
+  };
+  return insMembros().map((m) => ({ m, pts: pontos(m) })).filter((x) => x.pts >= 1.8).sort((a, b) => b.pts - a.pts || a.m.nome.localeCompare(b.m.nome)).slice(0, 5).map((x) => x.m);
+}
+const ofeChip = (m) => `<button type="button" class="btn btn-sec" data-ofe-membro="${m.id}" style="padding:7px 10px;font-size:13px;flex:none">${esc(m.nome)}${telefoneWa(m.telefone) ? ' 📱' : ''}</button>`;
+function ofeBlocoCadastro(o) {
+  if (!insMembros().length || ofeMembroIgual(o)) return '';
+  const sug = ofeSugestoes(o);
+  return `<div style="margin-top:8px;padding:8px;border:1px dashed var(--line,#ddd);border-radius:10px">
+    <div class="sub" style="margin-bottom:6px">🔗 Quem é no cadastro de membros? Toque no nome certo.</div>
+    <div class="ofe-chips" style="display:flex;flex-wrap:wrap;gap:6px">${sug.map(ofeChip).join('') || '<span class="sub">Nenhum nome parecido. Procure abaixo.</span>'}</div>
+    <input class="ofe-busca-membro" placeholder="Procurar outro nome no cadastro..." style="margin-top:6px">
+  </div>`;
 }
 
 function ofeTextoCobranca(o) {
@@ -74,7 +107,7 @@ function ofeHtml(ev) {
   const t = ofeTotais();
   const pct = t.prometido ? Math.round((t.recebido / t.prometido) * 100) : 0;
   const lista = ofe.lista.filter((o) => ofe.filtro === 'todos' || (ofe.filtro === 'pagos') === !!o.pago);
-  const semTel = ofe.lista.filter((o) => !o.pago && !telefoneWa(o.telefone)).length;
+  const semCad = insMembros().length ? ofe.lista.filter((o) => !ofeMembroIgual(o)).length : 0;
   return `<h2>🎁 Ofertas para o evento</h2>
     <div class="card" id="ofe-resumo">
       <div class="grade" style="text-align:center;grid-template-columns:repeat(3,1fr)">
@@ -107,7 +140,7 @@ function ofeHtml(ev) {
       <div class="acoes"><button class="btn btn-pri" id="ofe-importar" style="width:100%">Incluir estas ofertas</button></div>
     </div>` : ''}
     ${t.qtd ? `<div class="barra">${[['todos', `Todos (${t.qtd})`], ['faltam', `Falta entregar (${t.faltam})`], ['pagos', `Entregaram (${t.pagos})`]].map(([k, tx]) => `<button class="btn ${ofe.filtro === k ? 'btn-pri' : 'btn-sec'}" style="flex:1;min-width:0;padding:9px 4px;font-size:13px" data-ofe-filtro="${k}">${tx}</button>`).join('')}</div>` : ''}
-    ${semTel && ofe.filtro !== 'pagos' ? `<p class="dica" style="margin:8px 0">📵 ${semTel} ${semTel === 1 ? 'pessoa que falta entregar está' : 'pessoas que faltam entregar estão'} sem WhatsApp. Toque em <b>Mais</b> para puxar do cadastro ou digitar o número.</p>` : ''}
+    ${semCad ? `<p class="dica" style="margin:8px 0">🔗 ${semCad} ${semCad === 1 ? 'nome ainda não está ligado' : 'nomes ainda não estão ligados'} ao cadastro de membros. Em cada um, toque no nome certo para trazer o nome completo e o WhatsApp.</p>` : ''}
     ${lista.map(ofeCard).join('') || (t.qtd ? '<div class="card vazio">Ninguém aqui.</div>' : '<div class="card vazio">Nenhuma oferta anotada ainda.</div>')}`;
 }
 
@@ -116,12 +149,12 @@ function ofeCard(o) {
   const aberto = ofe.aberto === o.id;
   const num = ofe.lista.indexOf(o) + 1;
   const igual = ofeMembroIgual(o);
-  const sug = !tel && !igual ? ofeSugestoes(o).filter((m) => telefoneWa(m.telefone)) : [];
   return `<div class="card" data-ofe="${o.id}">
     <div class="nome">${num}. ${esc(o.nome)} <span style="font-weight:600">· ${reais(o.valor)}</span></div>
     ${o.pago ? `<div style="margin:6px 0"><span class="tag" style="background:var(--green-soft);color:var(--green)">✅ Entregue${o.pago_em ? ' em ' + new Date(o.pago_em).toLocaleDateString('pt-BR', { ...insTz, day: '2-digit', month: '2-digit' }) : ''}</span></div>` : '<div style="margin:6px 0"><span class="tag">⏳ Falta entregar</span></div>'}
     ${o.telefone ? `<div class="sub">${esc(o.telefone)}</div>` : ''}
     ${o.observacoes ? `<div class="sub" style="margin-top:4px">📝 ${esc(o.observacoes)}</div>` : ''}
+    ${ofeBlocoCadastro(o)}
     <div class="acoes" style="margin-top:10px">
       <button class="btn ${o.pago ? 'btn-sec' : 'btn-pri'}" data-ofe-pago>${o.pago ? 'Desmarcar' : '💰 Marcar entregue'}</button>
       ${!o.pago && tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent(ofeTextoCobranca(o))}">💬 Lembrar no WhatsApp</a>` : ''}
@@ -129,7 +162,6 @@ function ofeCard(o) {
     </div>
     ${aberto ? `
       ${!tel && igual && telefoneWa(igual.telefone) ? `<div class="acoes"><button class="btn btn-sec" data-ofe-membro="${igual.id}" style="width:100%">📲 Puxar o WhatsApp do cadastro (${esc(igual.nome)})</button></div>` : ''}
-      ${sug.length ? `<div class="sub" style="margin-top:8px">🔗 É alguém do cadastro?</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${sug.map((m) => `<button type="button" class="btn btn-sec" data-ofe-membro="${m.id}" style="padding:7px 10px;font-size:13px;flex:none">${esc(m.nome)} 📱</button>`).join('')}</div>` : ''}
       <div class="grade">
         <div class="inteiro"><label>Nome</label><input class="ofe-e-nome" maxlength="120" value="${esc(o.nome)}"></div>
         <div><label>Valor (R$)</label><input class="ofe-e-valor" inputmode="decimal" value="${Number(o.valor).toFixed(2).replace('.', ',')}"></div>
@@ -204,11 +236,18 @@ function ofeLigar(ev) {
       ofeAtualizar(o, { pago: !o.pago, pago_em: o.pago ? null : new Date().toISOString() }, o.pago ? 'Desmarcado.' : `✅ ${o.nome}: ${reais(o.valor)} entregue.`);
     };
     card.querySelector('[data-ofe-mais]').onclick = () => { ofe.aberto = ofe.aberto === o.id ? null : o.id; renderInscricoes(); };
-    card.querySelectorAll('[data-ofe-membro]').forEach((b) => (b.onclick = () => {
+    const ligar = (root) => root.querySelectorAll('[data-ofe-membro]').forEach((b) => (b.onclick = () => {
       const m = insMembros().find((x) => x.id === b.dataset.ofeMembro);
-      if (!m || !confirm(`Ligar "${o.nome}" a ${m.nome}?\nO nome passa a ser o do cadastro e o WhatsApp vem junto (${m.telefone}).`)) return;
-      ofeAtualizar(o, { nome: m.nome.slice(0, 120), telefone: (m.telefone || '').slice(0, 20) }, `✅ Ligado a ${m.nome}.`);
+      if (!m || !confirm(`Ligar "${o.nome}" a ${m.nome}?\nO nome passa a ser o do cadastro${telefoneWa(m.telefone) ? ` e o WhatsApp vem junto (${m.telefone})` : ''}.`)) return;
+      ofeAtualizar(o, { nome: m.nome.slice(0, 120), telefone: telefoneWa(m.telefone) ? m.telefone.slice(0, 20) : o.telefone }, `✅ Ligado a ${m.nome}.`);
     }));
+    ligar(card);
+    const bm = card.querySelector('.ofe-busca-membro');
+    if (bm) bm.oninput = () => {
+      const box = card.querySelector('.ofe-chips');
+      box.innerHTML = (bm.value.trim().length < 2 ? ofeSugestoes(o) : insBuscaMembro(bm.value)).map(ofeChip).join('') || '<span class="sub">Ninguém com esse nome no cadastro.</span>';
+      ligar(box);
+    };
     const sv = card.querySelector('[data-ofe-salvar]');
     if (sv) sv.onclick = () => {
       const n = card.querySelector('.ofe-e-nome').value.trim().replace(/\s+/g, ' '), v = ofeValor(card.querySelector('.ofe-e-valor').value);
