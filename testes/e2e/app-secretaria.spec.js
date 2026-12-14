@@ -271,6 +271,24 @@ test.describe('Inscrições', () => {
     await page.click('#ins-encerrar');
     await expect.poll(() => banco.t.eventos_inscricao.find((e) => e.codigo === 'jantar-teste').ativo).toBe(false);
   });
+  test('marca como pago escolhendo a forma de pagamento (Pix, dinheiro, cartão)', async ({ page, banco, entrarComo }) => {
+    const i = banco.t.inscricoes_evento[0];
+    await abrirApp(page, entrarComo);
+    await page.evaluate(() => { EVENTOS_VALORES['jantar-teste'] = { faixas: [[3, 30], [Infinity, 50]], textos: [] }; });
+    await aba(page, 'inscricoes');
+    const card = page.locator(`[data-ins="${i.id}"]`);
+    await card.locator('[data-ins-pago]').click();
+    await card.locator('[data-ins-forma="debito"]').click();
+    await expect.poll(() => banco.t.inscricoes_evento[0].forma_pagamento).toBe('debito');
+    expect(banco.t.inscricoes_evento[0].pago).toBe(true);
+    await expect(page.locator(`[data-ins="${i.id}"]`)).toContainText('💳 Cartão débito');
+    await expect(page.locator('#aba-inscricoes')).toContainText('💳 Cartão débito: R$ 30,00');
+    // trocar a forma depois, em Mais
+    await page.locator(`[data-ins="${i.id}"] [data-ins-mais]`).click();
+    await page.locator(`[data-ins="${i.id}"] .ins-e-forma`).selectOption('dinheiro');
+    await page.locator(`[data-ins="${i.id}"] [data-ins-forma-salvar]`).click();
+    await expect.poll(() => banco.t.inscricoes_evento[0].forma_pagamento).toBe('dinheiro');
+  });
   test('muda quem vai junto depois da inscrição e recalcula o valor @celular', async ({ page, banco, entrarComo }) => {
     const i = banco.t.inscricoes_evento[0]; i.pago = true; i.pago_em = new Date().toISOString();
     await abrirApp(page, entrarComo);

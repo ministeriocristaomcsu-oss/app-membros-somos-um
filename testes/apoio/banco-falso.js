@@ -29,7 +29,7 @@ const PADROES = {
   visitantes: () => ({ telefone: '', email: '', bairro: '', como_conheceu: '', convidado_por: '', primeira_vez: true, pedido_oracao: '', quer_contato_pastor: false, aceita_mensagens: true, lgpd_consentimento: false, primeira_visita: hojeIso(), ultima_visita: hojeIso(), visitas: 1, situacao: 'novo', responsavel: '', observacoes: '', origem: 'qrcode', membro_id: null, aceitou_jesus: null }),
   pedidos_oracao: () => ({ nome: '', telefone: '', sigilo: false, quer_contato: false, situacao: 'novo', observacoes: '' }),
   atualizacoes_cadastrais: () => ({ email: '', situacao: 'pendente', membro_id: null, resolvido_em: null, foto: '', tipo: 'adulto', campos: '', pedido_para: null }),
-  inscricoes_evento: () => ({ telefone: '', acompanhantes: [], observacoes: '', pago: false, pago_em: null }),
+  inscricoes_evento: () => ({ telefone: '', acompanhantes: [], observacoes: '', pago: false, pago_em: null, forma_pagamento: null }),
   comprovantes_evento: () => ({ telefone: '', situacao: 'novo', conferido_em: null }),
   ofertas_evento: () => ({ telefone: '', pago: false, pago_em: null, observacoes: '', forma_pagamento: null }),
   agenda: () => ({ hora: '', local: '', descricao: '', culto: false, publico: true, ativo: true, criado_por: '' }),
@@ -97,7 +97,7 @@ class BancoFalso {
         if (op === 'insert' && linha.situacao === 'novo' && linha.observacoes === '') return true;
         return aut;
       case 'inscricoes_evento':
-        if (op === 'insert' && this.inscricaoAberta(linha.evento) && linha.observacoes === '' && !linha.pago && linha.pago_em == null) return true;
+        if (op === 'insert' && this.inscricaoAberta(linha.evento) && linha.observacoes === '' && !linha.pago && linha.pago_em == null && linha.forma_pagamento == null) return true;
         return aut;
       case 'comprovantes_evento':
         if (op === 'insert' && linha.situacao === 'novo' && linha.conferido_em == null && String(linha.arquivo).split('/')[0] === linha.evento && this.t.eventos_inscricao.some((e) => e.codigo === linha.evento)) return true;

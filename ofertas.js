@@ -5,9 +5,9 @@
 const ofe = { lista: [], erro: null, evento: null, aberta: false, filtro: 'todos', novo: false, colar: false, aberto: null, escolhendo: null, temForma: true };
 
 // Formas de pagamento de quem já entregou
-const OFE_FORMAS = [['pix', 'Pix', '📱'], ['dinheiro', 'Dinheiro', '💵'], ['debito', 'Cartão débito', '💳'], ['credito', 'Cartão crédito', '💳']];
+const OFE_FORMAS = FORMAS_PAGAMENTO; // eventos-valores.js
 const ofeForma = (k) => OFE_FORMAS.find((f) => f[0] === k);
-const ofeFormaTexto = (k) => { const f = ofeForma(k); return f ? f[2] + ' ' + f[1] : ''; };
+const ofeFormaTexto = formaPagamentoTexto;
 
 async function ofeCarregar(evento) {
   ofe.evento = evento; ofe.lista = []; ofe.erro = null; ofe.aberto = null;
@@ -173,11 +173,7 @@ function ofeCard(o) {
       ${!o.pago && tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent(ofeTextoCobranca(o))}">💬 Lembrar no WhatsApp</a>` : ''}
       <button class="btn btn-sec" data-ofe-mais>${aberto ? 'Fechar' : 'Mais'}</button>
     </div>
-    ${ofe.escolhendo === o.id ? `<div style="margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px">
-      <div class="sub" style="margin-bottom:6px">Como ${esc(primeiroNome(o.nome))} entregou ${reais(o.valor)}?</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${OFE_FORMAS.map(([k, tx, ic]) => `<button type="button" class="btn btn-pri" data-ofe-forma="${k}">${ic} ${tx}</button>`).join('')}</div>
-      <div class="acoes"><button type="button" class="btn btn-sec" data-ofe-forma-cancelar style="width:100%">Cancelar</button></div>
-    </div>` : ''}
+    ${ofe.escolhendo === o.id ? escolhaFormaHtml(`Como ${esc(primeiroNome(o.nome))} entregou ${reais(o.valor)}?`, 'data-ofe-forma', 'data-ofe-forma-cancelar') : ''}
     ${aberto ? `
       ${!tel && igual && telefoneWa(igual.telefone) ? `<div class="acoes"><button class="btn btn-sec" data-ofe-membro="${igual.id}" style="width:100%">📲 Puxar o WhatsApp do cadastro (${esc(igual.nome)})</button></div>` : ''}
       <div class="grade">
