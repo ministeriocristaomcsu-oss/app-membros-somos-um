@@ -1,6 +1,7 @@
 // Testes PONTA A PONTA do app da secretaria (index.html), do jeito que a equipe usa no dia a dia.
 const { test, expect, abertos } = require('../apoio/fixtures');
 const { ID, diasAtras } = require('../apoio/dados');
+const crypto = require('crypto');
 const { FOTO } = require('../apoio/arquivos');
 
 const abrirApp = async (page, entrarComo, email = 'secretaria@teste.invalid') => {
@@ -203,6 +204,26 @@ test.describe('Oração', () => {
 });
 
 test.describe('Ofertas do evento', () => {
+  test('sugere nomes parecidos do cadastro e liga com um toque', async ({ page, banco, entrarComo }) => {
+    const id = crypto.randomUUID();
+    banco.t.ofertas_evento.push({ id, evento: 'jantar-teste', criado_em: new Date().toISOString(), nome: 'Lukas', telefone: '', valor: 50, pago: false, pago_em: null, observacoes: '' });
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await aba(page, 'inscricoes');
+    const card = page.locator(`[data-ofe="${id}"]`);
+    await expect(card).toContainText('Quem é no cadastro de membros?');
+    await card.locator('[data-ofe-membro]', { hasText: 'Lucas Teste Rocha' }).click();
+    await expect.poll(() => banco.t.ofertas_evento.find((o) => o.id === id).nome).toBe('Lucas Teste Rocha');
+    await expect(page.locator(`[data-ofe="${id}"]`)).not.toContainText('Quem é no cadastro');
+    // apelidos e grafias da lista real da Festa de Natal (cadastro de mentira só para conferir a regra)
+    const sug = await page.evaluate(() => {
+      const antes = estado.membros;
+      estado.membros = ['Michele Coimbra dos Santos', 'Gilson dos Santos Padilha', 'Emanuel de Souza Antunes', 'Vicentina Palmas', 'Alef Nascimento', 'Rosivaldo Passos', 'Wagner Adriano Ribeiro', 'Debora Silverio Alves'].map((nome, k) => ({ id: 'm' + k, nome, telefone: '' }));
+      const r = Object.fromEntries(['Michelle', 'Gil', 'Manu', 'Vice', 'Aliff', 'Passos', 'Débora'].map((n) => [n, ofeSugestoes({ nome: n }).map((m) => m.nome)[0]]));
+      estado.membros = antes; return r;
+    });
+    expect(sug).toEqual({ Michelle: 'Michele Coimbra dos Santos', Gil: 'Gilson dos Santos Padilha', Manu: 'Emanuel de Souza Antunes', Vice: 'Vicentina Palmas', Aliff: 'Alef Nascimento', Passos: 'Rosivaldo Passos', 'Débora': 'Debora Silverio Alves' });
+  });
   test('cola a lista do WhatsApp, soma, marca entregue e lembra no WhatsApp @celular', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo);
     await aba(page, 'inscricoes');
