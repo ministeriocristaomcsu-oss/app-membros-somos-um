@@ -1,6 +1,7 @@
 // Testes PONTA A PONTA do app da secretaria (index.html), do jeito que a equipe usa no dia a dia.
 const { test, expect, abertos } = require('../apoio/fixtures');
 const { ID, diasAtras } = require('../apoio/dados');
+const crypto = require('crypto');
 const { FOTO } = require('../apoio/arquivos');
 
 const abrirApp = async (page, entrarComo, email = 'secretaria@teste.invalid') => {
@@ -187,7 +188,8 @@ test.describe('Visitantes', () => {
     // mensagem pronta "Sentimos sua falta" já traz o próximo culto no lugar de {culto}
     await page.click('[data-cv-avulsa="falta"]');
     await expect(texto).toHaveValue(/sentimos sua falta/);
-    await expect(texto).toHaveValue(/\*Culto de Domingo\*/);
+    // o próximo culto pode ser o domingo fixo ou o culto da escala (daqui a 2 dias), conforme o dia da semana em que o teste roda
+    await expect(texto).toHaveValue(/\*Culto de (Domingo|Teste)\*/);
     await expect(texto).not.toHaveValue(/\{culto\}/);
     await expect(page.locator('#cv-versao')).toBeHidden();
     // envio: o WhatsApp abre com o nome da pessoa no lugar de {nome}
@@ -215,6 +217,65 @@ test.describe('Oração', () => {
   });
 });
 
+test.describe('Ofertas do evento', () => {
+  test('sugere nomes parecidos do cadastro e liga com um toque', async ({ page, banco, entrarComo }) => {
+    const id = crypto.randomUUID();
+    banco.t.ofertas_evento.push({ id, evento: 'jantar-teste', criado_em: new Date().toISOString(), nome: 'Lukas', telefone: '', valor: 50, pago: false, pago_em: null, observacoes: '' });
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await aba(page, 'inscricoes');
+    const card = page.locator(`[data-ofe="${id}"]`);
+    await expect(card).toContainText('Quem é no cadastro de membros?');
+    await card.locator('[data-ofe-membro]', { hasText: 'Lucas Teste Rocha' }).click();
+    await expect.poll(() => banco.t.ofertas_evento.find((o) => o.id === id).nome).toBe('Lucas Teste Rocha');
+    await expect(page.locator(`[data-ofe="${id}"]`)).not.toContainText('Quem é no cadastro');
+    // apelidos e grafias da lista real da Festa de Natal (cadastro de mentira só para conferir a regra)
+    const sug = await page.evaluate(() => {
+      const antes = estado.membros;
+      estado.membros = ['Michele Coimbra dos Santos', 'Gilson dos Santos Padilha', 'Emanuel de Souza Antunes', 'Vicentina Palmas', 'Alef Nascimento', 'Rosivaldo Passos', 'Wagner Adriano Ribeiro', 'Debora Silverio Alves'].map((nome, k) => ({ id: 'm' + k, nome, telefone: '' }));
+      const r = Object.fromEntries(['Michelle', 'Gil', 'Manu', 'Vice', 'Aliff', 'Passos', 'Débora'].map((n) => [n, ofeSugestoes({ nome: n }).map((m) => m.nome)[0]]));
+      estado.membros = antes; return r;
+    });
+    expect(sug).toEqual({ Michelle: 'Michele Coimbra dos Santos', Gil: 'Gilson dos Santos Padilha', Manu: 'Emanuel de Souza Antunes', Vice: 'Vicentina Palmas', Aliff: 'Alef Nascimento', Passos: 'Rosivaldo Passos', 'Débora': 'Debora Silverio Alves' });
+  });
+  test('cola a lista do WhatsApp, soma, marca entregue e lembra no WhatsApp @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'inscricoes');
+    await page.click('#ofe-abrir');
+    await page.fill('#ofe-texto', 'Festa das crianças 19 de dezembro 2026\nOziel 50.00\nJoão Teste da Silva 20\nVice 20.00 pago\nPr Fernando 50\nBruno 50 pago dinheiro\n190.00');
+    await expect(page.locator('#ofe-previa')).toContainText('5 ofertas · total R$ 190,00 · 2 já entregues');
+    await expect(page.locator('#ofe-previa')).toContainText('deixadas de fora (sem nome e valor): Festa das crianças 19 de dezembro 2026');
+    await page.click('#ofe-importar');
+    await expect.poll(() => banco.t.ofertas_evento.length).toBe(5);
+    expect(banco.t.ofertas_evento.find((o) => o.nome === 'Pr Fernando').valor).toBe(50);
+    expect(banco.t.ofertas_evento.filter((o) => o.pago).map((o) => o.nome)).toEqual(['Vice', 'Bruno']);
+    // nome igual ao cadastro já vem com o WhatsApp
+    expect(banco.t.ofertas_evento.find((o) => o.nome === 'João Teste da Silva').telefone).not.toBe('');
+    const resumo = page.locator('#ofe-resumo');
+    await expect(resumo).toContainText('R$ 190,00');
+    await expect(resumo).toContainText('R$ 70,00');
+    await expect(resumo).toContainText('R$ 120,00');
+    const oziel = banco.t.ofertas_evento.find((o) => o.nome === 'Oziel');
+    expect(banco.t.ofertas_evento.find((o) => o.nome === 'Bruno').forma_pagamento).toBe('dinheiro');
+    await page.locator(`[data-ofe="${oziel.id}"] [data-ofe-pago]`).click();
+    await page.locator(`[data-ofe="${oziel.id}"] [data-ofe-forma="pix"]`).click();
+    await expect.poll(() => banco.t.ofertas_evento.find((o) => o.nome === 'Oziel').pago).toBe(true);
+    expect(banco.t.ofertas_evento.find((o) => o.nome === 'Oziel').forma_pagamento).toBe('pix');
+    await expect(page.locator(`[data-ofe="${oziel.id}"]`)).toContainText('📱 Pix');
+    await expect(resumo).toContainText('💵 Dinheiro: R$ 50,00');
+    await expect(resumo).toContainText('R$ 70,00');
+    const joao = banco.t.ofertas_evento.find((o) => o.nome === 'João Teste da Silva');
+    const lembrar = page.locator(`[data-ofe="${joao.id}"] a.btn-wa`);
+    const href = decodeURIComponent(await lembrar.getAttribute('href'));
+    expect(href).toContain('R$ 20,00');
+    expect(href).toContain('Paz do Senhor');
+    expect(href).toContain('@mcsomosum');
+    const txt = await page.evaluate(() => ofeTextoLista(ins.eventos.find((e) => e.codigo === ins.atual)));
+    expect(txt).toContain('Oziel – R$ 50,00 ✅');
+    expect(txt).toContain('Total: *R$ 190,00*');
+  });
+});
+
 test.describe('Inscrições', () => {
   test('inclui inscrição manual e encerra as inscrições', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo);
@@ -223,6 +284,24 @@ test.describe('Inscrições', () => {
     page.on('dialog', (d) => d.accept());
     await page.click('#ins-encerrar');
     await expect.poll(() => banco.t.eventos_inscricao.find((e) => e.codigo === 'jantar-teste').ativo).toBe(false);
+  });
+  test('marca como pago escolhendo a forma de pagamento (Pix, dinheiro, cartão)', async ({ page, banco, entrarComo }) => {
+    const i = banco.t.inscricoes_evento[0];
+    await abrirApp(page, entrarComo);
+    await page.evaluate(() => { EVENTOS_VALORES['jantar-teste'] = { faixas: [[3, 30], [Infinity, 50]], textos: [] }; });
+    await aba(page, 'inscricoes');
+    const card = page.locator(`[data-ins="${i.id}"]`);
+    await card.locator('[data-ins-pago]').click();
+    await card.locator('[data-ins-forma="debito"]').click();
+    await expect.poll(() => banco.t.inscricoes_evento[0].forma_pagamento).toBe('debito');
+    expect(banco.t.inscricoes_evento[0].pago).toBe(true);
+    await expect(page.locator(`[data-ins="${i.id}"]`)).toContainText('💳 Cartão débito');
+    await expect(page.locator('#aba-inscricoes')).toContainText('💳 Cartão débito: R$ 30,00');
+    // trocar a forma depois, em Mais
+    await page.locator(`[data-ins="${i.id}"] [data-ins-mais]`).click();
+    await page.locator(`[data-ins="${i.id}"] .ins-e-forma`).selectOption('dinheiro');
+    await page.locator(`[data-ins="${i.id}"] [data-ins-forma-salvar]`).click();
+    await expect.poll(() => banco.t.inscricoes_evento[0].forma_pagamento).toBe('dinheiro');
   });
   test('muda quem vai junto depois da inscrição e recalcula o valor @celular', async ({ page, banco, entrarComo }) => {
     const i = banco.t.inscricoes_evento[0]; i.pago = true; i.pago_em = new Date().toISOString();
