@@ -91,29 +91,41 @@ async function acDesenhar(cv, evs, dia) {
   if (AC_LOGO.naturalWidth) { const lh = 120, lw = lh * AC_LOGO.naturalWidth / AC_LOGO.naturalHeight; ctx.drawImage(AC_LOGO, (W - lw) / 2, H - lh - 40, lw, lh); }
 }
 
+// Um card separado para cada aniversário (pessoa) e cada bodas (casal), para mandar um por um.
+function acNomeArquivo(e, dia) {
+  const base = (e.tipo === 'casamento' ? 'bodas_' : 'aniversario_') + (e.tipo === 'casamento' ? nomeEvento(e) : e.membro.nome);
+  const slug = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 60);
+  return `${slug}_${String(dia.getDate()).padStart(2, '0')}-${String(dia.getMonth() + 1).padStart(2, '0')}-${dia.getFullYear()}.png`;
+}
 async function abrirCardAniversario() {
   const dia = hoje(), evs = eventosEntre(dia, 1);
   if (!evs.length) return toast('Nenhum aniversário hoje.');
+  const semFoto = evs.some((e) => [e.membro, e.tipo === 'casamento' ? e.conjuge : null].some((m) => m && (m.autoriza_imagem_publica === false || !m.foto)));
+  const varios = evs.length > 1;
   const fundo = document.createElement('div');
   fundo.id = 'card-aniv';
   fundo.innerHTML = `<div class="folha" role="dialog" aria-modal="true">
-    <strong>Card dos aniversariantes</strong>
-    <p class="dica">${evs.some((e) => [e.membro, e.tipo === 'casamento' ? e.conjuge : null].some((m) => m && (m.autoriza_imagem_publica === false || !m.foto))) ? 'Quem não tem foto ou não autorizou imagem aparece com as iniciais.' : 'Confira e envie no grupo da igreja.'}</p>
-    <canvas width="1080" height="1350" aria-label="Card dos aniversariantes"></canvas>
-    <div class="acoes"><button class="btn btn-sec" data-x>Fechar</button><button class="btn btn-sec" data-baixar>Baixar</button><button class="btn btn-wa" data-partilhar>Compartilhar</button></div>
+    <div class="topo-card"><strong>${varios ? `${evs.length} cards, um para cada` : 'Card do aniversário'}</strong><button class="btn btn-sec" data-x>Fechar</button></div>
+    <p class="dica">${varios ? 'Cada card tem os seus botões, para enviar um por um. ' : ''}${semFoto ? 'Quem não tem foto ou não autorizou imagem aparece com as iniciais.' : 'Confira e envie no grupo da igreja.'}</p>
+    ${evs.map((e, i) => `<div class="card-um" data-i="${i}">
+      ${varios ? `<div class="rotulo">${e.tipo === 'casamento' ? '💍' : '🎂'} ${esc(e.tipo === 'casamento' ? nomeEvento(e) : e.membro.nome)}</div>` : ''}
+      <canvas width="1080" height="1350" aria-label="Card de ${esc(e.tipo === 'casamento' ? nomeEvento(e) : e.membro.nome)}"></canvas>
+      <div class="acoes"><button class="btn btn-sec" data-baixar>Baixar</button><button class="btn btn-wa" data-partilhar>Compartilhar</button></div>
+    </div>`).join('')}
   </div>`;
   document.body.appendChild(fundo);
-  const cv = fundo.querySelector('canvas');
   const fechar = () => fundo.remove();
   fundo.querySelector('[data-x]').onclick = fechar;
   fundo.addEventListener('click', (e) => { if (e.target === fundo) fechar(); });
-  const pronto = acDesenhar(cv, evs, dia);
-  const nome = `aniversariantes_${String(dia.getDate()).padStart(2, '0')}-${String(dia.getMonth() + 1).padStart(2, '0')}-${dia.getFullYear()}.png`;
-  const arquivo = () => pronto.then(() => new Promise((r) => cv.toBlob((b) => r(new File([b], nome, { type: 'image/png' })), 'image/png')));
-  fundo.querySelector('[data-baixar]').onclick = () => arquivo().then((f) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
-  fundo.querySelector('[data-partilhar]').onclick = () => arquivo().then((f) => {
-    if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(() => {});
-    else toast('Este aparelho não compartilha imagem direto. Use "Baixar".');
+  fundo.querySelectorAll('.card-um').forEach((bl) => {
+    const e = evs[Number(bl.dataset.i)], cv = bl.querySelector('canvas');
+    const pronto = acDesenhar(cv, [e], dia), nome = acNomeArquivo(e, dia);
+    const arquivo = () => pronto.then(() => new Promise((r) => cv.toBlob((b) => r(new File([b], nome, { type: 'image/png' })), 'image/png')));
+    bl.querySelector('[data-baixar]').onclick = () => arquivo().then((f) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+    bl.querySelector('[data-partilhar]').onclick = () => arquivo().then((f) => {
+      if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(() => {});
+      else toast('Este aparelho não compartilha imagem direto. Use "Baixar".');
+    });
   });
 }
 document.addEventListener('click', (e) => { if (e.target.closest('#hj-card')) abrirCardAniversario(); });

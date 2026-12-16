@@ -39,6 +39,20 @@ test.describe('Hoje: aniversários e casamentos', () => {
     await page.click('#hj-card');
     await expect(page.locator('img[src^="blob:"], img[src^="data:image"], canvas').first()).toBeVisible();
   });
+  test('gera um card separado para cada aniversário e cada bodas', async ({ page, banco, entrarComo }) => {
+    // Maria faz aniversário hoje; o casal João e Maria também faz bodas hoje
+    const hj = banco.t.membros.find((m) => m.id === ID.maria).nascimento.slice(5);
+    banco.t.membros.filter((m) => [ID.joao, ID.maria].includes(m.id)).forEach((m) => { m.casamento = '2011-' + hj; });
+    await abrirApp(page, entrarComo);
+    await expect(page.locator('#hj-card')).toContainText('cards (um para cada)');
+    const n = Number((await page.locator('#hj-card').innerText()).match(/os (\d+) cards/)[1]);
+    expect(n).toBeGreaterThanOrEqual(2);
+    await page.click('#hj-card');
+    await expect(page.locator('#card-aniv canvas')).toHaveCount(n);
+    await expect(page.locator('#card-aniv [data-partilhar]')).toHaveCount(n);
+    await expect(page.locator('#card-aniv')).toContainText('🎂');
+    await expect(page.locator('#card-aniv')).toContainText('💍');
+  });
 });
 
 test.describe('Membros', () => {
