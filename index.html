@@ -105,6 +105,9 @@
   #card-aniv .folha { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; width: 100%; max-width: 440px; max-height: 100%; overflow: auto; }
   #card-aniv canvas { width: 100%; height: auto; border-radius: 10px; display: block; margin: 8px 0; }
   #card-aniv .acoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  #card-aniv .topo-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: -14px; background: var(--card); padding: 4px 0; z-index: 1; }
+  #card-aniv .card-um + .card-um { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+  #card-aniv .rotulo { font-weight: 700; }
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; display: none; z-index: 20; max-width: 90vw; }
   /* Painel do pastor */
   .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 4px; }
@@ -277,7 +280,7 @@
 <script src="culto.js?v=20261206"></script>
 <script src="inscricoes.js?v=20261214c"></script>
 <script src="ofertas.js?v=20261214c"></script>
-<script src="aniversario-card.js?v=20261206"></script>
+<script src="aniversario-card.js?v=20261216"></script>
 <script src="recados.js?v=20261213"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
@@ -493,7 +496,7 @@ function renderHoje() {
   $('#aba-hoje').innerHTML = `
     <h2>Hoje, ${fmtData(h)}</h2>
     ${evs.length ? `<p class="dica">${pendentes ? `Falta enviar ${pendentes} ${pendentes === 1 ? 'mensagem' : 'mensagens'}. Toque no botão verde, confira e envie no WhatsApp.` : 'Todas as mensagens de hoje já foram enviadas. 🙌'}</p>` : ''}
-    ${evs.length ? '<div class="barra"><button class="btn btn-pri" id="hj-card">🎉 Gerar card dos aniversariantes</button></div>' : ''}
+    ${evs.length ? `<div class="barra"><button class="btn btn-pri" id="hj-card">🎉 ${evs.length > 1 ? `Gerar os ${evs.length} cards (um para cada)` : 'Gerar card do aniversário'}</button></div>` : ''}
     ${evs.map((e, i) => cardEvento(e, i)).join('') || '<div class="card vazio">Nenhum aniversário hoje.</div>'}
     ${mudaramDeFaixa(7).length ? `<h2>Mudaram de faixa</h2>${mudaramDeFaixa(7).map((x) => `<div class="card linha clicavel" data-editar="${x.m.id}">${avatar(x.m)}<div class="info"><div class="nome">${esc(x.m.nome)}</div><div class="sub">${textoMudanca(x)} (${fmtData(x.data)})</div></div></div>`).join('')}` : ''}
     ${rcHtml()}
