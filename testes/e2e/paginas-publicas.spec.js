@@ -338,6 +338,36 @@ test.describe('Entrar pelo celular (/eu)', () => {
   });
 });
 
+test.describe('Carteirinha digital', () => {
+  test('aparece na Minha Somos Um com nome, categoria e QR que confere sem expor dados @celular', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ct-cartao')).toContainText('João Teste da Silva');
+    await expect(page.locator('#ct-cartao .ct-cat')).toHaveText('Membro');
+    await expect(page.locator('#ct-cartao .ct-qr svg')).toBeVisible();
+    await page.click('#ct-ampliar');
+    await expect(page.locator('.ct-tela .ct-cartao')).toBeVisible();
+    await page.click('.ct-tela');
+    await expect(page.locator('.ct-tela')).toHaveCount(0);
+    await page.goto(`/carteirinha?c=${joao.cartao_codigo.toLowerCase()}`);
+    await expect(page.locator('#res')).toContainText('João S.');
+    await expect(page.locator('#res')).toContainText('Membro ativo');
+    await expect(page.locator('body')).not.toContainText('99999');
+  });
+  test('código inventado ou de cadastro inativo não vale', async ({ page, banco }) => {
+    await page.goto('/carteirinha?c=ABCDEFGHIJ');
+    await expect(page.locator('#res')).toContainText('não encontrada');
+    const r = banco.t.membros.find((m) => m.id === ID.inativo);
+    await page.goto(`/carteirinha?c=${r.cartao_codigo}`);
+    await expect(page.locator('#res')).toContainText('não encontrada');
+  });
+  test('criança aparece como Somos Um Kids', async ({ page, banco }) => {
+    const p = banco.t.membros.find((m) => m.id === ID.pedrinho);
+    await page.goto(`/minha.html?p=${p.token_link}`);
+    await expect(page.locator('#ct-cartao .ct-cat')).toHaveText('Somos Um Kids');
+  });
+});
+
 test.describe('Minha Somos Um (link pessoal)', () => {
   test('Semeie na Casa: árvore, calculadora do dízimo, Pix e "Já fiz o Pix" @celular', async ({ page, banco }) => {
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
