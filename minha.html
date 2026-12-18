@@ -140,7 +140,15 @@
   .sm-feito { display: block; width: 100%; margin-top: 12px; padding: 13px; border-radius: 12px; border: 2px solid var(--green); background: var(--green-soft); color: var(--green); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
   .sm-feito[disabled] { opacity: .6; }
   #sm-painel { margin-top: 16px; text-align: left; }
-  .sm-tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sm-passo { margin: 16px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--green); }
+  #sm-painel > .sm-passo:first-child { margin-top: 0; }
+  .sm-formas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .sm-forma { padding: 11px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; font-size: 14.5px; cursor: pointer; }
+  .sm-forma.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  .sm-como { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--red-soft); font-size: 14.5px; line-height: 1.45; }
+  .sm-itens { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .sm-itens .sm-chip { flex: none; min-width: 0; padding: 7px 12px; font-size: 13.5px; font-weight: 600; }
+  textarea.sm-in { resize: vertical; font-size: 16px; }
+  .sm-tipos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .sm-tipo { padding: 10px 4px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; font-size: 14px; line-height: 1.5; cursor: pointer; }
   .sm-tipo.on { background: var(--red); color: #fff; border-color: var(--red); }
   .sm-mini { font-size: 13.5px; line-height: 1.45; color: var(--muted); margin: 10px 0 0; } .sm-mini b { color: var(--ink); }

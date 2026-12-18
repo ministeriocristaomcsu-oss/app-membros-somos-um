@@ -1,17 +1,19 @@
 -- "Semeie na Casa" (18/12/2026): bloco de dízimos e ofertas na Minha Somos Um.
 -- 1. minha_semear(p_token): só para quem tem o link pessoal. Devolve APENAS porcentagens da igreja
+--    (a % da meta só quando os tesoureiros ligam em Tesouraria → "Mostrar a % da meta")
 --    (quanto da casa do mês já está coberto e para onde vai o dinheiro), nunca valores nem nomes,
 --    e se a própria pessoa já teve dízimo/oferta lançado este mês (só ela vê).
--- 2. minha_semeaduras + minha_semear_aviso: o "Já fiz o Pix" da pessoa vira um aviso que SÓ os
+-- 2. minha_semeaduras + minha_semear_aviso: o "Já fiz o Pix" / "Vou contribuir no culto" / "Vou levar alimentos" da pessoa vira um aviso que SÓ os
 --    tesoureiros veem na Tesouraria, com o botão "Lançar" (liga o lançamento ao cadastro do membro).
 -- Rodar uma vez no SQL Editor do Supabase (projeto kucctooazibqfzlmqsws).
 
 create table if not exists public.minha_semeaduras (
   id uuid primary key default gen_random_uuid(),
   membro_id uuid not null references public.membros (id) on delete cascade,
-  tipo text not null check (tipo in ('dizimo', 'oferta', 'missoes')),
+  tipo text not null check (tipo in ('dizimo', 'oferta', 'missoes', 'social')),
   valor numeric(12,2) check (valor is null or (valor > 0 and valor < 1000000)),
-  forma_pagamento text not null default 'Pix',
+  forma_pagamento text not null default 'pix' check (forma_pagamento in ('pix', 'dinheiro', 'debito', 'credito', 'alimento')),
+  itens text not null default '' check (length(itens) <= 300),
   criado_em timestamptz not null default now(),
   situacao text not null default 'novo' check (situacao in ('novo', 'lancado', 'dispensado')),
   lancamento_id text references public.tesouraria_lancamentos (id) on delete set null,
@@ -24,6 +26,21 @@ create policy "tesoureiros semeaduras" on public.minha_semeaduras for all to aut
   using ((select public.usuario_tesoureiro())) with check ((select public.usuario_tesoureiro()));
 revoke all on public.minha_semeaduras from anon;
 grant select, insert, update, delete on public.minha_semeaduras to authenticated;
+
+-- Chave liga/desliga da porcentagem (começa DESLIGADA; tesoureiros ligam na Tesouraria)
+create table if not exists public.tesouraria_config (
+  chave text primary key,
+  valor boolean not null default false,
+  atualizado_em timestamptz not null default now(),
+  atualizado_por text not null default ''
+);
+insert into public.tesouraria_config (chave, valor) values ('minha_mostrar_pct', false) on conflict (chave) do nothing;
+alter table public.tesouraria_config enable row level security;
+drop policy if exists "tesoureiros config" on public.tesouraria_config;
+create policy "tesoureiros config" on public.tesouraria_config for all to authenticated
+  using ((select public.usuario_tesoureiro())) with check ((select public.usuario_tesoureiro()));
+revoke all on public.tesouraria_config from anon;
+grant select, insert, update on public.tesouraria_config to authenticated;
 
 -- Porcentagens da casa + agradecimento pessoal
 create or replace function public.minha_semear(p_token uuid) returns json
@@ -65,7 +82,8 @@ begin
 
   return json_build_object(
     'mes', to_char(ini, 'YYYY-MM'),
-    'pct', case when coalesce(meta, 0) > 0 then round(100 * entrou / meta) end,
+    'pct', case when coalesce(meta, 0) > 0 and coalesce((select valor from public.tesouraria_config where chave = 'minha_mostrar_pct'), false)
+                then round(100 * entrou / meta) end,
     'destinos', coalesce(destinos, '[]'::json),
     'mes_destinos', to_char(ult, 'YYYY-MM'),
     'recebido', exists (select 1 from public.tesouraria_lancamentos l where l.membro_id = m.id and l.tipo = 'entrada' and l.data >= ini),
@@ -77,19 +95,22 @@ revoke all on function public.minha_semear(uuid) from public;
 grant execute on function public.minha_semear(uuid) to anon, authenticated;
 
 -- "Já fiz o Pix": vira aviso para a tesouraria (no máximo 5 por dia por pessoa)
-create or replace function public.minha_semear_aviso(p_token uuid, p_tipo text, p_valor numeric) returns json
+drop function if exists public.minha_semear_aviso(uuid, text, numeric);
+create or replace function public.minha_semear_aviso(p_token uuid, p_tipo text, p_valor numeric, p_forma text default 'pix', p_itens text default '') returns json
 language plpgsql volatile security definer set search_path = public as $$
 declare m public.membros;
 begin
   select * into m from public.membros where token_link = p_token and situacao = 'ativo';
   if m.id is null then return json_build_object('ok', false, 'motivo', 'link'); end if;
-  if p_tipo not in ('dizimo', 'oferta', 'missoes') then return json_build_object('ok', false, 'motivo', 'tipo'); end if;
+  if p_tipo not in ('dizimo', 'oferta', 'missoes', 'social') then return json_build_object('ok', false, 'motivo', 'tipo'); end if;
+  if p_forma not in ('pix', 'dinheiro', 'debito', 'credito', 'alimento') or (p_forma = 'alimento' and p_tipo <> 'social') then return json_build_object('ok', false, 'motivo', 'forma'); end if;
   if p_valor is not null and (p_valor <= 0 or p_valor >= 1000000) then return json_build_object('ok', false, 'motivo', 'valor'); end if;
   if (select count(*) from public.minha_semeaduras where membro_id = m.id and criado_em > now() - interval '1 day') >= 5 then
     return json_build_object('ok', false, 'motivo', 'limite');
   end if;
-  insert into public.minha_semeaduras (membro_id, tipo, valor) values (m.id, p_tipo, round(p_valor, 2));
+  insert into public.minha_semeaduras (membro_id, tipo, valor, forma_pagamento, itens)
+  values (m.id, p_tipo, case when p_forma = 'alimento' then null else round(p_valor, 2) end, p_forma, left(trim(coalesce(p_itens, '')), 300));
   return json_build_object('ok', true);
 end $$;
-revoke all on function public.minha_semear_aviso(uuid, text, numeric) from public;
-grant execute on function public.minha_semear_aviso(uuid, text, numeric) to anon, authenticated;
+revoke all on function public.minha_semear_aviso(uuid, text, numeric, text, text) from public;
+grant execute on function public.minha_semear_aviso(uuid, text, numeric, text, text) to anon, authenticated;

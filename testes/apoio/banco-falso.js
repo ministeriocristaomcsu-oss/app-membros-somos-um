@@ -21,7 +21,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const CHAVES = {
   config_mensagens: ['tipo'], usuarios_autorizados: ['email'], eventos_inscricao: ['codigo'], membros_documentos: ['membro_id'],
   atualizacoes_documentos: ['pedido_id'], resumo_destinatarios: ['email'], celula_membros: ['atividade_id', 'membro_id'],
-  resumos_enviados: ['dia'], celula_relatorios: ['id'],
+  resumos_enviados: ['dia'], celula_relatorios: ['id'], tesouraria_config: ['chave'],
 };
 // Valores padrão das colunas (iguais aos do banco real)
 const PADROES = {
@@ -105,7 +105,7 @@ class BancoFalso {
       case 'eventos_inscricao': return op === 'select' || aut;
       case 'tesouraria_lancamentos': case 'tesouraria_contas_fixas': return c.tesoureiro;
       case 'resumo_destinatarios': return c.admin;
-      case 'minha_semeaduras': return c.tesoureiro; // avisos de Pix: só tesoureiros
+      case 'minha_semeaduras': case 'tesouraria_config': return c.tesoureiro; // avisos de Pix: só tesoureiros
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
       case 'agenda': return aut || c.midia;
@@ -363,7 +363,8 @@ class BancoFalso {
         const ult = L.filter((l) => l.tipo === 'saida' && l.data.slice(0, 7) === mesAnt(1)), tot = ult.reduce((s, l) => s + Number(l.valor), 0);
         const grupo = (c2) => (['Aluguel', 'Água', 'Luz', 'Telefone/Internet', 'Manutenção'].includes(c2) ? 'casa' : c2 === 'Ação Social' ? 'social' : ['Materiais/Suprimentos', 'Oferta Pregadores/Cantores/Teatro'].includes(c2) ? 'cultos' : 'outros');
         const g = {}; for (const l of ult) g[grupo(l.categoria)] = (g[grupo(l.categoria)] || 0) + Number(l.valor);
-        return { mes: hoje.slice(0, 7), pct: meta > 0 ? Math.round(100 * entrou / meta) : null, mes_destinos: mesAnt(1),
+        const ligado = this.t.tesouraria_config.some((x) => x.chave === 'minha_mostrar_pct' && x.valor);
+        return { mes: hoje.slice(0, 7), pct: meta > 0 && ligado ? Math.round(100 * entrou / meta) : null, mes_destinos: mesAnt(1),
           destinos: tot ? Object.entries(g).sort((x, y) => y[1] - x[1]).map(([grupo2, v]) => ({ grupo: grupo2, pct: Math.round(100 * v / tot) })) : [],
           recebido: L.some((l) => l.membro_id === m.id && l.tipo === 'entrada' && l.data >= ini),
           avisos: this.t.minha_semeaduras.filter((s) => s.membro_id === m.id && s.criado_em >= ini && s.situacao !== 'dispensado').map(({ tipo, criado_em }) => ({ tipo, criado_em })) };
@@ -371,10 +372,12 @@ class BancoFalso {
       case 'minha_semear_aviso': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
         if (!m) return { ok: false, motivo: 'link' };
-        if (!['dizimo', 'oferta', 'missoes'].includes(a.p_tipo)) return { ok: false, motivo: 'tipo' };
+        if (!['dizimo', 'oferta', 'missoes', 'social'].includes(a.p_tipo)) return { ok: false, motivo: 'tipo' };
+        const forma = a.p_forma || 'pix';
+        if (!['pix', 'dinheiro', 'debito', 'credito', 'alimento'].includes(forma) || (forma === 'alimento' && a.p_tipo !== 'social')) return { ok: false, motivo: 'forma' };
         if (a.p_valor != null && !(a.p_valor > 0 && a.p_valor < 1e6)) return { ok: false, motivo: 'valor' };
         if (this.t.minha_semeaduras.filter((s) => s.membro_id === m.id && Date.now() - new Date(s.criado_em) < 864e5).length >= 5) return { ok: false, motivo: 'limite' };
-        this.t.minha_semeaduras.push({ id: uuid(), membro_id: m.id, tipo: a.p_tipo, valor: a.p_valor ?? null, forma_pagamento: 'Pix', criado_em: agoraIso(), situacao: 'novo', lancamento_id: null, resolvido_por: '' });
+        this.t.minha_semeaduras.push({ id: uuid(), membro_id: m.id, tipo: a.p_tipo, valor: forma === 'alimento' ? null : a.p_valor ?? null, forma_pagamento: forma, itens: String(a.p_itens || '').trim().slice(0, 300), criado_em: agoraIso(), situacao: 'novo', lancamento_id: null, resolvido_por: '' });
         return { ok: true };
       }
       case 'minha_checkin': {

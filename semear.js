@@ -6,13 +6,22 @@
 // - "Para onde vai": porcentagens do último mês fechado, sem nomes.
 // Usa do minha.html: sb, $, esc, id. Usa do pix.js: PIX_IGREJA, pixCopiaECola. Usa lib/qrcode-generator.
 
-const SM = { dados: null, tipo: 'dizimo', valor: 0, aberto: false };
+const SM = { dados: null, tipo: 'dizimo', forma: 'pix', valor: 0, itens: '', aberto: false };
 const SM_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SM_TIPOS = {
   dizimo: { nome: 'Dízimo', ico: '🌾', dica: 'A décima parte de tudo o que você recebeu. Digite quanto entrou no mês e a conta é feita para você.' },
   oferta: { nome: 'Oferta', ico: '💝', dica: 'Uma semente de gratidão, do tamanho que o seu coração decidir.' },
   missoes: { nome: 'Missões', ico: '🌍', dica: 'Vai para os missionários que a igreja sustenta. Leva o Evangelho mais longe.' },
+  social: { nome: 'Ação social', ico: '🤝', dica: 'Vai direto para a assistência social da igreja: cestas, roupas e cuidado com as famílias que precisam.' },
 };
+// Formas de contribuir (mesmas chaves de FORMAS_PAGAMENTO, regra de 14/12/2026) + alimentos na ação social
+const SM_FORMAS = [
+  { k: 'pix', nome: 'Pix', ico: '📱', botao: '🙌 Já fiz o Pix' },
+  { k: 'debito', nome: 'Cartão débito', ico: '💳', botao: '🙌 Vou contribuir no culto', como: '💳 <b>Na maquininha, durante o culto.</b> Procure a pessoa da oferta ou a tesouraria. Débito ou crédito (à vista ou parcelado).' },
+  { k: 'credito', nome: 'Cartão crédito', ico: '💳', botao: '🙌 Vou contribuir no culto', como: '💳 <b>Na maquininha, durante o culto.</b> Procure a pessoa da oferta ou a tesouraria. Crédito à vista ou parcelado.' },
+  { k: 'dinheiro', nome: 'Dinheiro', ico: '💵', botao: '🙌 Vou contribuir no culto', como: '💵 <b>No gazofilácio ou na hora da oferta, no culto.</b> Se quiser, coloque num envelope com o seu nome para a tesouraria registrar.' },
+  { k: 'alimento', nome: 'Levar alimentos', ico: '🧺', so: 'social', botao: '🧺 Avisar que vou levar', como: '🧺 <b>Traga no culto e entregue na recepção</b> ou para a equipe da ação social. Alimentos dentro da validade, por favor. 🙏' },
+];
 const SM_GRUPOS = { casa: '🏠 A casa (aluguel, luz, água, internet, manutenção)', social: '🤝 Ação social', cultos: '🎤 Cultos e ministérios', outros: '📦 Outros gastos da obra' };
 const SM_VERSOS = [
   ['Tragam o dízimo todo ao depósito do templo… e vejam se não vou abrir as comportas dos céus.', 'Malaquias 3:10'],
@@ -82,7 +91,7 @@ function smRender() {
   const acesos = pct == null ? 6 : Math.min(12, Math.floor(pct / (100 / 12)));
   const verso = SM_VERSOS[Math.floor(Date.now() / 864e5) % SM_VERSOS.length];
   let frase;
-  if (pct == null) frase = `<div class="sm-frase">Cada semente faz a casa de Deus <b>frutificar</b>.</div>`;
+  if (pct == null) frase = `<div class="sm-frase">Cada flor espera virar fruto. A sua semente faz a casa de Deus <b>frutificar</b>. 🌸</div>`;
   else if (pct >= 100) frase = `<div class="sm-pct">🎉 <b>${pct}%</b></div><div class="sm-frase">A casa de ${esc(mes)} já frutificou! O que vier a mais vira <b>ação social, missões e cuidado com a casa</b>.</div>`;
   else frase = `<div class="sm-pct"><b>${pct}%</b></div><div class="sm-frase">da casa de ${esc(mes)} já está de pé. Cada flor espera virar fruto: faltam <b>${12 - acesos}</b> para fechar o mês. 🌸</div>`;
   const pessoal = d.recebido ? `<div class="sm-obrigado">🌿 Recebemos a sua semente em ${esc(mes)}. Deus abençoe a sua fidelidade!</div>`
@@ -115,36 +124,53 @@ function smRender() {
 
 function smPainel() {
   const t = SM_TIPOS[SM.tipo];
+  const formas = SM_FORMAS.filter((f) => !f.so || f.so === SM.tipo);
+  if (!formas.some((f) => f.k === SM.forma)) SM.forma = 'pix';
+  const f = SM_FORMAS.find((x) => x.k === SM.forma);
+  const ehDinheiro = SM.forma !== 'alimento';
   const chips = SM.tipo === 'dizimo' ? '' : `<div class="sm-chips">${[20, 50, 100, 200].map((v) => `<button type="button" class="sm-chip${SM.valor === v ? ' on' : ''}" data-v="${v}">R$ ${v}</button>`).join('')}</div>`;
-  $('#sm-painel').innerHTML = `
-    <div class="sm-tipos" role="tablist">${Object.entries(SM_TIPOS).map(([k, x]) => `<button type="button" role="tab" class="sm-tipo${k === SM.tipo ? ' on' : ''}" data-t="${k}" aria-selected="${k === SM.tipo}">${x.ico}<br>${x.nome}</button>`).join('')}</div>
-    <p class="sm-mini">${esc(t.dica)}</p>
-    ${SM.tipo === 'dizimo' ? `<label class="sm-lab" for="sm-renda">Quanto entrou este mês? <span>(fica só no seu celular)</span></label>
+  const valorHtml = !ehDinheiro ? '' : `${SM.tipo === 'dizimo' ? `<label class="sm-lab" for="sm-renda">Quanto entrou este mês? <span>(fica só no seu celular)</span></label>
       <input class="sm-in" id="sm-renda" inputmode="decimal" placeholder="Ex.: 2.500,00" autocomplete="off">
       <div class="sm-calc" id="sm-calc"></div>` : chips}
     <label class="sm-lab" for="sm-valor">Valor ${SM.tipo === 'dizimo' ? 'do dízimo' : ''} <span>(opcional)</span></label>
-    <input class="sm-in" id="sm-valor" inputmode="decimal" placeholder="Ex.: 50,00" autocomplete="off" value="${SM.valor ? String(SM.valor.toFixed(2)).replace('.', ',') : ''}">
-    <div class="sm-qr" id="sm-qr"></div>
+    <input class="sm-in" id="sm-valor" inputmode="decimal" placeholder="Ex.: 50,00" autocomplete="off" value="${SM.valor ? String(SM.valor.toFixed(2)).replace('.', ',') : ''}">`;
+  const pixHtml = `<div class="sm-qr" id="sm-qr"></div>
     <div class="sm-chave">Pix ${esc(PIX_IGREJA.tipo)} · <b>${esc(PIX_IGREJA.chaveMostrar)}</b><br><span>Ministério Cristão Somos Um · ${esc(PIX_IGREJA.banco)}</span></div>
     <button type="button" class="sm-btn" id="sm-copiar">📋 Copiar Pix copia e cola</button>
     <button type="button" class="sm-sec" id="sm-chave">Copiar só a chave (CNPJ)</button>
-    <p class="sm-mini">Abra o app do seu banco → Pix → "Pix copia e cola" e cole. Confira o nome <b>Ministério Cristão Somos Um</b>.</p>
-    ${SM.dados ? '<button type="button" class="sm-feito" id="sm-feito">🙌 Já fiz o Pix</button>' : ''}`;
+    <p class="sm-mini">Abra o app do seu banco → Pix → "Pix copia e cola" e cole. Confira o nome <b>Ministério Cristão Somos Um</b>.</p>`;
+  const alimentoHtml = `<label class="sm-lab" for="sm-itens">O que você vai trazer? <span>(opcional)</span></label>
+    <textarea class="sm-in" id="sm-itens" rows="3" maxlength="300" placeholder="Ex.: 1 cesta básica, 5 kg de arroz, leite, roupas de criança">${esc(SM.itens || '')}</textarea>
+    <div class="sm-itens">${['Arroz', 'Feijão', 'Óleo', 'Leite', 'Macarrão', 'Cesta básica', 'Produtos de limpeza', 'Roupas'].map((x) => `<button type="button" class="sm-chip" data-item="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>`;
+  $('#sm-painel').innerHTML = `
+    <div class="sm-passo">1. O que você quer semear?</div>
+    <div class="sm-tipos" role="tablist">${Object.entries(SM_TIPOS).map(([k, x]) => `<button type="button" role="tab" class="sm-tipo${k === SM.tipo ? ' on' : ''}" data-t="${k}" aria-selected="${k === SM.tipo}">${x.ico}<br>${x.nome}</button>`).join('')}</div>
+    <p class="sm-mini">${esc(t.dica)}</p>
+    <div class="sm-passo">2. Como você quer contribuir?</div>
+    <div class="sm-formas">${formas.map((x) => `<button type="button" class="sm-forma${x.k === SM.forma ? ' on' : ''}" data-f="${x.k}">${x.ico} ${esc(x.nome)}</button>`).join('')}</div>
+    ${valorHtml}
+    ${SM.forma === 'pix' ? pixHtml : `<div class="sm-como">${f.como}</div>`}
+    ${SM.forma === 'alimento' ? alimentoHtml : ''}
+    ${SM.dados ? `<button type="button" class="sm-feito" id="sm-feito">${f.botao}</button>` : ''}`;
   document.querySelectorAll('.sm-tipo').forEach((b) => (b.onclick = () => { SM.tipo = b.dataset.t; SM.valor = 0; smPainel(); }));
-  document.querySelectorAll('.sm-chip').forEach((b) => (b.onclick = () => { SM.valor = +b.dataset.v; smPainel(); }));
+  document.querySelectorAll('.sm-forma').forEach((b) => (b.onclick = () => { SM.forma = b.dataset.f; smPainel(); }));
+  document.querySelectorAll('.sm-chip[data-v]').forEach((b) => (b.onclick = () => { SM.valor = +b.dataset.v; smPainel(); }));
+  document.querySelectorAll('.sm-chip[data-item]').forEach((b) => (b.onclick = () => { const el = $('#sm-itens'); el.value = (el.value.trim() ? el.value.trim() + ', ' : '') + b.dataset.item; SM.itens = el.value; }));
+  if ($('#sm-itens')) $('#sm-itens').oninput = () => { SM.itens = $('#sm-itens').value; };
   const desenhar = () => {
+    if (!$('#sm-qr')) return;
     const qr = qrcode(0, 'M'); qr.addData(pixCopiaECola(SM.valor)); qr.make();
     $('#sm-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
   };
-  $('#sm-valor').oninput = () => { SM.valor = smNum($('#sm-valor').value); document.querySelectorAll('.sm-chip').forEach((c) => c.classList.toggle('on', +c.dataset.v === SM.valor)); desenhar(); };
+  if ($('#sm-valor')) $('#sm-valor').oninput = () => { SM.valor = smNum($('#sm-valor').value); document.querySelectorAll('.sm-chip[data-v]').forEach((c) => c.classList.toggle('on', +c.dataset.v === SM.valor)); desenhar(); };
   if ($('#sm-renda')) $('#sm-renda').oninput = () => {
     const r = smNum($('#sm-renda').value), dz = Math.round(r * 10) / 100;
     $('#sm-calc').innerHTML = r ? `10% de ${smMoeda(r)} = <b>${smMoeda(dz)}</b>` : '';
     SM.valor = dz; $('#sm-valor').value = dz ? dz.toFixed(2).replace('.', ',') : ''; desenhar();
   };
   const copiar = async (txt, msg) => { try { await navigator.clipboard.writeText(txt); smToast(msg); } catch (e) { prompt('Copie o texto abaixo:', txt); } };
-  $('#sm-copiar').onclick = () => copiar(pixCopiaECola(SM.valor), 'Copiado! Abra o app do banco e escolha "Pix copia e cola".');
-  $('#sm-chave').onclick = () => copiar(PIX_IGREJA.chave, 'Chave copiada!');
+  if ($('#sm-copiar')) $('#sm-copiar').onclick = () => copiar(pixCopiaECola(SM.valor), 'Copiado! Abra o app do banco e escolha "Pix copia e cola".');
+  if ($('#sm-chave')) $('#sm-chave').onclick = () => copiar(PIX_IGREJA.chave, 'Chave copiada!');
   if ($('#sm-feito')) $('#sm-feito').onclick = smFeito;
   desenhar();
 }
@@ -152,16 +178,18 @@ function smPainel() {
 async function smFeito() {
   const b = $('#sm-feito');
   b.disabled = true;
-  const { data, error } = await sb.rpc('minha_semear_aviso', { p_token: id, p_tipo: SM.tipo, p_valor: SM.valor || null });
+  const alimento = SM.forma === 'alimento';
+  const { data, error } = await sb.rpc('minha_semear_aviso', { p_token: id, p_tipo: SM.tipo, p_valor: alimento ? null : SM.valor || null, p_forma: SM.forma, p_itens: alimento ? String(SM.itens || '').trim().slice(0, 300) : '' });
   if (error || !data?.ok) { b.disabled = false; return smToast(data?.motivo === 'limite' ? 'Você já avisou bastante hoje. Obrigado!' : 'Não consegui avisar agora. Confira a internet e tente de novo.'); }
   (SM.dados = SM.dados || {}).avisos = [...(SM.dados.avisos || []), { tipo: SM.tipo }];
-  SM.aberto = false; SM.valor = 0;
+  const forma = SM.forma;
+  SM.aberto = false; SM.valor = 0; SM.itens = '';
   smRender();
-  smFesta();
+  smFesta(forma);
 }
 
 // Festa: frutos e corações caindo + agradecimento
-function smFesta() {
+function smFesta(forma = 'pix') {
   const verso = SM_VERSOS[0];
   const f = document.createElement('div');
   f.className = 'sm-festa';
@@ -169,7 +197,7 @@ function smFesta() {
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   f.innerHTML = (reduzir ? '' : Array.from({ length: 28 }, (_, i) => `<span style="left:${(i * 37) % 100}%;animation-delay:${(i % 7) * 0.12}s;animation-duration:${2.2 + (i % 5) * 0.3}s">${pecas[i % pecas.length]}</span>`).join(''))
     + `<div class="sm-festa-card" role="dialog" aria-modal="true" aria-labelledby="sm-festa-t"><img src="img/mao-somos-um.png" alt=""><b id="sm-festa-t">Obrigado por semear!</b>
-      <p>A sua fidelidade faz a casa de Deus <b>frutificar</b>. A tesouraria vai conferir e lançar.</p>
+      <p>${forma === 'alimento' ? 'A sua doação vai abençoar famílias. A equipe da ação social já foi avisada.' : forma === 'pix' ? 'A sua fidelidade faz a casa de Deus <b>frutificar</b>. A tesouraria vai conferir e lançar.' : 'A sua fidelidade faz a casa de Deus <b>frutificar</b>. A tesouraria já sabe que você vai contribuir no culto.'}</p>
       <p class="sm-mini">"${esc(verso[0])}" ${esc(verso[1])}</p>
       <button type="button" class="sm-btn" id="sm-festa-ok">Amém! 🙏</button></div>`;
   document.body.appendChild(f);

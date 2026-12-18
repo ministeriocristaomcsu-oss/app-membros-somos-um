@@ -305,15 +305,35 @@ test.describe('Minha Somos Um (link pessoal)', () => {
     await expect(page.locator('#sm-calc')).toContainText('R$ 250,00');
     await expect(page.locator('#sm-valor')).toHaveValue('250,00');
     await expect(page.locator('#sm-qr svg')).toBeVisible();
+    await page.click('.sm-tipo[data-t="social"]');
+    await expect(page.locator('#sm-painel')).toContainText('assistência social');
+    await page.click('.sm-forma[data-f="alimento"]');
+    await expect(page.locator('#sm-valor')).toHaveCount(0);
+    await page.click('.sm-chip[data-item="Arroz"]');
+    await page.click('.sm-chip[data-item="Leite"]');
+    await expect(page.locator('#sm-itens')).toHaveValue('Arroz, Leite');
+    await expect(page.locator('#sm-feito')).toContainText('Avisar que vou levar');
+    await page.click('.sm-forma[data-f="debito"]');
+    await expect(page.locator('.sm-como')).toContainText('maquininha');
+    await page.click('.sm-forma[data-f="pix"]');
     await page.click('.sm-tipo[data-t="missoes"]');
+    await expect(page.locator('.sm-forma[data-f="alimento"]')).toHaveCount(0); // alimentos só na ação social
     await page.click('.sm-chip[data-v="50"]');
     await expect(page.locator('#sm-valor')).toHaveValue('50,00');
     await page.click('#sm-feito');
     await expect(page.locator('.sm-festa-card')).toContainText('Obrigado por semear');
     expect(banco.t.minha_semeaduras).toHaveLength(1);
-    expect(banco.t.minha_semeaduras[0]).toMatchObject({ membro_id: ID.joao, tipo: 'missoes', valor: 50, situacao: 'novo' });
+    expect(banco.t.minha_semeaduras[0]).toMatchObject({ membro_id: ID.joao, tipo: 'missoes', valor: 50, forma_pagamento: 'pix', situacao: 'novo' });
     await page.click('#sm-festa-ok');
     await expect(page.locator('.sm-festa')).toHaveCount(0);
+    // Ação social levando alimentos
+    await page.click('#sm-abrir');
+    await page.click('.sm-tipo[data-t="social"]');
+    await page.click('.sm-forma[data-f="alimento"]');
+    await page.fill('#sm-itens', '1 cesta básica');
+    await page.click('#sm-feito');
+    await expect(page.locator('.sm-festa-card')).toContainText('abençoar famílias');
+    expect(banco.t.minha_semeaduras[1]).toMatchObject({ tipo: 'social', forma_pagamento: 'alimento', itens: '1 cesta básica', valor: null });
   });
   test('Semeie na Casa sem link pessoal: só o Pix, sem dados da igreja', async ({ page }) => {
     await page.goto('/minha.html?p=00000000-0000-4000-8000-0000000000ff');
