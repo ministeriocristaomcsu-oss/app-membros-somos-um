@@ -290,6 +290,54 @@ test.describe('Presença pelo QR', () => {
   });
 });
 
+test.describe('Entrar pelo celular (/eu)', () => {
+  const br = (iso) => iso.split('-').reverse().join('/');
+  test('WhatsApp + nascimento abrem a Minha Somos Um da pessoa @celular', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await page.goto('/eu');
+    await page.fill('#tel', '(41) 99999-0001');
+    await page.fill('#nasc', br(joao.nascimento).replace(/\//g, '')); // digita só números, as barras aparecem
+    await expect(page.locator('#nasc')).toHaveValue(br(joao.nascimento));
+    await page.click('#entrar');
+    await expect(page).toHaveURL(new RegExp(`minha\\.html\\?p=${ID.tokenJoao}`));
+    await expect(page.locator('#ola')).toContainText('Olá, João');
+    // Na próxima vez, /eu vai direto para a página dele
+    await page.goto('/eu');
+    await expect(page).toHaveURL(/minha\.html/);
+  });
+  test('data errada não entra e mostra como resolver', async ({ page }) => {
+    await page.goto('/eu');
+    await page.fill('#tel', '41 99999-0001');
+    await page.fill('#nasc', '01/01/1990');
+    await page.click('#entrar');
+    await expect(page.locator('#erro')).toContainText('Não encontramos');
+    await expect(page).toHaveURL(/\/eu/);
+  });
+  test('depois de 5 erros pede para esperar', async ({ page }) => {
+    await page.goto('/eu');
+    await page.fill('#tel', '41 99999-0001');
+    for (let i = 1; i <= 6; i++) { await page.fill('#nasc', `0${i}/01/1990`); await page.click('#entrar'); await expect(page.locator('#entrar')).toBeEnabled(); }
+    await expect(page.locator('#erro')).toContainText('Muitas tentativas');
+  });
+  test('cadastro inativo não entra', async ({ page, banco }) => {
+    const r = banco.t.membros.find((m) => m.id === ID.inativo);
+    await page.goto('/eu');
+    await page.fill('#tel', r.telefone);
+    await page.fill('#nasc', br(r.nascimento));
+    await page.click('#entrar');
+    await expect(page.locator('#erro')).toContainText('Não encontramos');
+  });
+  test('Minha Somos Um sem link manda para entrar; "Não é você?" troca de pessoa', async ({ page }) => {
+    await page.goto('/minha.html');
+    await expect(page).toHaveURL(/eu\.html/);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#trocar-pessoa');
+    await expect(page).toHaveURL(/eu\.html\?trocar/);
+    await expect(page.locator('#tel')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('minha_token'))).toBeNull();
+  });
+});
+
 test.describe('Minha Somos Um (link pessoal)', () => {
   test('Semeie na Casa: árvore, calculadora do dízimo, Pix e "Já fiz o Pix" @celular', async ({ page, banco }) => {
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);

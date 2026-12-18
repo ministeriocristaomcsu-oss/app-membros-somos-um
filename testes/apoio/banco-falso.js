@@ -292,6 +292,15 @@ class BancoFalso {
         if (!this.t.presencas.some((p) => p.atividade_id === at.id && p.data === hoje && !p.membro_id && p.telefone_informado === tel)) this.t.presencas.push({ ...PADROES.presencas(), id: uuid(), atividade_id: at.id, data: hoje, nome_informado: a.p_nome.trim().slice(0, 80), telefone_informado: tel, origem: 'qrcode', criado_em: agoraIso() });
         return { ok: true, atividade: at.nome, nomes: [a.p_nome.trim().split(' ')[0]], sem_cadastro: true };
       }
+      case 'minha_entrar': { // entrar pelo celular (/eu): WhatsApp (8 últimos dígitos) + nascimento completo
+        const tel = digitos(a.p_telefone).slice(-8);
+        if (tel.length < 8 || !a.p_nascimento) return { ok: false, motivo: 'dados' };
+        this.errosEntrar = (this.errosEntrar || []).filter((e) => Date.now() - e.em < 36e5);
+        if (this.errosEntrar.filter((e) => e.tel === tel).length >= 5) return { ok: false, motivo: 'espera' };
+        const m = this.t.membros.find((x) => x.situacao === 'ativo' && x.nascimento === a.p_nascimento && digitos(x.telefone).slice(-8) === tel);
+        if (!m) { this.errosEntrar.push({ tel, em: Date.now() }); return { ok: false, motivo: 'nao_achou' }; }
+        return { ok: true, token: m.token_link };
+      }
       case 'minha_somos_um': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
         if (!m) return null;
