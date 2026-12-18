@@ -35,6 +35,19 @@ test.describe('Hoje: aniversários e casamentos', () => {
     await expect.poll(() => banco.t.minha_recados[0].situacao).toBe('resolvido');
     await expect(page.locator('#aba-hoje')).not.toContainText('Recados da Minha Somos Um');
   });
+  test('administrador manda aviso para o celular dos membros', async ({ page, banco, entrarComo }) => {
+    banco.t.push_inscricoes.push({ endpoint: 'https://push.teste.invalid/1', membro_id: ID.joao, p256dh: 'x'.repeat(60), auth: 'y'.repeat(20) });
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo, 'admin@teste.invalid');
+    await expect(page.locator('#ap-total')).toContainText('1 pessoa recebe');
+    await page.click('#ap-caixa summary');
+    await page.fill('#ap-titulo', 'Culto de Ano Novo');
+    await page.fill('#ap-corpo', 'Dia 31 às 22h. Traga sua família!');
+    await page.click('#ap-enviar');
+    await expect(page.locator('#toast')).toContainText('Aviso enviado para 1 celular');
+    expect(banco.t.push_avisos[0]).toMatchObject({ titulo: 'Culto de Ano Novo', corpo: 'Dia 31 às 22h. Traga sua família!' });
+    expect(banco.chamadas.some((ch) => ch.caminho.endsWith('/functions/v1/avisos-celular') && ch.corpo.aviso_id === banco.t.push_avisos[0].id)).toBe(true);
+  });
   test('gera o card dos aniversariantes', async ({ page, entrarComo }) => {
     await abrirApp(page, entrarComo);
     await page.click('#hj-card');

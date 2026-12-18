@@ -1,0 +1,108 @@
+// Avisos no celular (Web Push, grátis). Duas formas de chamar:
+// 1) {"modo":"diario"} pelo pg_cron às 8h: feliz aniversário, "amanhã você serve" e "hoje tem culto/evento".
+//    Cada aviso sai uma vez por pessoa por dia (tabela push_enviados_dia), então chamar de novo não repete.
+// 2) {"aviso_id":"..."} pelo app, com o login de um administrador: manda o aviso da tabela push_avisos para todos.
+// Segredo necessário (Supabase → Edge Functions → Secrets): VAPID_PRIVATE_JWK (chave privada em JSON).
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { buildPushHTTPRequest } from "npm:@pushforge/builder@2.0.5";
+
+const CONTATO = "mailto:avisos@ministeriocristaosomosum.com.br";
+const FUNCOES: Record<string, string> = { abertura: "Abertura", recepcao: "Recepção", apoio_recepcao: "Apoio Recepção", oferta: "Oferta", palco: "Apoio de Palco",
+  geral: "Apoio Geral", estac: "Estacionamento", encerramento: "Encerramento", leitura: "Leitura do Texto", oracao: "Oração Elementos", distribuicao: "Distribuição" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
+const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+type Inscricao = { endpoint: string; membro_id: string; p256dh: string; auth: string };
+type Aviso = { titulo: string; corpo: string; link: string; tag?: string };
+
+function diaSP(desloc = 0) {
+  const d = new Date(Date.now() + desloc * 864e5);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d); // AAAA-MM-DD
+}
+const hora = (h?: string) => (h ? String(h).slice(0, 5).replace(":00", "h").replace(":", "h") : "");
+
+async function enviar(sb: SupabaseClient, chave: JsonWebKey, i: Inscricao, a: Aviso) {
+  try {
+    const { endpoint, headers, body } = await buildPushHTTPRequest({
+      privateJWK: chave,
+      subscription: { endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } },
+      message: { payload: { titulo: a.titulo, corpo: a.corpo, link: a.link, tag: a.tag || "" }, adminContact: CONTATO, options: { ttl: 12 * 3600, urgency: "normal" } },
+    });
+    const r = await fetch(endpoint, { method: "POST", headers, body });
+    if (r.status === 404 || r.status === 410) { await sb.from("push_inscricoes").delete().eq("endpoint", i.endpoint); return false; } // celular desligou os avisos
+    return r.ok;
+  } catch (e) { console.error("push", e); return false; }
+}
+
+async function diario(sb: SupabaseClient, chave: JsonWebKey) {
+  const hoje = diaSP(0), amanha = diaSP(1), ddmm = `${hoje.slice(8, 10)}/${hoje.slice(5, 7)}`;
+  const { data: insc } = await sb.from("push_inscricoes").select("endpoint, membro_id, p256dh, auth");
+  if (!insc?.length) return { enviados: 0 };
+  const membrosIds = [...new Set(insc.map((i) => i.membro_id))];
+  const { data: membros } = await sb.from("membros").select("id, token_link").in("id", membrosIds).eq("situacao", "ativo");
+
+  // O que acontece hoje na igreja (escala de cultos + eventos da Agenda)
+  const { data: ag } = await sb.rpc("agenda_publica");
+  const hojeItens: { titulo: string; hora: string }[] = [];
+  for (const c of ag?.cultos || []) if (c.data === hoje) hojeItens.push({ titulo: c.nome || "Culto", hora: c.hora });
+  const dow = new Date(hoje + "T12:00:00Z").getUTCDay();
+  for (const it of ag?.itens || []) {
+    const ehHoje = (it.tipo !== "fixo" && it.data <= hoje && (it.data_fim || it.data) >= hoje) ||
+      (it.tipo === "fixo" && it.dia_semana === dow && (it.semana_do_mes == null || Math.ceil(Number(hoje.slice(8, 10)) / 7) === it.semana_do_mes));
+    if (ehHoje && !hojeItens.some((x) => hora(x.hora) === hora(it.hora))) hojeItens.push({ titulo: it.titulo, hora: it.hora });
+  }
+  hojeItens.sort((a, b) => String(a.hora).localeCompare(String(b.hora)));
+
+  let enviados = 0;
+  for (const m of membros || []) {
+    const { data: d } = await sb.rpc("minha_somos_um", { p_token: m.token_link });
+    if (!d) continue;
+    const primeiro = String(d.nome).split(" ")[0];
+    const link = `/minha.html?p=${m.token_link}`;
+    const avisos: (Aviso & { chave: string })[] = [];
+    if (d.aniversario === ddmm) avisos.push({ chave: "aniver", titulo: `🎉 Feliz aniversário, ${primeiro}!`, corpo: "Toda a família Somos Um celebra a sua vida hoje. Deus te abençoe!", link });
+    const serve = (d.escalas || []).filter((e: { data: string }) => e.data === amanha);
+    if (serve.length) {
+      const f = serve.map((e: { funcao: string }) => FUNCOES[e.funcao] || e.funcao).join(" e ");
+      avisos.push({ chave: "escala", titulo: "🙌 Amanhã você serve", corpo: `${f} · ${serve[0].culto || "Culto"} ${hora(serve[0].hora)}. Obrigado por servir!`, link });
+    }
+    if (hojeItens.length) {
+      const t = hojeItens.slice(0, 2).map((x) => `${x.titulo} ${hora(x.hora)}`.trim()).join(" · ");
+      avisos.push({ chave: "hoje", titulo: "⛪ Hoje na Somos Um", corpo: `${t}. Te esperamos, ${primeiro}!`, link: "/agenda.html" });
+    }
+    for (const a of avisos) {
+      const { error } = await sb.from("push_enviados_dia").insert({ chave: `${m.id}:${a.chave}:${hoje}` });
+      if (error) continue; // já mandado hoje
+      for (const i of insc.filter((x) => x.membro_id === m.id)) if (await enviar(sb, chave, i, { ...a, tag: a.chave })) enviados++;
+    }
+  }
+  await sb.from("push_enviados_dia").delete().lt("criado_em", new Date(Date.now() - 7 * 864e5).toISOString());
+  return { enviados };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  const chaveTxt = Deno.env.get("VAPID_PRIVATE_JWK");
+  if (!chaveTxt) return json({ erro: "falta o segredo VAPID_PRIVATE_JWK" }, 500);
+  const chave = JSON.parse(chaveTxt) as JsonWebKey;
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const sb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  let corpo: { modo?: string; aviso_id?: string } = {};
+  try { corpo = await req.json(); } catch { /* sem corpo = diário */ }
+
+  if (corpo.aviso_id) {
+    // Confere com o login de quem chamou: só administrador enxerga a tabela push_avisos
+    const quem = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") || "" } } });
+    const { data: av } = await quem.from("push_avisos").select("id, titulo, corpo, link, enviado_em").eq("id", corpo.aviso_id).maybeSingle();
+    if (!av) return json({ erro: "aviso não encontrado ou sem permissão" }, 403);
+    if (av.enviado_em) return json({ erro: "este aviso já foi enviado" }, 409);
+    await sb.from("push_avisos").update({ enviado_em: new Date().toISOString() }).eq("id", av.id);
+    const { data: insc } = await sb.from("push_inscricoes").select("endpoint, membro_id, p256dh, auth");
+    let enviados = 0;
+    for (const i of insc || []) if (await enviar(sb, chave, i, { titulo: av.titulo, corpo: av.corpo, link: av.link, tag: av.id })) enviados++;
+    await sb.from("push_avisos").update({ enviados }).eq("id", av.id);
+    return json({ ok: true, enviados });
+  }
+  return json({ ok: true, ...(await diario(sb, chave)) });
+});

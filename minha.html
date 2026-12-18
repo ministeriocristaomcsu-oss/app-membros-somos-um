@@ -204,6 +204,15 @@
   .ct-tela-dentro { width: min(560px, 100%); }
   @media (orientation: landscape) { .ct-tela-dentro { width: min(560px, 78vh * 1.586, 100%); } }
   .ct-tela .ct-qr { width: 84px; height: 84px; }
+  /* Avisos no celular (18/12/2026) */
+  .av-card b { font-size: 16px; }
+  .av-linha { display: flex; gap: 12px; align-items: flex-start; }
+  .av-sino { font-size: 30px; line-height: 1; animation: av-balanca 2.4s 1s ease-in-out 2; transform-origin: 50% 0; }
+  @keyframes av-balanca { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
+  .av-botao { width: 100%; margin-top: 12px; border: 0; border-radius: 10px; padding: 13px; font-size: 16px; font-weight: 700; background: var(--red); color: #fff; font-family: inherit; cursor: pointer; }
+  .av-botao:disabled { opacity: .6; }
+  .av-link { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 8px 0 0; font-size: 14px; font-family: inherit; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .av-sino { animation: none; } }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
   footer a { color: var(--red); }
 </style>
@@ -221,6 +230,7 @@
   <div id="cadastro"></div>
   <div id="carteirinha"></div>
   <div id="instalar"></div>
+  <div id="avisos-celular"></div>
   <div id="checkin"></div>
   <div id="versiculo"></div>
   <div id="semear"></div>
@@ -254,6 +264,7 @@
 <script src="instalar.js?v=1"></script>
 <script src="minha.js?v=2"></script>
 <script src="carteirinha.js?v=1"></script>
+<script src="avisos.js?v=1"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="pix.js"></script>
 <script src="semear.js?v=2"></script>
@@ -302,7 +313,7 @@ async function carregarSemana() {
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
   $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
 }
-carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha();
+carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos();
 </script>
 </body>
 </html>

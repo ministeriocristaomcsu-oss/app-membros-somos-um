@@ -368,6 +368,27 @@ test.describe('Carteirinha digital', () => {
   });
 });
 
+test.describe('Avisos no celular', () => {
+  test('liga os avisos e guarda a inscrição do celular', async ({ page, banco }) => {
+    // O navegador de teste não fala com o serviço de push: simula a inscrição
+    await page.addInitScript(() => {
+      const ins = { endpoint: 'https://push.teste.invalid/abc', toJSON: () => ({ endpoint: 'https://push.teste.invalid/abc', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }), unsubscribe: async () => { atual = null; return true; } };
+      let atual = null;
+      window.PushManager = window.PushManager || function () {};
+      window.Notification = { permission: 'default', requestPermission: async () => (window.Notification.permission = 'granted') };
+      const reg = { pushManager: { getSubscription: async () => atual, subscribe: async () => (atual = ins) } };
+      Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => reg, ready: Promise.resolve(reg) } });
+    });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#av-ligar');
+    await expect(page.locator('#avisos-celular')).toContainText('Avisos ligados');
+    expect(banco.t.push_inscricoes).toHaveLength(1);
+    expect(banco.t.push_inscricoes[0]).toMatchObject({ membro_id: ID.joao, endpoint: 'https://push.teste.invalid/abc' });
+    await page.click('#av-desligar');
+    await expect.poll(() => banco.t.push_inscricoes.length).toBe(0);
+  });
+});
+
 test.describe('Minha Somos Um (link pessoal)', () => {
   test('Semeie na Casa: árvore, calculadora do dízimo, Pix e "Já fiz o Pix" @celular', async ({ page, banco }) => {
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);

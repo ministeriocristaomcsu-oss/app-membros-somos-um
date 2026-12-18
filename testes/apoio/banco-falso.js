@@ -105,6 +105,7 @@ class BancoFalso {
       case 'eventos_inscricao': return op === 'select' || aut;
       case 'tesouraria_lancamentos': case 'tesouraria_contas_fixas': return c.tesoureiro;
       case 'resumo_destinatarios': return c.admin;
+      case 'push_avisos': return c.admin && (op === 'select' || (op === 'insert' && linha.enviado_em == null));
       case 'minha_semeaduras': case 'tesouraria_config': return c.tesoureiro; // avisos de Pix: só tesoureiros
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
@@ -313,6 +314,23 @@ class BancoFalso {
         if (!m) return null;
         const p = m.nome.trim().split(/\s+/);
         return { nome: p.length > 1 ? `${p[0]} ${p.at(-1)[0]}.` : p[0], categoria: m.categoria, ativo: m.situacao === 'ativo', desde: Number((m.data_batismo || m.criado_em || '2025').slice(0, 4)) };
+      }
+      case 'minha_push_salvar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return { ok: false, motivo: 'link' };
+        this.t.push_inscricoes = (this.t.push_inscricoes || []).filter((i) => i.endpoint !== a.p_endpoint);
+        this.t.push_inscricoes.push({ endpoint: a.p_endpoint, membro_id: m.id, p256dh: a.p_p256dh, auth: a.p_auth });
+        return { ok: true };
+      }
+      case 'minha_push_remover': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token);
+        this.t.push_inscricoes = (this.t.push_inscricoes || []).filter((i) => !(m && i.endpoint === a.p_endpoint && i.membro_id === m.id));
+        return { ok: true };
+      }
+      case 'push_total_inscritos': {
+        if (!c.admin) return null;
+        const l = this.t.push_inscricoes || [];
+        return { celulares: l.length, pessoas: new Set(l.map((i) => i.membro_id)).size };
       }
       case 'minha_somos_um': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
@@ -542,7 +560,7 @@ class BancoFalso {
       else if (servico === 'storage') {
         r = this.storage(req.method(), caminho, corpo, c);
         if (r.imagem) return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
-      } else if (servico === 'functions') r = { status: 200, corpo: { ok: true } };
+      } else if (servico === 'functions') r = { status: 200, corpo: { ok: true, enviados: (this.t.push_inscricoes || []).length } };
       else r = { status: 404, corpo: { message: 'não simulado' } };
       const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
       if (r.total != null) headers['Content-Range'] = `0-${Math.max(0, r.total - 1)}/${r.total}`;
