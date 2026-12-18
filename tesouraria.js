@@ -5,7 +5,7 @@ const TS_CAT_ENTRADA = ['Dízimos', 'Ofertas', 'Doações', 'Eventos/Campanhas',
 const TS_CAT_SAIDA = ['Água', 'Luz', 'Telefone/Internet', 'Aluguel', 'Salários', 'Manutenção', 'Materiais/Suprimentos', 'Ação Social', 'Oferta Pregadores/Cantores/Teatro', 'Outras Saídas'];
 const TS_FORMAS = ['Dinheiro', 'Pix', 'TED', 'Cartão de Crédito', 'Cartão de Débito'];
 
-const ts = { mes: null, lanc: null, fixas: [], saldoAnt: { dinheiro: 0, banco: 0 }, erro: null, form: null, formFixa: false, carregando: false };
+const ts = { avisos: [], mes: null, lanc: null, fixas: [], saldoAnt: { dinheiro: 0, banco: 0 }, erro: null, form: null, formFixa: false, carregando: false };
 
 function tsHojeIso() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function tsMoeda(n) { return (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
@@ -38,6 +38,9 @@ async function tsCarregar() {
     sb.from('tesouraria_contas_fixas').select('*').eq('ativa', true).order('dia_vencimento'),
     sb.from('tesouraria_lancamentos').select('tipo,valor,forma_pagamento').lt('data', ini),
   ]);
+  // Avisos "Já fiz o Pix" da Minha Somos Um (se o SQL de 18/12 ainda não rodou, só não aparece nada)
+  const av = await sb.from('minha_semeaduras').select('*').eq('situacao', 'novo').order('criado_em');
+  ts.avisos = av.error ? [] : av.data;
   ts.carregando = false;
   const erro = l.error || f.error || a.error;
   if (erro) { ts.erro = erro; ts.lanc = []; return renderTesouraria(); }
@@ -139,6 +142,17 @@ function tsDizimosHtml() {
     <p class="dica">Só tesoureiros veem esta lista.</p></div>`;
 }
 
+const TS_SEMEAR = { dizimo: ['Dízimo', 'Dízimos'], oferta: ['Oferta', 'Ofertas'], missoes: ['Oferta missionária', 'Ofertas'] };
+function tsAvisosHtml() {
+  if (!ts.avisos.length) return '';
+  return `<h2>📲 Avisos de Pix pela Minha Somos Um</h2>
+    <p class="dica" style="margin-top:-4px">A pessoa tocou em "Já fiz o Pix". Confira no extrato e toque em "Lançar": o lançamento já vem ligado ao cadastro dela.</p>
+    ${ts.avisos.map((a) => { const m = tsMembro(a.membro_id); const dt = new Date(a.criado_em);
+      return `<div class="card linha" style="padding:10px 12px"><div class="info"><div class="nome" style="font-weight:600">${esc(m ? m.nome : 'Membro')}</div>
+      <div class="sub">${esc(TS_SEMEAR[a.tipo]?.[0] || a.tipo)} · ${dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${a.valor ? ' · ' + tsMoeda(a.valor) : ' · valor não informado'}</div></div>
+      <button class="btn btn-pri" data-ts-aviso-lancar="${esc(a.id)}">Lançar</button><button class="btn btn-sec" data-ts-aviso-dispensar="${esc(a.id)}" title="Já lancei ou não achei no extrato">✕</button></div>`; }).join('')}`;
+}
+
 function renderTesouraria() {
   const el = $('#aba-tesouraria');
   if (!el) return;
@@ -178,6 +192,7 @@ function renderTesouraria() {
       <div class="card kpi"><div class="num" style="font-size:clamp(14px,4.2vw,20px)">${tsMoeda(t.s)}</div><div class="rot">Saídas</div></div>
       <div class="card kpi"><div class="num" style="font-size:clamp(14px,4.2vw,20px);color:${saldo >= 0 ? 'var(--green)' : 'var(--red)'}">${tsMoeda(saldo)}</div><div class="rot">Saldo do mês</div></div>
     </div>
+    ${tsAvisosHtml()}
     ${ts.form ? tsFormHtml() : '<div class="acoes" style="margin-top:6px"><button class="btn btn-pri" id="ts-novo">+ Novo lançamento</button></div>'}
     <h2>Contas fixas do mês</h2>
     <p class="dica" style="margin-top:-4px">Toque em "Lançar" quando pagar. Elas voltam todo mês sozinhas.</p>
@@ -211,6 +226,19 @@ function renderTesouraria() {
     ts.form = { ...x };
     if (!x.membro_id && x.tipo === 'entrada' && x.categoria === 'Dízimos') { const s = tsSugerirMembro(x.descricao); if (s) { ts.form.membro_id = s.id; ts.form.sugerido = true; } }
     renderTesouraria(); $('#ts-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  el.querySelectorAll('[data-ts-aviso-lancar]').forEach((b) => (b.onclick = () => {
+    const a = ts.avisos.find((x) => x.id === b.dataset.tsAvisoLancar); if (!a) return;
+    const m = tsMembro(a.membro_id), [nome, cat] = TS_SEMEAR[a.tipo] || ['Oferta', 'Ofertas'];
+    const d = new Date(a.criado_em), data = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    ts.form = { tipo: 'entrada', fixa: false, data, categoria: cat, forma_pagamento: 'Pix', descricao: `${nome} - ${m ? m.nome : ''}`.trim(), valor: a.valor ? Number(a.valor) : undefined, membro_id: a.membro_id, semeadura_id: a.id };
+    renderTesouraria(); $('#ts-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  el.querySelectorAll('[data-ts-aviso-dispensar]').forEach((b) => (b.onclick = async () => {
+    if (!confirm('Tirar este aviso da lista? (use quando já lançou ou não achou o Pix no extrato)')) return;
+    const { error } = await sb.from('minha_semeaduras').update({ situacao: 'dispensado', resolvido_por: estado.email || '' }).eq('id', b.dataset.tsAvisoDispensar);
+    if (error) return toast('Erro: ' + error.message);
+    ts.avisos = ts.avisos.filter((x) => x.id !== b.dataset.tsAvisoDispensar); renderTesouraria();
   }));
   el.querySelectorAll('[data-ts-lancar-fixa]').forEach((b) => (b.onclick = () => tsLancarFixa(b.dataset.tsLancarFixa)));
   el.querySelectorAll('[data-ts-remover-fixa]').forEach((b) => (b.onclick = async () => {
@@ -252,6 +280,7 @@ function tsLigarForm() {
     const r = f.id ? await sb.from('tesouraria_lancamentos').update(linha).eq('id', f.id)
       : await sb.from('tesouraria_lancamentos').insert({ ...linha, criado_por: estado.email || '' });
     if (r.error) return toast('Não foi possível salvar: ' + r.error.message);
+    if (f.semeadura_id) { await sb.from('minha_semeaduras').update({ situacao: 'lancado', resolvido_por: estado.email || '' }).eq('id', f.semeadura_id); ts.avisos = ts.avisos.filter((x) => x.id !== f.semeadura_id); }
     toast(f.id ? 'Lançamento atualizado.' : 'Lançamento salvo.');
     ts.form = null;
     if (f.data.slice(0, 7) !== ts.mes) ts.mes = f.data.slice(0, 7);

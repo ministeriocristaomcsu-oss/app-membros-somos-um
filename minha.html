@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Minha Somos Um</title>
-<meta name="description" content="Sua página no Ministério Cristão Somos Um: escalas, agenda, Pix e pedido de oração.">
+<meta name="description" content="Sua página no Ministério Cristão Somos Um: escalas, agenda, dízimos e ofertas e pedido de oração.">
 <meta name="theme-color" content="#F4ECDD">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
@@ -101,6 +101,58 @@
   .checkin b { font-size: 17px; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2A1418; color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; text-align: center; z-index: 9; }
   #toast.on { opacity: 1; }
+  /* "Semeie na Casa" (18/12/2026): dízimos e ofertas, tema FRUTIFICAR */
+  .semear { position: relative; overflow: hidden; margin: 18px 0 10px; padding: 20px 18px 18px; border-radius: 18px; text-align: center; color: #F4ECDD;
+    background: radial-gradient(120% 80% at 50% 0%, #3a1416 0%, #1d0e0f 55%, #120a0a 100%); box-shadow: 0 14px 34px -18px rgba(206,10,14,.65); }
+  .semear::before { content: ''; position: absolute; inset: 0; border-radius: 18px; border: 1.5px solid rgba(239,75,80,.45); pointer-events: none; }
+  .sm-rot { font-size: 11.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: #F7A58B; }
+  .semear h3 { margin: 4px 0 0; font-family: var(--serif, Georgia, serif); font-size: 27px; font-weight: 600; color: #fff; }
+  .sm-arvore { display: block; width: 190px; max-width: 70%; margin: 8px auto 4px; overflow: visible; }
+  .sm-tronco { fill: #6b3b22; } .sm-galho { fill: none; stroke: #6b3b22; stroke-width: 5; stroke-linecap: round; }
+  .sm-copa circle { fill: #1F4D3A; } .sm-copa circle:nth-child(2n) { fill: #2a6049; }
+  .sm-fruto circle { fill: rgba(255,255,255,.10); stroke: rgba(255,255,255,.22); stroke-dasharray: 3 3; }
+  .sm-fruto path { fill: none; stroke: transparent; stroke-width: 2.5; stroke-linecap: round; }
+  .sm-fruto.on circle { fill: #CE0A0E; stroke: #ff7a7d; stroke-dasharray: none; filter: drop-shadow(0 0 6px rgba(255,70,70,.75)); }
+  .sm-fruto.on path { stroke: #8CC4A3; }
+  .sm-fruto.on { transform-box: fill-box; transform-origin: center; animation: sm-brota .6s calc(.35s + var(--i) * .11s) cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes sm-brota { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .sm-barra { height: 8px; border-radius: 8px; background: rgba(255,255,255,.12); margin: 6px 12% 10px; overflow: hidden; }
+  .sm-barra span { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #CE0A0E, #F7A58B); animation: sm-enche 1.6s .3s ease-out both; }
+  @keyframes sm-enche { from { width: 0; } }
+  .sm-pct b { font-family: var(--serif, Georgia, serif); font-size: 44px; line-height: 1; color: #fff; }
+  .sm-frase { font-size: 15.5px; line-height: 1.45; color: #e9ddd0; margin: 4px 6px 0; } .sm-frase b { color: #fff; }
+  .sm-obrigado { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(140,196,163,.16); color: #bfe6cd; font-weight: 600; font-size: 14.5px; }
+  .sm-btn { display: block; width: 100%; margin: 16px 0 0; padding: 15px; border: 0; border-radius: 14px; font: inherit; font-size: 17.5px; font-weight: 700; color: #fff; cursor: pointer;
+    background: linear-gradient(180deg, #e3191e, #b5080c); box-shadow: 0 0 0 0 rgba(239,75,80,.6); animation: sm-pulso 2.4s 2.2s infinite; }
+  @keyframes sm-pulso { 0% { box-shadow: 0 0 0 0 rgba(239,75,80,.55); } 70% { box-shadow: 0 0 0 14px rgba(239,75,80,0); } 100% { box-shadow: 0 0 0 0 rgba(239,75,80,0); } }
+  .sm-sec { display: block; width: 100%; margin-top: 8px; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #F4ECDD; font: inherit; font-weight: 600; cursor: pointer; }
+  .sm-feito { display: block; width: 100%; margin-top: 12px; padding: 13px; border-radius: 12px; border: 2px solid #8CC4A3; background: rgba(140,196,163,.12); color: #d6f2e0; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .sm-feito[disabled] { opacity: .6; }
+  #sm-painel { margin-top: 16px; text-align: left; }
+  .sm-tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sm-tipo { padding: 10px 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.05); color: #F4ECDD; font: inherit; font-weight: 600; font-size: 14px; line-height: 1.5; cursor: pointer; }
+  .sm-tipo.on { background: #F4ECDD; color: #2A1418; border-color: #F4ECDD; }
+  .sm-mini { font-size: 13.5px; line-height: 1.45; color: #cdbfb2; margin: 10px 0 0; } .sm-mini b { color: #fff; }
+  .sm-lab { display: block; margin: 14px 0 6px; font-weight: 600; font-size: 14px; } .sm-lab span { font-weight: 400; color: #b3a79c; }
+  .sm-in { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); color: #fff; font: inherit; font-size: 17px; }
+  .sm-calc { margin-top: 8px; font-size: 15px; color: #e9ddd0; } .sm-calc b { color: #fff; font-size: 18px; }
+  .sm-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .sm-chip { flex: 1; min-width: 64px; padding: 10px 0; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #F4ECDD; font: inherit; font-weight: 700; cursor: pointer; }
+  .sm-chip.on { background: #CE0A0E; border-color: #CE0A0E; color: #fff; }
+  .sm-qr { background: #fff; border-radius: 12px; padding: 10px; width: 210px; max-width: 100%; margin: 16px auto 0; } .sm-qr svg { display: block; width: 100%; height: auto; }
+  .sm-chave { text-align: center; margin-top: 10px; font-size: 14px; } .sm-chave b { font-size: 17px; color: #fff; } .sm-chave span { color: #b3a79c; font-size: 13px; }
+  .sm-destinos { margin-top: 16px; text-align: left; border-top: 1px solid rgba(255,255,255,.14); padding-top: 12px; }
+  .sm-destinos summary { cursor: pointer; font-weight: 700; color: #F7A58B; text-align: center; list-style: none; } .sm-destinos summary::after { content: ' ▾'; }
+  .sm-dest { position: relative; display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.06); overflow: hidden; font-size: 14px; }
+  .sm-dest span, .sm-dest b { position: relative; z-index: 1; } .sm-dest i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(206,10,14,.35); }
+  .sm-verso { margin: 16px 4px 0; font-family: var(--serif, Georgia, serif); font-style: italic; font-size: 15.5px; line-height: 1.5; color: #e9ddd0; }
+  .sm-verso cite { display: block; margin-top: 4px; font-style: normal; font-family: inherit; font-weight: 700; font-size: 13px; color: #F7A58B; }
+  .sm-festa { position: fixed; inset: 0; z-index: 20; background: rgba(18,10,10,.55); display: flex; align-items: center; justify-content: center; padding: 20px; overflow: hidden; }
+  .sm-festa > span { position: absolute; top: -40px; font-size: 26px; animation: sm-cai linear forwards; }
+  @keyframes sm-cai { to { transform: translateY(110vh) rotate(320deg); } }
+  .sm-festa-card { position: relative; max-width: 340px; background: #FFFBF3; color: #2A1418; border-radius: 18px; padding: 22px 20px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.4); animation: sm-brota .45s cubic-bezier(.3,1.5,.5,1) both; }
+  .sm-festa-card #sm-festa-t { display: block; margin-top: 4px; font-family: var(--serif, Georgia, serif); font-size: 23px; } .sm-festa-card p { line-height: 1.45; } .sm-festa-card .sm-mini { color: #6E615A; }
+  @media (prefers-reduced-motion: reduce) { .sm-fruto.on, .sm-barra span, .sm-btn, .sm-festa-card { animation: none; } }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
   footer a { color: var(--red); }
 </style>
@@ -119,6 +171,7 @@
   <div id="instalar"></div>
   <div id="checkin"></div>
   <div id="versiculo"></div>
+  <div id="semear"></div>
   <div id="bloco-escalas" hidden><h2>Minhas escalas</h2><div class="card" id="escalas"></div></div>
   <div id="bloco-inscricoes" hidden><h2>Minhas inscrições</h2><div class="card" id="inscricoes"></div></div>
   <div id="bloco-caminhada" hidden><h2>Minha caminhada</h2><div class="card" id="caminhada"></div></div>
@@ -148,6 +201,9 @@
 <script src="versiculo.js"></script>
 <script src="instalar.js?v=1"></script>
 <script src="minha.js?v=2"></script>
+<script src="lib/qrcode-generator-1.4.4.js"></script>
+<script src="pix.js"></script>
+<script src="semear.js?v=1"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);
@@ -188,7 +244,7 @@ async function carregarSemana() {
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
   $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
 }
-carregarPessoa(); carregarSemana();
+carregarPessoa(); carregarSemana(); minhaSemear();
 </script>
 </body>
 </html>

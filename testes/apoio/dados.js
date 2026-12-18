@@ -74,6 +74,7 @@ function dadosIniciais() {
       { id: 'b0000000-0000-4000-8000-0000000000a1', criado_em: diasAtras(3) + 'T08:00:00Z', nome: 'João', telefone: '41999990001', pedido: 'Pelo emprego (texto que não pode aparecer na Minha Somos Um)', sigilo: true, quer_contato: false, situacao: 'orando', observacoes: '', atualizado_em: diasAtras(3) + 'T08:00:00Z' },
     ],
     minha_recados: [],
+    minha_semeaduras: [],
     config_mensagens: [],
     mensagens_enviadas: [],
     agenda: [

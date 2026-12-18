@@ -394,6 +394,24 @@ test.describe('Escalas', () => {
 });
 
 test.describe('Tesouraria', () => {
+  test('aviso "Já fiz o Pix" da Minha Somos Um vira lançamento ligado ao membro', async ({ page, banco, entrarComo }) => {
+    banco.t.minha_semeaduras.push({ id: crypto.randomUUID(), membro_id: ID.maria, tipo: 'dizimo', valor: 320, forma_pagamento: 'Pix', criado_em: new Date().toISOString(), situacao: 'novo', lancamento_id: null, resolvido_por: '' });
+    await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
+    await page.click('#nav-tesouraria');
+    await expect(page.locator('#aba-tesouraria')).toContainText('Avisos de Pix pela Minha Somos Um');
+    await page.click('[data-ts-aviso-lancar]');
+    await expect(page.locator('#tsf-valor')).toHaveValue('320');
+    await page.click('#tsf-salvar');
+    await expect.poll(() => banco.t.minha_semeaduras[0].situacao).toBe('lancado');
+    expect(banco.t.tesouraria_lancamentos.at(-1)).toMatchObject({ tipo: 'entrada', valor: 320, categoria: 'Dízimos', forma_pagamento: 'Pix', membro_id: ID.maria });
+    await expect(page.locator('#aba-tesouraria')).not.toContainText('Avisos de Pix pela Minha Somos Um');
+  });
+  test('secretária não vê os avisos de Pix (só tesoureiros)', async ({ banco, entrarComo, page }) => {
+    banco.t.minha_semeaduras.push({ id: crypto.randomUUID(), membro_id: ID.maria, tipo: 'oferta', valor: 10, forma_pagamento: 'Pix', criado_em: new Date().toISOString(), situacao: 'novo', lancamento_id: null, resolvido_por: '' });
+    await abrirApp(page, entrarComo, 'secretaria@teste.invalid');
+    const r = await page.evaluate(async () => (await sb.from('minha_semeaduras').select('*')).data);
+    expect(r || []).toHaveLength(0);
+  });
   test('lança uma entrada e o saldo muda', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
     await page.click('#nav-tesouraria');

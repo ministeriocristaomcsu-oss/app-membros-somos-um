@@ -291,6 +291,38 @@ test.describe('Presença pelo QR', () => {
 });
 
 test.describe('Minha Somos Um (link pessoal)', () => {
+  test('Semeie na Casa: árvore, calculadora do dízimo, Pix e "Já fiz o Pix" @celular', async ({ page, banco }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#semear')).toContainText('Semeie na Casa');
+    await expect(page.locator('#semear .sm-pct')).toContainText('10%'); // 100 de dízimos e ofertas para 1.000 de contas fixas
+    await expect(page.locator('#semear .sm-fruto.on')).toHaveCount(1);
+    await expect(page.locator('#semear')).toContainText('Recebemos a sua semente'); // João tem dízimo lançado no mês
+    await expect(page.locator('#semear')).not.toContainText('R$ 100'); // nunca mostra valores da igreja
+    await page.click('.atalho[href="pix.html"]'); // atalho da grade abre o painel aqui mesmo
+    await expect(page).toHaveURL(/minha\.html/);
+    await expect(page.locator('#sm-painel')).toBeVisible();
+    await page.fill('#sm-renda', '2.500,00');
+    await expect(page.locator('#sm-calc')).toContainText('R$ 250,00');
+    await expect(page.locator('#sm-valor')).toHaveValue('250,00');
+    await expect(page.locator('#sm-qr svg')).toBeVisible();
+    await page.click('.sm-tipo[data-t="missoes"]');
+    await page.click('.sm-chip[data-v="50"]');
+    await expect(page.locator('#sm-valor')).toHaveValue('50,00');
+    await page.click('#sm-feito');
+    await expect(page.locator('.sm-festa-card')).toContainText('Obrigado por semear');
+    expect(banco.t.minha_semeaduras).toHaveLength(1);
+    expect(banco.t.minha_semeaduras[0]).toMatchObject({ membro_id: ID.joao, tipo: 'missoes', valor: 50, situacao: 'novo' });
+    await page.click('#sm-festa-ok');
+    await expect(page.locator('.sm-festa')).toHaveCount(0);
+  });
+  test('Semeie na Casa sem link pessoal: só o Pix, sem dados da igreja', async ({ page }) => {
+    await page.goto('/minha.html?p=00000000-0000-4000-8000-0000000000ff');
+    await expect(page.locator('#semear')).toContainText('Semeie na Casa');
+    await expect(page.locator('#semear .sm-pct')).toHaveCount(0);
+    await page.click('#sm-abrir');
+    await expect(page.locator('#sm-qr svg')).toBeVisible();
+    await expect(page.locator('#sm-feito')).toHaveCount(0);
+  });
   test('mostra nome, escala e o que falta no cadastro @celular', async ({ page }) => {
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
     await expect(page.locator('#ola')).toContainText('Olá, João');
