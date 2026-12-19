@@ -64,10 +64,28 @@
     <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="41 99999-9999" maxlength="20">
     <label for="nasc">Sua data de nascimento</label>
     <input id="nasc" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="bday">
-    <p class="dica">Os mesmos dados do seu cadastro na igreja.</p>
+    <p class="dica">Os mesmos dados do seu cadastro na igreja. Vamos mandar um código para o seu e-mail.</p>
     <div id="erro" class="aviso oculto" role="alert" style="margin:16px 0 0"></div>
-    <button id="entrar" type="submit" style="margin-top:16px">Entrar</button>
+    <button id="entrar" type="submit" style="margin-top:16px">Continuar</button>
   </form>
+  <form id="form-codigo" class="card oculto" novalidate>
+    <p class="boas" style="margin-bottom:6px">📧 Mandamos um código de 6 números para <b id="email-mask"></b>.</p>
+    <p class="dica" style="margin:0 0 4px">Olhe também a caixa de spam ou "Promoções".</p>
+    <label for="codigo">Código</label>
+    <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="letter-spacing:.4em;text-align:center;font-size:26px">
+    <div id="erro-codigo" class="aviso oculto" role="alert" style="margin:16px 0 0"></div>
+    <button id="confirmar" type="submit" style="margin-top:16px">Entrar</button>
+    <p class="dica" style="text-align:center;margin-top:14px"><a href="#" id="reenviar" style="color:var(--red);font-weight:600">Mandar outro código</a> · <a href="#" id="sem-acesso" style="color:var(--red);font-weight:600">Não tenho esse e-mail</a></p>
+  </form>
+  <div id="caixa-pedir" class="card oculto">
+    <p class="boas"><b>Vamos te ajudar!</b> <span id="pedir-motivo"></span> Toque abaixo e a secretaria da igreja vai te mandar o seu link pessoal <b>pelo WhatsApp do seu cadastro</b>.</p>
+    <div id="erro-pedir" class="aviso oculto" role="alert" style="margin:16px 0 0"></div>
+    <button id="pedir" type="button" style="margin-top:16px">Pedir acesso à secretaria</button>
+  </div>
+  <div id="pedido-ok" class="card oculto" style="text-align:center">
+    <div style="font-size:40px">🙏</div>
+    <p class="boas"><b>Pedido enviado!</b><br>Se os dados estiverem certos, a secretaria vai te mandar o link pelo WhatsApp do seu cadastro.</p>
+  </div>
   <p class="rodape">Ainda não tem cadastro? <a href="atualizar.html">Fazer meu cadastro</a><br>
   Seus dados ficam guardados com a liderança da igreja e não aparecem para outras pessoas.</p>
 </main>
@@ -91,26 +109,82 @@ function lerData(txt) {
   return `${aa}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
 }
 
-function mostrarErro(html) { $('#erro').innerHTML = html; $('#erro').classList.remove('oculto'); }
+const mostra = (sel) => ['#form', '#form-codigo', '#caixa-pedir', '#pedido-ok'].forEach((x) => $(x).classList.toggle('oculto', x !== sel));
+function erro(sel, html) { $(sel).innerHTML = html; $(sel).classList.toggle('oculto', !html); }
+const ESPERA = '<b>Muitas tentativas.</b> Por segurança, espere uma hora e tente de novo, ou fale com a secretaria da igreja.';
+let dados = null, pedido = null;
+
+function lerFormulario() {
+  const tel = $('#tel').value.replace(/\D/g, '');
+  const nasc = lerData($('#nasc').value);
+  if (tel.length < 10) { erro('#erro', 'Digite o WhatsApp com o DDD, por exemplo <b>41 99999-9999</b>.'); return null; }
+  if (!nasc) { erro('#erro', 'Digite a data de nascimento completa, por exemplo <b>05/03/1985</b>.'); return null; }
+  return { telefone: tel, nascimento: nasc };
+}
+
+async function pedirCodigo(botao) {
+  botao.disabled = true;
+  let r = null;
+  try {
+    const resp = await fetch('https://kucctooazibqfzlmqsws.supabase.co/functions/v1/entrar-codigo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
+    r = await resp.json();
+  } catch (e) { r = null; }
+  botao.disabled = false;
+  return r;
+}
 
 $('#form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  $('#erro').classList.add('oculto');
-  const tel = $('#tel').value.replace(/\D/g, '');
-  const nasc = lerData($('#nasc').value);
-  if (tel.length < 10) return mostrarErro('Digite o WhatsApp com o DDD, por exemplo <b>41 99999-9999</b>.');
-  if (!nasc) return mostrarErro('Digite a data de nascimento completa, por exemplo <b>05/03/1985</b>.');
-  $('#entrar').disabled = true; $('#entrar').textContent = 'Entrando…';
-  const { data, error } = await sb.rpc('minha_entrar', { p_telefone: tel, p_nascimento: nasc });
-  $('#entrar').disabled = false; $('#entrar').textContent = 'Entrar';
-  if (error || !data) return mostrarErro('Não foi possível entrar agora. Confira a internet e tente de novo.');
+  erro('#erro', '');
+  dados = lerFormulario();
+  if (!dados) return;
+  $('#entrar').textContent = 'Conferindo…';
+  const r = await pedirCodigo($('#entrar'));
+  $('#entrar').textContent = 'Continuar';
+  if (!r) return erro('#erro', 'Não foi possível continuar agora. Confira a internet e tente de novo.');
+  if (r.ok) { pedido = r.pedido; $('#email-mask').textContent = r.email; mostra('#form-codigo'); $('#codigo').focus(); return; }
+  if (r.motivo === 'espera') return erro('#erro', ESPERA);
+  if (r.motivo === 'sem_email') { $('#pedir-motivo').textContent = 'Seu cadastro ainda não tem e-mail.'; mostra('#caixa-pedir'); return; }
+  if (r.motivo === 'nao_achou') return erro('#erro', '<b>Não encontramos</b> esse WhatsApp com essa data de nascimento. Confira os números.<br><br>Se você trocou de número ou ainda não tem cadastro, <a href="atualizar.html">atualize seu cadastro aqui</a> e a secretaria confere.');
+  erro('#erro', 'Não foi possível continuar agora. Tente de novo em instantes.');
+});
+
+$('#codigo').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+$('#form-codigo').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  erro('#erro-codigo', '');
+  const codigo = $('#codigo').value;
+  if (codigo.length !== 6) return erro('#erro-codigo', 'Digite os 6 números do código.');
+  $('#confirmar').disabled = true; $('#confirmar').textContent = 'Entrando…';
+  const { data, error } = await sb.rpc('minha_entrar_confirmar', { p_pedido: pedido, p_codigo: codigo });
+  $('#confirmar').disabled = false; $('#confirmar').textContent = 'Entrar';
+  if (error || !data) return erro('#erro-codigo', 'Não foi possível entrar agora. Confira a internet e tente de novo.');
   if (data.ok && /^[0-9a-f-]{36}$/i.test(data.token || '')) {
     try { localStorage.setItem('minha_token', data.token); } catch (err) { /* sem localStorage */ }
     location.replace('minha.html?p=' + data.token);
     return;
   }
-  if (data.motivo === 'espera') return mostrarErro('<b>Muitas tentativas.</b> Por segurança, espere uma hora e tente de novo, ou fale com a secretaria da igreja.');
-  mostrarErro('<b>Não encontramos</b> esse WhatsApp com essa data de nascimento. Confira os números.<br><br>Se você trocou de número ou ainda não tem cadastro, <a href="atualizar.html">atualize seu cadastro aqui</a> e a secretaria confere.');
+  if (data.motivo === 'codigo' && data.restam > 0) return erro('#erro-codigo', `<b>Código errado.</b> Confira o e-mail e tente de novo (${data.restam} ${data.restam === 1 ? 'tentativa' : 'tentativas'}).`);
+  erro('#erro-codigo', '<b>Este código não vale mais.</b> Toque em "Mandar outro código".');
+});
+
+$('#reenviar').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const r = await pedirCodigo($('#confirmar'));
+  if (r && r.ok) { pedido = r.pedido; $('#codigo').value = ''; erro('#erro-codigo', ''); mostrarAviso('Mandamos um código novo. Use o mais recente.'); return; }
+  erro('#erro-codigo', r && r.motivo === 'espera' ? ESPERA : 'Não foi possível mandar agora. Tente de novo em instantes.');
+});
+function mostrarAviso(t) { const el = $('#erro-codigo'); el.innerHTML = t; el.classList.remove('oculto'); }
+
+$('#sem-acesso').addEventListener('click', (e) => { e.preventDefault(); $('#pedir-motivo').textContent = ''; mostra('#caixa-pedir'); });
+$('#pedir').addEventListener('click', async () => {
+  erro('#erro-pedir', '');
+  $('#pedir').disabled = true;
+  const { data, error } = await sb.rpc('minha_entrar_pedir_acesso', { p_telefone: dados.telefone, p_nascimento: dados.nascimento });
+  $('#pedir').disabled = false;
+  if (error || !data) return erro('#erro-pedir', 'Não foi possível enviar agora. Confira a internet e tente de novo.');
+  if (data.motivo === 'espera') return erro('#erro-pedir', ESPERA);
+  mostra('#pedido-ok');
 });
 </script>
 </body>

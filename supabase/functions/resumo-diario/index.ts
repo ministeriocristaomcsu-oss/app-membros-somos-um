@@ -295,7 +295,7 @@ Deno.serve(async () => {
     ${o.quer_contato && telefoneWa(o.telefone) ? `<a href="https://wa.me/${telefoneWa(o.telefone)}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>` : ""}</td></tr>`;
 
   const RC_TIPOS: Record<string, string> = { batismo: "💧 Batismo", discipulado: "📖 Discipulado", membro: "🏠 Ser membro", servir: "🙌 Quer servir",
-    celula: "🏡 Quer uma célula", escala_falta: "🙋 Não vai poder servir", oracao_respondida: "🙌 Deus respondeu a oração" };
+    celula: "🏡 Quer uma célula", acesso: "🔑 Pediu acesso à Minha Somos Um", escala_falta: "🙋 Não vai poder servir", oracao_respondida: "🙌 Deus respondeu a oração" };
   const linhaRecado = (r: { membro_id: string; tipo: string; texto: string; criado_em: string }) => {
     const m = (membros as Membro[]).find((x) => x.id === r.membro_id);
     const tel = m && telefoneWa(m.telefone);

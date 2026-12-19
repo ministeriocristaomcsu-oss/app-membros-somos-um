@@ -4,7 +4,7 @@
 const rc = { lista: [] };
 const RC_TIPOS = {
   batismo: '💧 Batismo', discipulado: '📖 Discipulado', membro: '🏠 Ser membro', servir: '🙌 Quer servir',
-  celula: '🏡 Quer uma célula', escala_falta: '🙋 Não vai poder servir', oracao_respondida: '🙌 Deus respondeu a oração',
+  celula: '🏡 Quer uma célula', acesso: '🔑 Pediu acesso à Minha Somos Um', escala_falta: '🙋 Não vai poder servir', oracao_respondida: '🙌 Deus respondeu a oração',
 };
 const RC_RODAPE = 'Ministério Cristão Somos Um – Resgatando Vidas\n📸 Instagram: https://www.instagram.com/mcsomosum\n📅 Agenda da igreja: https://ministeriocristaosomosum.com.br/agenda';
 const RC_RESPOSTA = {
@@ -16,6 +16,10 @@ const RC_RESPOSTA = {
   celula: (n) => `Olá, ${n}! Paz do Senhor! 🏡 Recebemos o seu pedido para participar de uma célula. Vamos te indicar uma perto de você!\n\n${RC_RODAPE}`,
   escala_falta: (n) => `Olá, ${n}! Paz do Senhor! 🙏 Recebemos o seu aviso de que não vai poder servir. Obrigado por avisar com antecedência, já vamos ver alguém para o seu lugar. Deus abençoe!\n\n${typeof ES_RODAPE === 'string' ? ES_RODAPE : RC_RODAPE}`,
   oracao_respondida: (n) => `Olá, ${n}! Glória a Deus! 🙌 Ficamos muito felizes com a resposta de Deus. Obrigado por compartilhar com a gente!\n\n${RC_RODAPE}`,
+  acesso: (n, r) => {
+    const m = estado.membros.find((x) => x.id === r.membro_id);
+    return `Olá, ${n}! Paz do Senhor! 🙌 Recebemos o seu pedido. Este é o seu link pessoal da *Minha Somos Um* (escalas, agenda, carteirinha e avisos): https://ministeriocristaosomosum.com.br/minha.html?p=${m?.token_link || ''}\n\nO link é só seu, não compartilhe.\n\n${RC_RODAPE}`;
+  },
   membro: (n) => `Olá, ${n}! Paz do Senhor! 🙏 Recebemos o seu recado.\n\n${RC_RODAPE}`,
 };
 

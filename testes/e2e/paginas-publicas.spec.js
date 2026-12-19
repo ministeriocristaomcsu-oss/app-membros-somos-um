@@ -292,26 +292,38 @@ test.describe('Presença pelo QR', () => {
 
 test.describe('Entrar pelo celular (/eu)', () => {
   const br = (iso) => iso.split('-').reverse().join('/');
-  test('WhatsApp + nascimento abrem a Minha Somos Um da pessoa @celular', async ({ page, banco }) => {
+  const preencher = async (page, tel, nasc) => { await page.goto('/eu'); await page.fill('#tel', tel); await page.fill('#nasc', nasc); await page.click('#entrar'); };
+  test('WhatsApp + nascimento mandam código no e-mail; código certo abre a Minha Somos Um @celular', async ({ page, banco }) => {
     const joao = banco.t.membros.find((m) => m.id === ID.joao);
     await page.goto('/eu');
     await page.fill('#tel', '(41) 99999-0001');
     await page.fill('#nasc', br(joao.nascimento).replace(/\//g, '')); // digita só números, as barras aparecem
     await expect(page.locator('#nasc')).toHaveValue(br(joao.nascimento));
     await page.click('#entrar');
+    await expect(page.locator('#email-mask')).toHaveText('jo•••@teste.invalid');
+    expect(banco.emails).toHaveLength(1);
+    await page.fill('#codigo', banco.emails[0].codigo === '000000' ? '111111' : '000000');
+    await page.click('#confirmar');
+    await expect(page.locator('#erro-codigo')).toContainText('Código errado');
+    await page.fill('#codigo', banco.emails[0].codigo);
+    await page.click('#confirmar');
     await expect(page).toHaveURL(new RegExp(`minha\\.html\\?p=${ID.tokenJoao}`));
     await expect(page.locator('#ola')).toContainText('Olá, João');
-    // Na próxima vez, /eu vai direto para a página dele
+    // Neste celular não pede código de novo
     await page.goto('/eu');
     await expect(page).toHaveURL(/minha\.html/);
   });
-  test('data errada não entra e mostra como resolver', async ({ page }) => {
-    await page.goto('/eu');
-    await page.fill('#tel', '41 99999-0001');
-    await page.fill('#nasc', '01/01/1990');
-    await page.click('#entrar');
-    await expect(page.locator('#erro')).toContainText('Não encontramos');
+  test('só WhatsApp + nascimento não dão acesso (sem o código não entra)', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await preencher(page, '41 99999-0001', br(joao.nascimento));
+    await expect(page.locator('#form-codigo')).toBeVisible();
     await expect(page).toHaveURL(/\/eu/);
+    expect(await page.evaluate(() => localStorage.getItem('minha_token'))).toBeNull();
+  });
+  test('data errada não entra e mostra como resolver', async ({ page, banco }) => {
+    await preencher(page, '41 99999-0001', '01/01/1990');
+    await expect(page.locator('#erro')).toContainText('Não encontramos');
+    expect(banco.emails || []).toHaveLength(0);
   });
   test('depois de 5 erros pede para esperar', async ({ page }) => {
     await page.goto('/eu');
@@ -321,11 +333,27 @@ test.describe('Entrar pelo celular (/eu)', () => {
   });
   test('cadastro inativo não entra', async ({ page, banco }) => {
     const r = banco.t.membros.find((m) => m.id === ID.inativo);
-    await page.goto('/eu');
-    await page.fill('#tel', r.telefone);
-    await page.fill('#nasc', br(r.nascimento));
-    await page.click('#entrar');
+    await preencher(page, r.telefone, br(r.nascimento));
     await expect(page.locator('#erro')).toContainText('Não encontramos');
+  });
+  test('sem e-mail no cadastro: pede acesso e vira recado para a secretaria', async ({ page, banco }) => {
+    const lucas = banco.t.membros.find((m) => m.id === ID.lucas);
+    lucas.email = '';
+    await preencher(page, lucas.telefone, br(lucas.nascimento));
+    await expect(page.locator('#caixa-pedir')).toContainText('ainda não tem e-mail');
+    await page.click('#pedir');
+    await expect(page.locator('#pedido-ok')).toBeVisible();
+    await expect(page.locator('#pedido-ok')).toContainText('Pedido enviado');
+    expect(banco.t.minha_recados).toHaveLength(1);
+    expect(banco.t.minha_recados[0]).toMatchObject({ membro_id: ID.lucas, tipo: 'acesso', situacao: 'novo' });
+  });
+  test('"Não tenho esse e-mail" também pede para a secretaria', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await preencher(page, '41 99999-0001', br(joao.nascimento));
+    await page.click('#sem-acesso');
+    await page.click('#pedir');
+    await expect(page.locator('#pedido-ok')).toBeVisible();
+    expect(banco.t.minha_recados[0]).toMatchObject({ membro_id: ID.joao, tipo: 'acesso' });
   });
   test('Minha Somos Um sem link manda para entrar; "Não é você?" troca de pessoa', async ({ page }) => {
     await page.goto('/minha.html');

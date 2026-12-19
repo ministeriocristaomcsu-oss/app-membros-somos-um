@@ -35,6 +35,14 @@ test.describe('Hoje: aniversários e casamentos', () => {
     await expect.poll(() => banco.t.minha_recados[0].situacao).toBe('resolvido');
     await expect(page.locator('#aba-hoje')).not.toContainText('Recados da Minha Somos Um');
   });
+  test('pedido de acesso pela /eu: secretaria manda o link pessoal no WhatsApp do cadastro', async ({ page, banco, entrarComo }) => {
+    banco.t.minha_recados.push({ id: 'd0000000-0000-4000-8000-0000000000d2', membro_id: ID.joao, tipo: 'acesso', texto: 'Pediu acesso à Minha Somos Um pelo celular', criado_em: new Date().toISOString(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
+    await abrirApp(page, entrarComo);
+    await expect(page.locator('#aba-hoje')).toContainText('Pediu acesso à Minha Somos Um');
+    const href = await page.locator('#aba-hoje a.btn-wa').first().getAttribute('href');
+    expect(decodeURIComponent(href)).toContain(`minha.html?p=${ID.tokenJoao}`);
+    expect(href).toContain('phone=5541999990001');
+  });
   test('administrador manda aviso para o celular dos membros', async ({ page, banco, entrarComo }) => {
     banco.t.push_inscricoes.push({ endpoint: 'https://push.teste.invalid/1', membro_id: ID.joao, p256dh: 'x'.repeat(60), auth: 'y'.repeat(20) });
     page.on('dialog', (d) => d.accept());
