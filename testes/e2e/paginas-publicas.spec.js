@@ -1,5 +1,6 @@
 // Testes PONTA A PONTA das páginas públicas (links e QR codes que qualquer pessoa abre, sem login).
 // Banco simulado: nada é gravado no banco real.
+const crypto = require('crypto');
 const { test, expect, abertos } = require('../apoio/fixtures');
 const { FOTO, PDF, PDF_GRANDE } = require('../apoio/arquivos');
 const { ID, diasAtras } = require('../apoio/dados');
@@ -417,6 +418,88 @@ test.describe('Avisos no celular', () => {
   });
 });
 
+test.describe('Ideias de 19/12 na Minha Somos Um', () => {
+  const mural = (b, x) => b.t.mural.push({ id: crypto.randomUUID(), tipo: 'aviso', texto: '', versiculos: '', topicos: [], imagem: '', link: '', membro_id: null, inicio: diasAtras(1), fim: null, ativo: true, criado_por: '', ...x });
+
+  test('mural e Palavra de domingo com anotações guardadas no celular @celular', async ({ page, banco }) => {
+    mural(banco, { titulo: 'Culto de Ano Novo dia 31', texto: 'Traga sua família!', link: 'https://ministeriocristaosomosum.com.br/agenda' });
+    mural(banco, { titulo: 'Aviso vencido', fim: diasAtras(2) });
+    mural(banco, { tipo: 'palavra', titulo: 'Permanecer para frutificar', versiculos: 'João 15:1-8', topicos: ['Jesus é a videira', 'Permanecer é escolha diária'], inicio: diasAtras(0) });
+    mural(banco, { tipo: 'palavra', titulo: 'Palavra antiga', inicio: diasAtras(7) });
+    mural(banco, { tipo: 'testemunho', titulo: 'Testemunho', texto: 'Deus curou minha mãe', membro_id: ID.maria });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#palavra')).toContainText('Permanecer para frutificar');
+    await expect(page.locator('#palavra')).toContainText('João 15:1-8');
+    await expect(page.locator('#palavra li')).toHaveCount(2);
+    await expect(page.locator('#palavra')).not.toContainText('Palavra antiga');
+    await expect(page.locator('#mural')).toContainText('Culto de Ano Novo dia 31');
+    await expect(page.locator('#mural')).toContainText('— Maria'); // testemunho só com o primeiro nome
+    await expect(page.locator('#mural')).not.toContainText('Aviso vencido');
+    await page.fill('#pa-nota', 'Permanecer em Cristo todo dia');
+    await page.reload();
+    await expect(page.locator('#pa-nota')).toHaveValue('Permanecer em Cristo todo dia');
+  });
+
+  test('mural aparece mesmo com link antigo (não reconhecido)', async ({ page, banco }) => {
+    mural(banco, { titulo: 'Retiro de Carnaval' });
+    await page.goto(`/minha.html?p=${crypto.randomUUID()}`);
+    await expect(page.locator('#cadastro')).toContainText('Não reconhecemos');
+    await expect(page.locator('#mural')).toContainText('Retiro de Carnaval');
+  });
+
+  test('pedidos "Quero...": conversar com o pastor e testemunho viram recados @celular', async ({ page, banco }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('.qu-bt[data-q="conversa"]');
+    await page.fill('#qu-txt', 'Sábado de manhã');
+    await page.click('#qu-enviar');
+    await expect(page.locator('#qu-form')).toContainText('O pastor vai te chamar');
+    await page.click('.qu-bt[data-q="testemunho"]');
+    await page.click('#qu-enviar');
+    await expect(page.locator('#toast')).toContainText('Escreva o seu testemunho');
+    await page.fill('#qu-txt', 'Consegui o emprego que pedimos em oração!');
+    await page.click('#qu-enviar');
+    await expect(page.locator('#qu-form')).toContainText('Glória a Deus');
+    const r = banco.t.minha_recados.filter((x) => x.membro_id === ID.joao);
+    expect(r.map((x) => x.tipo)).toEqual(['conversa', 'testemunho']);
+    expect(r[0].texto).toBe('Quero marcar uma conversa com o pastor — Sábado de manhã');
+  });
+
+  test('plano de leitura: "Já li" avança o capítulo, conta os dias e libera selo @celular', async ({ page, banco }) => {
+    for (let i = 1; i <= 6; i++) banco.t.leitura_marcas.push({ membro_id: ID.joao, n: i, lido_em: diasAtras(7 - i) });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#leitura')).toContainText('6 de 365');
+    await expect(page.locator('#leitura')).toContainText('Mateus 7');
+    await expect(page.locator('#leitura a[href*="biblegateway"]')).toHaveAttribute('href', /Mateus%207.*NVI-PT/);
+    await expect(page.locator('#selos .se[title="7 dias na Palavra"]')).not.toHaveClass(/on/);
+    await page.click('#le-li');
+    await expect(page.locator('#leitura')).toContainText('7 de 365');
+    await expect(page.locator('#leitura')).toContainText('7 dias seguidos');
+    await expect(page.locator('#leitura')).toContainText('🌱');
+    await expect(page.locator('#selos .se[title="7 dias na Palavra"]')).toHaveClass(/on/);
+    await page.click('#le-desfazer');
+    await expect(page.locator('#leitura')).toContainText('6 de 365');
+  });
+
+  test('check-in Kids: pai marca o filho e recebe o código de retirada @celular', async ({ page, banco }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#kids')).toContainText('Pedrinho');
+    await page.click('#ki-entrar');
+    await expect(page.locator('#kids .ki-cod b')).toHaveText(/^\d{4}$/);
+    await expect(page.locator('#kids')).toContainText('No Kids ✓');
+    expect(banco.t.kids_checkin).toHaveLength(1);
+    expect(banco.t.kids_checkin[0]).toMatchObject({ crianca_id: ID.pedrinho, responsavel_id: ID.joao });
+    expect(await page.locator('#kids .ki-cod b').textContent()).toBe(banco.t.kids_checkin[0].codigo);
+  });
+
+  test('quem não tem filho pequeno não vê o check-in Kids', async ({ page, banco }) => {
+    const lucas = banco.t.membros.find((m) => m.id === ID.lucas);
+    await page.goto(`/minha.html?p=${lucas.token_link}`);
+    await expect(page.locator('#leitura')).toContainText('Um capítulo por dia');
+    await expect(page.locator('#bloco-kids')).toBeHidden();
+    expect(banco.chamadas.some((c) => String(c.caminho || c.url || '').includes('minha_kids_checkin'))).toBe(false);
+  });
+});
+
 test.describe('Minha Somos Um (link pessoal)', () => {
   test('Semeie na Casa: árvore, calculadora do dízimo, Pix e "Já fiz o Pix" @celular', async ({ page, banco }) => {
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
@@ -594,7 +677,7 @@ test.describe('Agenda pública, Pix e cartazes', () => {
     await expect(page.locator('body')).toContainText('50.959.252/0001-10');
     await expect(page.locator('svg').first()).toBeVisible();
   });
-  for (const p of ['cartaz.html', 'cartaz-visitante.html', 'cartaz-kids.html', 'cartaz-oracao.html', 'cartaz-pix.html', 'cartaz-aceitei.html', 'cartaz-presenca.html?c=culto-teste']) {
+  for (const p of ['cartaz.html', 'cartaz-visitante.html', 'cartaz-kids.html', 'cartaz-oracao.html', 'cartaz-pix.html', 'cartaz-aceitei.html', 'cartaz-eu.html', 'cartaz-presenca.html?c=culto-teste']) {
     test(`cartaz abre sem erro: ${p}`, async ({ page }) => {
       await page.goto('/' + p);
       await expect(page.locator('body')).not.toBeEmpty();

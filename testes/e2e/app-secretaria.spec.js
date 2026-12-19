@@ -373,6 +373,68 @@ test.describe('Agenda', () => {
   });
 });
 
+test.describe('Mural, testemunho e check-in Kids (19/12)', () => {
+  test('secretaria publica a Palavra de domingo e um aviso; tira do mural', async ({ page, banco, entrarComo }) => {
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await aba(page, 'agenda');
+    await page.click('[data-mu-novo="palavra"]');
+    await page.fill('#mu-titulo', 'Permanecer para frutificar');
+    await page.fill('#mu-vers', 'João 15:1-8');
+    await page.fill('#mu-top', 'Jesus é a videira\n\nPermanecer é escolha diária');
+    await page.click('#mu-salvar');
+    await expect(page.locator('#toast')).toContainText('Palavra de domingo publicada');
+    expect(banco.t.mural[0]).toMatchObject({ tipo: 'palavra', titulo: 'Permanecer para frutificar', versiculos: 'João 15:1-8', topicos: ['Jesus é a videira', 'Permanecer é escolha diária'] });
+    await page.click('[data-mu-novo="aviso"]');
+    await page.fill('#mu-titulo', 'Culto de Ano Novo');
+    await page.fill('#mu-link', 'http://inseguro.invalid');
+    await page.click('#mu-salvar');
+    await expect(page.locator('#toast')).toContainText('https://');
+    await page.fill('#mu-link', '');
+    await page.setInputFiles('#mu-img', FOTO);
+    await page.click('#mu-salvar');
+    await expect(page.locator('#mu-lista')).toContainText('Culto de Ano Novo');
+    const aviso = banco.t.mural.find((x) => x.titulo === 'Culto de Ano Novo');
+    expect(aviso.imagem).toMatch(/\.(jpg|png|webp)$/);
+    expect(banco.arquivos['mural/' + aviso.imagem]).toBe(true);
+    await page.click(`[data-mu-tirar="${aviso.id}"]`);
+    await expect.poll(() => banco.t.mural.find((x) => x.id === aviso.id).ativo).toBe(false);
+  });
+  test('mídia também publica no mural', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo, 'midia@teste.invalid').catch(() => {});
+    await expect(page.locator('#aba-agenda')).toBeVisible();
+    await page.click('[data-mu-novo="aviso"]');
+    await page.fill('#mu-titulo', 'Arte da Mídia');
+    await page.click('#mu-salvar');
+    await expect(page.locator('#mu-lista')).toContainText('Arte da Mídia');
+    expect(banco.t.mural).toHaveLength(1);
+  });
+  test('testemunho do membro vai para o mural só com o primeiro nome', async ({ page, banco, entrarComo }) => {
+    banco.t.minha_recados.push({ id: 'd0000000-0000-4000-8000-0000000000d3', membro_id: ID.joao, tipo: 'testemunho', texto: 'Deus me deu um emprego novo!', criado_em: new Date().toISOString(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await expect(page.locator('#aba-hoje')).toContainText('✨ Testemunho');
+    await page.click('[data-rc-mural]');
+    await expect.poll(() => banco.t.minha_recados[0].situacao).toBe('resolvido');
+    expect(banco.t.mural[0]).toMatchObject({ tipo: 'testemunho', texto: 'Deus me deu um emprego novo!', membro_id: ID.joao });
+  });
+  test('Kids: entrega a criança só com o código certo', async ({ page, banco, entrarComo }) => {
+    banco.t.kids_checkin.push({ id: crypto.randomUUID(), crianca_id: ID.pedrinho, responsavel_id: ID.joao, data: new Date().toLocaleDateString('en-CA'), codigo: '4821', entrada_em: new Date().toISOString(), saida_em: null, saida_por: '' });
+    const respostas = ['1111', '4821'];
+    page.on('dialog', (d) => d.accept(respostas.shift()));
+    await abrirApp(page, entrarComo);
+    await aba(page, 'kids');
+    await expect(page.locator('#kc-lista')).toContainText('1 no Kids agora');
+    await expect(page.locator('#kc-lista')).toContainText('Pedrinho Teste da Silva');
+    await page.click('[data-kc-entregar]');
+    await expect(page.locator('#toast')).toContainText('Código não confere');
+    expect(banco.t.kids_checkin[0].saida_em).toBeNull();
+    await page.click('[data-kc-entregar]');
+    await expect(page.locator('#kc-lista')).toContainText('Entregue ✓');
+    expect(banco.t.kids_checkin[0].saida_em).not.toBeNull();
+  });
+});
+
 test.describe('Presença e Kids', () => {
   test('chamada manual marca presença', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo);

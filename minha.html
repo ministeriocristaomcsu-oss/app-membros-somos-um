@@ -222,6 +222,43 @@
   @media (prefers-reduced-motion: reduce) { .av-sino { animation: none; } }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
   footer a { color: var(--red); }
+/* Ideias 19/12: mural, palavra, quero, leitura, selos, kids */
+.mu-item{padding:0;overflow:hidden}
+.mu-item>*:not(.mu-img){margin-left:16px;margin-right:16px}
+.mu-item>.mu-tit{display:block;margin-top:14px;font-size:16px}
+.mu-item>:last-child{margin-bottom:14px}
+.mu-img{display:block;width:100%;max-height:420px;object-fit:cover}
+.mu-txt{white-space:pre-line;margin-top:6px;line-height:1.45}
+.mu-test{border-left:4px solid #CE0A0E}
+.mu-selo{margin-top:12px;font-size:12px;font-weight:700;color:#CE0A0E;text-transform:uppercase;letter-spacing:.5px}
+.pa-data{font-size:12px;color:#777;text-transform:uppercase;letter-spacing:.5px}
+.pa-tema{display:block;font-size:19px;margin:2px 0 6px}
+.pa-vers{font-weight:600;color:#CE0A0E}
+.pa-top{margin:8px 0;padding-left:22px;line-height:1.5}
+.pa-lab{display:block;font-weight:600;margin:12px 0 4px;font-size:14px}
+.pa-lab span{font-weight:400;color:#777;font-size:12px}
+.pa textarea,#qu-form textarea{width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:10px;padding:10px;font:inherit;font-size:15px}
+.qu-grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qu-bt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1px solid #e3e3e3;border-radius:12px;background:#fff;font:inherit;font-size:22px;cursor:pointer}
+.qu-bt span{font-size:13px;font-weight:600;color:#222}
+.qu-bt.on{border-color:#CE0A0E;background:#fff5f5}
+#qu-form:not(:empty){margin-top:10px}
+.le-topo{display:flex;gap:12px;align-items:center}
+.le-planta{font-size:38px;line-height:1}
+.le-barra{height:8px;background:#eee;border-radius:8px;margin:12px 0 10px;overflow:hidden}
+.le-barra span{display:block;height:100%;background:#CE0A0E;border-radius:8px}
+.le-hoje{margin-bottom:4px}
+.le-desfazer{background:none;border:0;color:#999;font-size:12px;text-decoration:underline;margin-top:8px;padding:0;cursor:pointer}
+.se-grade{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.se{text-align:center;font-size:11px;color:#aaa;line-height:1.2}
+.se i{display:flex;align-items:center;justify-content:center;width:46px;height:46px;margin:0 auto 4px;border-radius:50%;background:#f2f2f2;font-style:normal;font-size:22px;filter:grayscale(1);opacity:.6}
+.se.on{color:#222;font-weight:600}
+.se.on i{background:#fff5f5;border:2px solid #CE0A0E;filter:none;opacity:1}
+.ki-cod{text-align:center;background:#111;color:#fff;border-radius:14px;padding:14px;margin-bottom:10px}
+.ki-cod span{font-size:12px;text-transform:uppercase;letter-spacing:1px;opacity:.8}
+.ki-cod b{display:block;font-size:44px;letter-spacing:10px;margin:4px 0}
+.ki-cod small{opacity:.8}
+.ki-lin input{width:22px;height:22px}
 </style>
 <link rel="stylesheet" href="tema-membros.css?v=1">
 </head>
@@ -239,11 +276,17 @@
   <div id="instalar"></div>
   <div id="avisos-celular"></div>
   <div id="checkin"></div>
+  <div id="bloco-kids" hidden><h2>🧸 Check-in Kids</h2><div class="card" id="kids"></div></div>
+  <div id="bloco-palavra" hidden><h2>Palavra de domingo</h2><div class="card pa" id="palavra"></div></div>
+  <div id="bloco-mural" hidden><h2>Mural da semana</h2><div id="mural"></div></div>
   <div id="versiculo"></div>
+  <div id="bloco-leitura" hidden><h2>📖 Leitura FRUTIFICAR</h2><div class="card" id="leitura"></div></div>
   <div id="semear"></div>
   <div id="bloco-escalas" hidden><h2>Minhas escalas</h2><div class="card" id="escalas"></div></div>
   <div id="bloco-inscricoes" hidden><h2>Minhas inscrições</h2><div class="card" id="inscricoes"></div></div>
   <div id="bloco-caminhada" hidden><h2>Minha caminhada</h2><div class="card" id="caminhada"></div></div>
+  <div id="bloco-selos" hidden><h2>Meus selos</h2><div class="card" id="selos"></div></div>
+  <div id="bloco-quero" hidden><h2>Posso te ajudar?</h2><div class="card" id="quero"></div></div>
   <div id="bloco-celula" hidden><h2>Minha célula</h2><div class="card" id="celula"></div></div>
   <div id="bloco-familia" hidden><h2>Minha família</h2><div class="card" id="familia"></div></div>
   <div id="bloco-oracao" hidden><h2>Meus pedidos de oração</h2><div class="card" id="oracoes"></div></div>
@@ -272,6 +315,7 @@
 <script src="minha.js?v=2"></script>
 <script src="carteirinha.js?v=1"></script>
 <script src="avisos.js?v=1"></script>
+<script src="ideias.js?v=1"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="pix.js"></script>
 <script src="semear.js?v=3"></script>
@@ -311,6 +355,7 @@ async function carregarPessoa() {
     $('#cadastro').innerHTML = `<div class="card alerta"><b>Seu cadastro está quase completo</b><div class="sub">Falta: ${esc(txt)}. Leva 1 minuto.</div><a href="${esc(link)}">Completar meu cadastro</a></div>`;
   }
   minhaNovidades(data);
+  minhaIdeias(data);
 }
 
 async function carregarSemana() {
@@ -320,7 +365,7 @@ async function carregarSemana() {
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
   $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
 }
-carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos();
+carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural();
 </script>
 </body>
 </html>

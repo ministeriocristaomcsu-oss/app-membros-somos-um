@@ -25,6 +25,7 @@ const CHAVES = {
 };
 // Valores padrão das colunas (iguais aos do banco real)
 const PADROES = {
+  mural: () => ({ tipo: 'aviso', texto: '', versiculos: '', topicos: [], imagem: '', link: '', membro_id: null, inicio: hojeIso(), fim: null, ativo: true, criado_por: '' }),
   membros: () => ({ telefone: '', email: '', estado_civil: 'solteiro', categoria: 'membro', situacao: 'ativo', batizado: false, foto: '', observacoes: '', token_link: uuid(), aceita_mensagens: true }),
   visitantes: () => ({ telefone: '', email: '', bairro: '', como_conheceu: '', convidado_por: '', primeira_vez: true, pedido_oracao: '', quer_contato_pastor: false, aceita_mensagens: true, lgpd_consentimento: false, primeira_visita: hojeIso(), ultima_visita: hojeIso(), visitas: 1, situacao: 'novo', responsavel: '', observacoes: '', origem: 'qrcode', membro_id: null, aceitou_jesus: null }),
   pedidos_oracao: () => ({ nome: '', telefone: '', sigilo: false, quer_contato: false, situacao: 'novo', observacoes: '' }),
@@ -109,7 +110,7 @@ class BancoFalso {
       case 'minha_semeaduras': case 'tesouraria_config': return c.tesoureiro; // avisos de Pix: só tesoureiros
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
-      case 'agenda': return aut || c.midia;
+      case 'agenda': case 'mural': return aut || c.midia;
       case 'atividades': return aut || (op === 'select' && linha.tipo === 'celula' && !!linha.lider_email && linha.lider_email.toLowerCase() === c.email);
       case 'presencas': case 'celula_membros': case 'celula_relatorios': return aut || c.lider(linha.atividade_id);
       case 'usuarios_autorizados':
@@ -332,6 +333,37 @@ class BancoFalso {
           this.t.minha_recados.push({ id: uuid(), membro_id: r.membro_id, tipo: 'acesso', texto: 'Pediu acesso à Minha Somos Um pelo celular', criado_em: agoraIso(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
         return { ok: true };
       }
+      case 'mural_publico': {
+        const hj = hoje;
+        const vale = this.t.mural.filter((x) => x.ativo && x.inicio <= hj && (!x.fim || x.fim >= hj)).sort((x, y) => (x.inicio < y.inicio ? 1 : -1));
+        const pal = vale.find((x) => x.tipo === 'palavra');
+        return vale.filter((x) => x.tipo !== 'palavra' || x === pal).sort((x, y) => (y.tipo === 'palavra') - (x.tipo === 'palavra'))
+          .map((x) => ({ id: x.id, tipo: x.tipo, titulo: x.titulo, texto: x.texto, versiculos: x.versiculos, topicos: x.topicos, imagem: x.imagem, link: x.link, inicio: x.inicio, fim: x.fim,
+            autor: x.tipo === 'testemunho' ? (this.t.membros.find((m) => m.id === x.membro_id)?.nome || '').trim().split(' ')[0] || null : null }));
+      }
+      case 'minha_leitura': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const minhas = () => this.t.leitura_marcas.filter((x) => x.membro_id === m.id);
+        const n = Math.max(0, ...minhas().map((x) => x.n));
+        if (a.p_acao === 'li' && n < 365) this.t.leitura_marcas.push({ membro_id: m.id, n: n + 1, lido_em: hoje });
+        if (a.p_acao === 'desfazer' && n > 0) this.t.leitura_marcas = this.t.leitura_marcas.filter((x) => !(x.membro_id === m.id && x.n === n && x.lido_em === hoje));
+        const l = minhas();
+        return { lidos: l.length, hoje: l.filter((x) => x.lido_em === hoje).length, dias: [...new Set(l.map((x) => x.lido_em))] };
+      }
+      case 'minha_kids_checkin': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return { ok: false, motivo: 'link' };
+        const filhos = this.t.membros.filter((f) => f.situacao === 'ativo' && (f.pai_id === m.id || f.mae_id === m.id) && f.nascimento && (Date.now() - new Date(f.nascimento)) / 31557600000 < 12);
+        const aberto = () => this.t.kids_checkin.find((k) => k.responsavel_id === m.id && k.data === hoje && !k.saida_em);
+        if (Array.isArray(a.p_filhos) && a.p_filhos.length) {
+          const cod = aberto()?.codigo || String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+          for (const f of filhos) if (a.p_filhos.includes(f.token_link) && !this.t.kids_checkin.some((k) => k.crianca_id === f.id && k.data === hoje))
+            this.t.kids_checkin.push({ id: uuid(), crianca_id: f.id, responsavel_id: m.id, data: hoje, codigo: cod, entrada_em: agoraIso(), saida_em: null, saida_por: '' });
+        }
+        return { ok: true, codigo: aberto()?.codigo || null, criancas: filhos.map((f) => { const k = this.t.kids_checkin.find((x) => x.crianca_id === f.id && x.data === hoje);
+          return { token: f.token_link, nome: f.nome.trim().split(' ')[0], entrou: !!k && !k.saida_em, saiu: !!k?.saida_em }; }) };
+      }
       case 'minha_carteirinha': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
         if (!m) return null;
@@ -412,7 +444,7 @@ class BancoFalso {
       case 'minha_recado': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
         if (!m) return { ok: false, motivo: 'link' };
-        if (!['batismo', 'discipulado', 'membro', 'servir', 'celula', 'escala_falta', 'oracao_respondida'].includes(a.p_tipo)) return { ok: false, motivo: 'tipo' };
+        if (!['batismo', 'discipulado', 'membro', 'servir', 'celula', 'escala_falta', 'oracao_respondida', 'apresentacao', 'conversa', 'visita', 'testemunho'].includes(a.p_tipo)) return { ok: false, motivo: 'tipo' };
         const texto = String(a.p_texto || '').trim().slice(0, 1000);
         if (this.t.minha_recados.some((r) => r.membro_id === m.id && r.tipo === a.p_tipo && r.texto === texto)) return { ok: true, repetido: true };
         this.t.minha_recados.push({ id: uuid(), membro_id: m.id, tipo: a.p_tipo, texto, criado_em: agoraIso(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
@@ -540,7 +572,7 @@ class BancoFalso {
     if (partes[0] === 'object' && metodo === 'GET') return { status: 200, imagem: true };
     if (partes[0] === 'object' && metodo === 'POST') {
       const bucket = partes[1]; const p = partes.slice(2).join('/');
-      const permitido = c.autorizado || (bucket === 'fotos-membros' && /^pedidos\/[0-9a-f-]{36}\.jpg$/.test(p)) || (bucket === 'comprovantes' && /^[a-z0-9-]{3,40}\/[0-9a-f-]{36}\.(jpg|pdf)$/.test(p)) || (bucket === 'comprovantes-semear' && /^[0-9a-f-]{36}\.(jpg|pdf)$/.test(p));
+      const permitido = c.autorizado || (bucket === 'mural' && c.midia) || (bucket === 'fotos-membros' && /^pedidos\/[0-9a-f-]{36}\.jpg$/.test(p)) || (bucket === 'comprovantes' && /^[a-z0-9-]{3,40}\/[0-9a-f-]{36}\.(jpg|pdf)$/.test(p)) || (bucket === 'comprovantes-semear' && /^[0-9a-f-]{36}\.(jpg|pdf)$/.test(p));
       if (!permitido) return { status: 400, corpo: { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' } };
       this.arquivos[bucket + '/' + p] = true;
       return { status: 200, corpo: { Key: `${bucket}/${p}`, Id: uuid() } };

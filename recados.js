@@ -4,7 +4,8 @@
 const rc = { lista: [] };
 const RC_TIPOS = {
   batismo: '💧 Batismo', discipulado: '📖 Discipulado', membro: '🏠 Ser membro', servir: '🙌 Quer servir',
-  celula: '🏡 Quer uma célula', acesso: '🔑 Pediu acesso à Minha Somos Um', escala_falta: '🙋 Não vai poder servir', oracao_respondida: '🙌 Deus respondeu a oração',
+  celula: '🏡 Quer uma célula', apresentacao: '👶 Apresentar filho', conversa: '🙏 Conversar com o pastor', visita: '🏠 Pedir visita',
+  testemunho: '✨ Testemunho', acesso: '🔑 Pediu acesso à Minha Somos Um', escala_falta: '🙋 Não vai poder servir', oracao_respondida: '🙌 Deus respondeu a oração',
 };
 const RC_RODAPE = 'Ministério Cristão Somos Um – Resgatando Vidas\n📸 Instagram: https://www.instagram.com/mcsomosum\n📅 Agenda da igreja: https://ministeriocristaosomosum.com.br/agenda';
 const RC_RESPOSTA = {
@@ -20,6 +21,10 @@ const RC_RESPOSTA = {
     const m = estado.membros.find((x) => x.id === r.membro_id);
     return `Olá, ${n}! Paz do Senhor! 🙌 Recebemos o seu pedido. Este é o seu link pessoal da *Minha Somos Um* (escalas, agenda, carteirinha e avisos): https://ministeriocristaosomosum.com.br/minha.html?p=${m?.token_link || ''}\n\nO link é só seu, não compartilhe.\n\n${RC_RODAPE}`;
   },
+  apresentacao: (n) => `Olá, ${n}! Paz do Senhor! 👶 Que alegria! Recebemos o seu pedido para apresentar o seu filho(a) ao Senhor. Vamos combinar a data?\n\n${RC_RODAPE}`,
+  conversa: (n) => `Olá, ${n}! Paz do Senhor! 🙏 Recebemos o seu pedido para conversar com o pastor. Qual dia e horário ficam melhor para você?\n\n${RC_RODAPE}`,
+  visita: (n) => `Olá, ${n}! Paz do Senhor! 🏠 Recebemos o seu pedido de visita. Vamos combinar o melhor dia para irmos até você?\n\n${RC_RODAPE}`,
+  testemunho: (n) => `Olá, ${n}! Glória a Deus! ✨ Lemos o seu testemunho e ficamos muito felizes. Obrigado por compartilhar o que Deus fez na sua vida!\n\n${RC_RODAPE}`,
   membro: (n) => `Olá, ${n}! Paz do Senhor! 🙏 Recebemos o seu recado.\n\n${RC_RODAPE}`,
 };
 
@@ -41,6 +46,7 @@ function rcHtml() {
         ${r.texto ? `<div style="margin:8px 0;white-space:pre-wrap">${esc(r.texto)}</div>` : ''}
         <div class="acoes">${tel ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent(msg)}">WhatsApp</a>` : '<span class="sub">sem WhatsApp</span>'}
         ${r.tipo === 'batismo' && r.texto === 'Já sou batizado(a)' && m.id && !m.batizado ? `<button class="btn btn-sec" data-rc-batizado="${r.id}">Marcar batizado no cadastro</button>` : ''}
+        ${r.tipo === 'testemunho' && typeof muPublicarTestemunho === 'function' ? `<button class="btn btn-sec" data-rc-mural="${r.id}">✨ Publicar no mural</button>` : ''}
         <button class="btn btn-pri" data-rc-ok="${r.id}">✓ Resolvido</button></div></div>`;
     }).join('')}`;
 }
@@ -68,4 +74,6 @@ document.addEventListener('click', (e) => {
   if (ok) return rcResolver(ok.dataset.rcOk);
   const bz = e.target.closest('[data-rc-batizado]');
   if (bz) return rcMarcarBatizado(bz.dataset.rcBatizado);
+  const mu = e.target.closest('[data-rc-mural]');
+  if (mu) { const r = rc.lista.find((x) => x.id === mu.dataset.rcMural); if (r) muPublicarTestemunho(r).then((ok) => ok && rcResolver(r.id)); }
 });
