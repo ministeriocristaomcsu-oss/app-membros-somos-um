@@ -385,10 +385,10 @@ class BancoFalso {
         const cm = this.t.celula_membros.find((x) => x.membro_id === m.id && this.t.atividades.some((a) => a.id === x.atividade_id && a.ativa && a.tipo === 'celula'));
         const cel = cm && this.t.atividades.find((a) => a.id === cm.atividade_id);
         const ev = (cod) => this.t.eventos_inscricao.find((e) => e.codigo === cod);
-        const inscricoes = this.t.inscricoes_evento.filter((i) => mesmoTel(i.telefone) && ev(i.evento) && (ev(i.evento).ativo || new Date(ev(i.evento).prazo) > Date.now() - 30 * 864e5))
+        const inscricoes = this.t.inscricoes_evento.filter((i) => mesmoTel(i.telefone) && ev(i.evento) && (ev(i.evento).data_evento ? ev(i.evento).data_evento >= hoje : (ev(i.evento).ativo || new Date(ev(i.evento).prazo) > Date.now() - 30 * 864e5)))
           .map((i) => ({ evento: i.evento, titulo: ev(i.evento).titulo, quando: ev(i.evento).quando, local: ev(i.evento).local, pessoas: 1 + i.acompanhantes.length, nome: i.nome, pago: i.pago,
             comprovante: this.t.comprovantes_evento.some((c2) => c2.inscricao_id === i.id || (c2.evento === i.evento && mesmoTel(c2.telefone))) }));
-        const abertos = this.t.eventos_inscricao.filter((e) => e.ativo && (!e.prazo || new Date(e.prazo) > new Date()) && !this.t.inscricoes_evento.some((i) => i.evento === e.codigo && mesmoTel(i.telefone)))
+        const abertos = this.t.eventos_inscricao.filter((e) => e.ativo && (!e.prazo || new Date(e.prazo) > new Date()) && (!e.data_evento || e.data_evento >= hoje) && !this.t.inscricoes_evento.some((i) => i.evento === e.codigo && mesmoTel(i.telefone)))
           .map((e) => ({ evento: e.codigo, titulo: e.titulo, quando: e.quando, prazo: e.prazo }));
         const familia = this.t.membros.filter((f) => f.situacao === 'ativo' && f.id !== m.id && (f.pai_id === m.id || f.mae_id === m.id))
           .map((f) => ({ nome: f.nome.trim().split(' ')[0], nascimento: f.nascimento || null, token: f.token_link, falta: [!f.nascimento && 'nascimento', !f.foto && 'foto'].filter(Boolean) }));

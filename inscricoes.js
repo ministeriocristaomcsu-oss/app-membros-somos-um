@@ -482,6 +482,7 @@ function insFormEvento(ev) {
       <div class="inteiro"><label for="ie-quando">Data e horário (como vai aparecer)</label><input id="ie-quando" maxlength="200" value="${esc(ev?.quando || '')}" placeholder="Ex.: Sábado, 20 de março, às 19h"></div>
       <div class="inteiro"><label for="ie-local">Local</label><input id="ie-local" maxlength="200" value="${esc(ev?.local || '')}" placeholder="Ex.: Salão da igreja"></div>
       <div class="inteiro"><label for="ie-desc">Recado na página</label><textarea id="ie-desc" maxlength="1000" style="min-height:60px">${esc(ev?.descricao || '')}</textarea></div>
+      <div><label for="ie-data">Dia do evento</label><input id="ie-data" type="date" value="${esc(ev?.data_evento || '')}"></div>
       <div><label for="ie-prazo">Inscrições até o dia *</label><input id="ie-prazo" type="date" value="${ev ? insPrazoDia(ev.prazo) : ''}"></div>
       <div><label for="ie-ativo">Situação</label><select id="ie-ativo"><option value="1" ${!ev || ev.ativo ? 'selected' : ''}>Aberta</option><option value="0" ${ev && !ev.ativo ? 'selected' : ''}>Fechada agora</option></select></div>
     </div>
@@ -502,6 +503,9 @@ function insLigarForm(ev) {
     // até o fim do dia escolhido, no horário de Brasília
     const d = new Date(v('ie-prazo') + 'T00:00:00-03:00'); d.setUTCDate(d.getUTCDate() + 1);
     const campos = { titulo: v('ie-titulo'), quando: v('ie-quando'), local: v('ie-local'), descricao: v('ie-desc'), prazo: d.toISOString(), ativo: v('ie-ativo') === '1' };
+    // Dia do evento: depois dele, o evento some da Minha Somos Um à meia-noite
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v('ie-data'))) campos.data_evento = v('ie-data');
+    else if (ev?.data_evento) campos.data_evento = null;
     let r;
     if (ev) r = await sb.from('eventos_inscricao').update(campos).eq('codigo', ev.codigo);
     else {
