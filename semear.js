@@ -6,7 +6,7 @@
 // - "Para onde vai": porcentagens do último mês fechado, sem nomes.
 // Usa do minha.html: sb, $, esc, id. Usa do pix.js: PIX_IGREJA, pixCopiaECola. Usa lib/qrcode-generator.
 
-const SM = { dados: null, tipo: 'dizimo', forma: 'pix', valor: 0, itens: '', aberto: false };
+const SM = { dados: null, tipo: 'dizimo', forma: 'pix', valor: 0, itens: '', comp: null, aberto: false };
 const SM_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SM_TIPOS = {
   dizimo: { nome: 'Dízimo', ico: '🌾', dica: 'A décima parte de tudo o que você recebeu. Digite quanto entrou no mês e a conta é feita para você.' },
@@ -151,7 +151,12 @@ function smPainel() {
     ${valorHtml}
     ${SM.forma === 'pix' ? pixHtml : `<div class="sm-como">${f.como}</div>`}
     ${SM.forma === 'alimento' ? alimentoHtml : ''}
-    ${SM.dados ? `<button type="button" class="sm-feito" id="sm-feito">${f.botao}</button>` : ''}`;
+    ${SM.dados && ehDinheiro ? `<div class="sm-passo">3. Comprovante <span>(opcional)</span></div>
+      <p class="sm-mini" style="margin-top:0">${SM.forma === 'pix' ? 'Depois de fazer o Pix, anexe o print ou o PDF do comprovante. Só a tesouraria vê.' : 'Se tiver o comprovante da maquininha, tire uma foto e anexe. Só a tesouraria vê.'}</p>
+      <input type="file" id="sm-arq" accept="image/*,application/pdf" hidden>
+      <button type="button" class="sm-sec sm-anexar" id="sm-anexar">${SM.comp ? '🔁 Trocar o comprovante' : '📎 Anexar comprovante (print ou PDF)'}</button>
+      <div id="sm-comp-previa">${SM.comp ? smPreviaHtml() : ''}</div><div class="sm-erro" id="sm-comp-erro" hidden></div>` : ''}
+    ${SM.dados ? `<button type="button" class="sm-feito" id="sm-feito">${f.botao}${SM.comp && ehDinheiro ? ' e enviar comprovante' : ''}</button>` : ''}`;
   document.querySelectorAll('.sm-tipo').forEach((b) => (b.onclick = () => { SM.tipo = b.dataset.t; SM.valor = 0; smPainel(); }));
   document.querySelectorAll('.sm-forma').forEach((b) => (b.onclick = () => { SM.forma = b.dataset.f; smPainel(); }));
   document.querySelectorAll('.sm-chip[data-v]').forEach((b) => (b.onclick = () => { SM.valor = +b.dataset.v; smPainel(); }));
@@ -172,24 +177,75 @@ function smPainel() {
   if ($('#sm-copiar')) $('#sm-copiar').onclick = () => copiar(pixCopiaECola(SM.valor), 'Copiado! Abra o app do banco e escolha "Pix copia e cola".');
   if ($('#sm-chave')) $('#sm-chave').onclick = () => copiar(PIX_IGREJA.chave, 'Chave copiada!');
   if ($('#sm-feito')) $('#sm-feito').onclick = smFeito;
+  if ($('#sm-anexar')) {
+    $('#sm-anexar').onclick = () => $('#sm-arq').click();
+    $('#sm-arq').onchange = async () => {
+      const arq = $('#sm-arq').files && $('#sm-arq').files[0];
+      $('#sm-arq').value = '';
+      if (!arq) return;
+      const erro = $('#sm-comp-erro'); erro.hidden = true;
+      try {
+        if (arq.type === 'application/pdf' || /\.pdf$/i.test(arq.name || '')) {
+          if (arq.size > 3 * 1024 * 1024) throw new Error('Esse PDF é maior que 3 MB. Mande um print do comprovante.');
+          SM.comp = { blob: arq, tipo: 'pdf', nome: arq.name || 'comprovante.pdf' };
+        } else SM.comp = { blob: await smPrepararImagem(arq), tipo: 'jpg' };
+        if (SM.comp.tipo === 'jpg') SM.comp.url = URL.createObjectURL(SM.comp.blob);
+        smPainel();
+      } catch (e) { erro.textContent = e.message; erro.hidden = false; }
+    };
+  }
+  if ($('#sm-tirar')) $('#sm-tirar').onclick = () => { SM.comp = null; smPainel(); };
   desenhar();
+}
+
+function smPreviaHtml() {
+  return `<div class="sm-previa">${SM.comp.tipo === 'pdf' ? `<span class="sm-pdf">📄 ${esc(SM.comp.nome)}</span>` : `<img src="${SM.comp.url}" alt="Prévia do comprovante">`}
+    <button type="button" class="sm-tirar" id="sm-tirar" aria-label="Tirar o comprovante">✕</button></div>`;
+}
+
+// Foto reduzida no celular (até 1600px, JPG). Mesma regra do comprovante das inscrições.
+async function smPrepararImagem(arq) {
+  let img;
+  try { img = await createImageBitmap(arq); } catch {
+    const url = URL.createObjectURL(arq);
+    try { img = new Image(); img.src = url; await img.decode(); } catch { img = null; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  }
+  if (!img) {
+    if (/jpe?g/i.test(arq.type) && arq.size <= 3 * 1024 * 1024) return arq;
+    throw new Error('Não consegui abrir essa imagem. Tire um print do comprovante e escolha o print.');
+  }
+  const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
+  const k = Math.min(1, 1600 / Math.max(w, h));
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  const b = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
+  if (!b) throw new Error('O celular ficou sem memória para preparar a imagem. Feche outros aplicativos e tente de novo.');
+  return b;
 }
 
 async function smFeito() {
   const b = $('#sm-feito');
   b.disabled = true;
   const alimento = SM.forma === 'alimento';
-  const { data, error } = await sb.rpc('minha_semear_aviso', { p_token: id, p_tipo: SM.tipo, p_valor: alimento ? null : SM.valor || null, p_forma: SM.forma, p_itens: alimento ? String(SM.itens || '').trim().slice(0, 300) : '' });
-  if (error || !data?.ok) { b.disabled = false; return smToast(data?.motivo === 'limite' ? 'Você já avisou bastante hoje. Obrigado!' : 'Não consegui avisar agora. Confira a internet e tente de novo.'); }
+  let comprovante = null;
+  if (SM.comp && !alimento) {
+    b.textContent = 'Enviando o comprovante…';
+    comprovante = `${crypto.randomUUID()}.${SM.comp.tipo}`;
+    const up = await sb.storage.from('comprovantes-semear').upload(comprovante, SM.comp.blob, { contentType: SM.comp.tipo === 'pdf' ? 'application/pdf' : 'image/jpeg' });
+    if (up.error) { smPainel(); return smToast('Não consegui enviar o comprovante. Confira a internet e tente de novo.'); }
+  }
+  const { data, error } = await sb.rpc('minha_semear_aviso', { p_token: id, p_tipo: SM.tipo, p_valor: alimento ? null : SM.valor || null, p_forma: SM.forma, p_itens: alimento ? String(SM.itens || '').trim().slice(0, 300) : '', ...(comprovante ? { p_comprovante: comprovante } : {}) });
+  if (error || !data?.ok) { b.disabled = false; if (comprovante) smPainel(); return smToast(data?.motivo === 'limite' ? 'Você já avisou bastante hoje. Obrigado!' : 'Não consegui avisar agora. Confira a internet e tente de novo.'); }
   (SM.dados = SM.dados || {}).avisos = [...(SM.dados.avisos || []), { tipo: SM.tipo }];
   const forma = SM.forma;
-  SM.aberto = false; SM.valor = 0; SM.itens = '';
+  const levouComp = !!comprovante;
+  SM.aberto = false; SM.valor = 0; SM.itens = ''; SM.comp = null;
   smRender();
-  smFesta(forma);
+  smFesta(forma, levouComp);
 }
 
 // Festa: frutos e corações caindo + agradecimento
-function smFesta(forma = 'pix') {
+function smFesta(forma = 'pix', levouComp = false) {
   const verso = SM_VERSOS[0];
   const f = document.createElement('div');
   f.className = 'sm-festa';
@@ -197,7 +253,7 @@ function smFesta(forma = 'pix') {
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   f.innerHTML = (reduzir ? '' : Array.from({ length: 28 }, (_, i) => `<span style="left:${(i * 37) % 100}%;animation-delay:${(i % 7) * 0.12}s;animation-duration:${2.2 + (i % 5) * 0.3}s">${pecas[i % pecas.length]}</span>`).join(''))
     + `<div class="sm-festa-card" role="dialog" aria-modal="true" aria-labelledby="sm-festa-t"><img src="img/mao-somos-um.png" alt=""><b id="sm-festa-t">Obrigado por semear!</b>
-      <p>${forma === 'alimento' ? 'A sua doação vai abençoar famílias. A equipe da ação social já foi avisada.' : forma === 'pix' ? 'A sua fidelidade faz a casa de Deus <b>frutificar</b>. A tesouraria vai conferir e lançar.' : 'A sua fidelidade faz a casa de Deus <b>frutificar</b>. A tesouraria já sabe que você vai contribuir no culto.'}</p>
+      <p>${forma === 'alimento' ? 'A sua doação vai abençoar famílias. A equipe da ação social já foi avisada.' : forma === 'pix' ? `A sua fidelidade faz a casa de Deus <b>frutificar</b>. ${levouComp ? 'O comprovante chegou na tesouraria.' : 'A tesouraria vai conferir e lançar.'}` : 'A sua fidelidade faz a casa de Deus <b>frutificar</b>. A tesouraria já sabe que você vai contribuir no culto.'}</p>
       <p class="sm-mini">"${esc(verso[0])}" ${esc(verso[1])}</p>
       <button type="button" class="sm-btn" id="sm-festa-ok">Amém! 🙏</button></div>`;
   document.body.appendChild(f);

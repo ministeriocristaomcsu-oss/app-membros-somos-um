@@ -5,7 +5,7 @@ const TS_CAT_ENTRADA = ['Dízimos', 'Ofertas', 'Doações', 'Eventos/Campanhas',
 const TS_CAT_SAIDA = ['Água', 'Luz', 'Telefone/Internet', 'Aluguel', 'Salários', 'Manutenção', 'Materiais/Suprimentos', 'Ação Social', 'Oferta Pregadores/Cantores/Teatro', 'Outras Saídas'];
 const TS_FORMAS = ['Dinheiro', 'Pix', 'TED', 'Cartão de Crédito', 'Cartão de Débito'];
 
-const ts = { mostrarPct: null, avisos: [], mes: null, lanc: null, fixas: [], saldoAnt: { dinheiro: 0, banco: 0 }, erro: null, form: null, formFixa: false, carregando: false };
+const ts = { compUrl: {}, mostrarPct: null, avisos: [], mes: null, lanc: null, fixas: [], saldoAnt: { dinheiro: 0, banco: 0 }, erro: null, form: null, formFixa: false, carregando: false };
 
 function tsHojeIso() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function tsMoeda(n) { return (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
@@ -41,6 +41,12 @@ async function tsCarregar() {
   // Avisos "Já fiz o Pix" da Minha Somos Um (se o SQL de 18/12 ainda não rodou, só não aparece nada)
   const av = await sb.from('minha_semeaduras').select('*').eq('situacao', 'novo').order('criado_em');
   ts.avisos = av.error ? [] : av.data;
+  ts.compUrl = {};
+  const comps = ts.avisos.filter((a) => a.comprovante).map((a) => a.comprovante);
+  if (comps.length) {
+    const r = await sb.storage.from('comprovantes-semear').createSignedUrls(comps, 3600);
+    (r.data || []).forEach((u) => { if (u.signedUrl) ts.compUrl[u.path] = u.signedUrl; });
+  }
   const cf = await sb.from('tesouraria_config').select('valor').eq('chave', 'minha_mostrar_pct').maybeSingle();
   ts.mostrarPct = cf.error ? null : !!cf.data?.valor;
   ts.carregando = false;
@@ -153,6 +159,7 @@ function tsAvisosHtml() {
     ${ts.avisos.map((a) => { const m = tsMembro(a.membro_id); const dt = new Date(a.criado_em);
       return `<div class="card linha" style="padding:10px 12px"><div class="info"><div class="nome" style="font-weight:600">${esc(m ? m.nome : 'Membro')}</div>
       <div class="sub">${esc(TS_SEMEAR[a.tipo]?.[0] || a.tipo)} · ${dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${' · ' + esc(TS_SEMEAR_FORMA[a.forma_pagamento] || a.forma_pagamento || 'Pix')}${a.forma_pagamento === 'alimento' ? (a.itens ? ' · ' + esc(a.itens) : '') : a.valor ? ' · ' + tsMoeda(a.valor) : ' · valor não informado'}</div></div>
+      ${a.comprovante && ts.compUrl[a.comprovante] ? `<a class="btn btn-sec" data-ts-aviso-comp href="${esc(ts.compUrl[a.comprovante])}" target="_blank" rel="noopener" title="Ver comprovante">📎</a>` : ''}
       ${a.forma_pagamento === 'alimento' ? `<button class="btn btn-pri" data-ts-aviso-recebido="${esc(a.id)}">Recebido</button>` : `<button class="btn btn-pri" data-ts-aviso-lancar="${esc(a.id)}">Lançar</button>`}<button class="btn btn-sec" data-ts-aviso-dispensar="${esc(a.id)}" title="Já lancei ou não achei no extrato">✕</button></div>`; }).join('')}`;
 }
 

@@ -447,10 +447,18 @@ test.describe('Minha Somos Um (link pessoal)', () => {
     await expect(page.locator('.sm-forma[data-f="alimento"]')).toHaveCount(0); // alimentos só na ação social
     await page.click('.sm-chip[data-v="50"]');
     await expect(page.locator('#sm-valor')).toHaveValue('50,00');
+    await page.setInputFiles('#sm-arq', PDF_GRANDE);
+    await expect(page.locator('#sm-comp-erro')).toContainText('maior que 3 MB');
+    await page.setInputFiles('#sm-arq', FOTO);
+    await expect(page.locator('#sm-comp-previa img')).toBeVisible();
+    await expect(page.locator('#sm-feito')).toContainText('enviar comprovante');
     await page.click('#sm-feito');
     await expect(page.locator('.sm-festa-card')).toContainText('Obrigado por semear');
     expect(banco.t.minha_semeaduras).toHaveLength(1);
     expect(banco.t.minha_semeaduras[0]).toMatchObject({ membro_id: ID.joao, tipo: 'missoes', valor: 50, forma_pagamento: 'pix', situacao: 'novo' });
+    expect(banco.t.minha_semeaduras[0].comprovante).toMatch(/^[0-9a-f-]{36}\.jpg$/);
+    expect(banco.arquivos['comprovantes-semear/' + banco.t.minha_semeaduras[0].comprovante]).toBe(true);
+    await expect(page.locator('.sm-festa-card')).toContainText('comprovante chegou');
     await page.click('#sm-festa-ok');
     await expect(page.locator('.sm-festa')).toHaveCount(0);
     // Ação social levando alimentos
