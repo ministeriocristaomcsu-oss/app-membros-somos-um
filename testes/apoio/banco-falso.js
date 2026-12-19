@@ -446,8 +446,9 @@ class BancoFalso {
         const forma = a.p_forma || 'pix';
         if (!['pix', 'dinheiro', 'debito', 'credito', 'alimento'].includes(forma) || (forma === 'alimento' && a.p_tipo !== 'social')) return { ok: false, motivo: 'forma' };
         if (a.p_valor != null && !(a.p_valor > 0 && a.p_valor < 1e6)) return { ok: false, motivo: 'valor' };
+        if (a.p_comprovante != null && !/^[0-9a-f-]{36}\.(jpg|pdf)$/.test(a.p_comprovante)) return { ok: false, motivo: 'comprovante' };
         if (this.t.minha_semeaduras.filter((s) => s.membro_id === m.id && Date.now() - new Date(s.criado_em) < 864e5).length >= 5) return { ok: false, motivo: 'limite' };
-        this.t.minha_semeaduras.push({ id: uuid(), membro_id: m.id, tipo: a.p_tipo, valor: forma === 'alimento' ? null : a.p_valor ?? null, forma_pagamento: forma, itens: String(a.p_itens || '').trim().slice(0, 300), criado_em: agoraIso(), situacao: 'novo', lancamento_id: null, resolvido_por: '' });
+        this.t.minha_semeaduras.push({ id: uuid(), membro_id: m.id, tipo: a.p_tipo, valor: forma === 'alimento' ? null : a.p_valor ?? null, forma_pagamento: forma, itens: String(a.p_itens || '').trim().slice(0, 300), comprovante: forma === 'alimento' ? null : a.p_comprovante ?? null, criado_em: agoraIso(), situacao: 'novo', lancamento_id: null, resolvido_por: '' });
         return { ok: true };
       }
       case 'minha_checkin': {
@@ -531,7 +532,7 @@ class BancoFalso {
     const partes = caminho.split('/');
     if (partes[0] === 'object' && partes[1] === 'sign') {
       const bucket = partes[2];
-      const ok = (p) => c.autorizado && (bucket === 'fotos-membros' || bucket === 'comprovantes');
+      const ok = (p) => (c.autorizado && (bucket === 'fotos-membros' || bucket === 'comprovantes')) || (c.tesoureiro && bucket === 'comprovantes-semear' && !!this.arquivos[bucket + '/' + p]);
       if (partes.length === 3) return { status: 200, corpo: (corpo.paths || []).map((p) => ({ path: p, signedURL: ok(p) ? `/object/sign/${bucket}/${p}?token=t` : null, error: ok(p) ? null : 'not found' })) };
       const p = partes.slice(3).join('/');
       return ok(p) ? { status: 200, corpo: { signedURL: `/object/sign/${bucket}/${p}?token=t` } } : { status: 400, corpo: { statusCode: '404', error: 'not_found', message: 'Object not found' } };
@@ -539,7 +540,7 @@ class BancoFalso {
     if (partes[0] === 'object' && metodo === 'GET') return { status: 200, imagem: true };
     if (partes[0] === 'object' && metodo === 'POST') {
       const bucket = partes[1]; const p = partes.slice(2).join('/');
-      const permitido = c.autorizado || (bucket === 'fotos-membros' && /^pedidos\/[0-9a-f-]{36}\.jpg$/.test(p)) || (bucket === 'comprovantes' && /^[a-z0-9-]{3,40}\/[0-9a-f-]{36}\.(jpg|pdf)$/.test(p));
+      const permitido = c.autorizado || (bucket === 'fotos-membros' && /^pedidos\/[0-9a-f-]{36}\.jpg$/.test(p)) || (bucket === 'comprovantes' && /^[a-z0-9-]{3,40}\/[0-9a-f-]{36}\.(jpg|pdf)$/.test(p)) || (bucket === 'comprovantes-semear' && /^[0-9a-f-]{36}\.(jpg|pdf)$/.test(p));
       if (!permitido) return { status: 400, corpo: { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' } };
       this.arquivos[bucket + '/' + p] = true;
       return { status: 200, corpo: { Key: `${bucket}/${p}`, Id: uuid() } };

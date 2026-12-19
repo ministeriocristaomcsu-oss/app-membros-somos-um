@@ -416,10 +416,12 @@ test.describe('Escalas', () => {
 
 test.describe('Tesouraria', () => {
   test('aviso "Já fiz o Pix" da Minha Somos Um vira lançamento ligado ao membro', async ({ page, banco, entrarComo }) => {
-    banco.t.minha_semeaduras.push({ id: crypto.randomUUID(), membro_id: ID.maria, tipo: 'dizimo', valor: 320, forma_pagamento: 'Pix', criado_em: new Date().toISOString(), situacao: 'novo', lancamento_id: null, resolvido_por: '' });
+    banco.arquivos['comprovantes-semear/c0000000-0000-4000-8000-000000000001.jpg'] = true;
+    banco.t.minha_semeaduras.push({ id: crypto.randomUUID(), membro_id: ID.maria, tipo: 'dizimo', valor: 320, forma_pagamento: 'pix', comprovante: 'c0000000-0000-4000-8000-000000000001.jpg', criado_em: new Date().toISOString(), situacao: 'novo', lancamento_id: null, resolvido_por: '' });
     await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
     await page.click('#nav-tesouraria');
     await expect(page.locator('#aba-tesouraria')).toContainText('Avisos da Minha Somos Um');
+    await expect(page.locator('[data-ts-aviso-comp]')).toHaveAttribute('href', /comprovantes-semear\/c0000000-0000-4000-8000-000000000001\.jpg/);
     await page.click('[data-ts-aviso-lancar]');
     await expect(page.locator('#tsf-valor')).toHaveValue('320');
     await page.click('#tsf-salvar');
@@ -453,6 +455,9 @@ test.describe('Tesouraria', () => {
     await abrirApp(page, entrarComo, 'secretaria@teste.invalid');
     const r = await page.evaluate(async () => (await sb.from('minha_semeaduras').select('*')).data);
     expect(r || []).toHaveLength(0);
+    banco.arquivos['comprovantes-semear/c0000000-0000-4000-8000-000000000002.jpg'] = true;
+    const link = await page.evaluate(async () => (await sb.storage.from('comprovantes-semear').createSignedUrl('c0000000-0000-4000-8000-000000000002.jpg', 60)).data);
+    expect(link).toBeNull(); // comprovante de dízimo: só tesoureiro abre
   });
   test('lança uma entrada e o saldo muda', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
