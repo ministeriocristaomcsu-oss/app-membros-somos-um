@@ -281,8 +281,9 @@
 <script src="inscricoes.js?v=20261214c"></script>
 <script src="ofertas.js?v=20261214c"></script>
 <script src="aniversario-card.js?v=20261216"></script>
-<script src="recados.js?v=20261213"></script>
+<script src="recados.js?v=20261219"></script>
 <script src="avisos-admin.js?v=1"></script>
+<script src="mural-admin.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -2047,6 +2048,7 @@ function renderKids() {
   $('#aba-kids').innerHTML = `
     <div class="resumo-faixas">${Object.entries(FAIXAS).map(([k, f]) => `<button class="card faixa-box ${filtro === k ? 'ativo' : ''}" data-kj-faixa="${k}"><div style="font-size:22px">${f.emoji}</div><div class="nome">${conta(k)}</div><div class="sub">${f.nome}<br>${f.de} a ${f.ate} anos</div></button>`).join('')}</div>
     ${mud.length ? `<h2>Mudaram de faixa (últimos 30 dias)</h2>${mud.map((x) => `<div class="card linha clicavel" data-editar="${x.m.id}">${avatar(x.m)}<div class="info"><div class="nome">${esc(x.m.nome)}</div><div class="sub">${textoMudanca(x)} em ${fmtData(x.data)}</div></div></div>`).join('')}` : ''}
+    ${kcHtml()}
     <div class="card">
       <div class="nome">📲 Link de cadastro Kids para os pais</div>
       <p class="dica">Os pais preenchem pelo celular: foto, nome, nascimento, família e endereço. O cadastro chega em <a href="#" data-ir-aba="pedidos">Pedidos</a> e só entra no app quando alguém da liderança aplica.</p>
@@ -2238,9 +2240,10 @@ function renderAgenda() {
       ${i.publico === false ? '<span class="tag">só equipe</span>' : ''}</div>`).join('') || '<div class="card vazio">Nenhum culto fixo cadastrado.</div>'}
     <div class="acoes" style="margin-top:4px"><button class="btn btn-sec" id="ag-novo-fixo">+ Culto ou atividade fixa</button></div>
     ${passados ? `<p class="dica" style="margin-top:14px">${passados} ${passados === 1 ? 'evento que já passou fica guardado' : 'eventos que já passaram ficam guardados'} no histórico.</p>` : ''}
+    ${muHtml()}
     <h2>Cartazes e logos</h2>
     <p class="dica">Cartazes prontos para imprimir ou salvar em PDF, e as logos da igreja para usar nas artes.</p>
-    <div class="barra" style="flex-wrap:wrap">${[['cartaz.html', 'Cadastro de membros'], ['cartaz-visitante.html', 'Visitantes'], ['cartaz-kids.html', 'Cadastro Kids'], ['cartaz-oracao.html', 'Pedido de oração'], ['cartaz-pix.html', 'Pix']]
+    <div class="barra" style="flex-wrap:wrap">${[['cartaz.html', 'Cadastro de membros'], ['cartaz-visitante.html', 'Visitantes'], ['cartaz-kids.html', 'Cadastro Kids'], ['cartaz-oracao.html', 'Pedido de oração'], ['cartaz-pix.html', 'Pix'], ['cartaz-eu.html', 'Domingo do App']]
       .map(([h, t]) => `<a class="btn btn-sec" href="${h}" target="_blank">${t}</a>`).join('')}</div>
     <div class="barra" style="flex-wrap:wrap">${[['img/logo-somos-um.png', 'Logo completa'], ['img/mao-somos-um.png', 'Mão (símbolo)'], ['img/texto-somos-um-branco.png', 'Nome em branco'], ['icone-512.png', 'Ícone do app']]
       .map(([h, t]) => `<a class="btn btn-sec" href="${h}" download>⬇ ${t}</a>`).join('')}</div>
