@@ -28,7 +28,7 @@ const ID = {
 const membro = (o) => ({ telefone: '', email: '', estado_civil: 'solteiro', categoria: 'membro', situacao: 'ativo', batizado: true, cep: '', endereco: 'Rua Teste', numero: '10', complemento: '', bairro: 'Centro', cidade: 'Curitiba', uf: 'PR',
   aceita_mensagens: true, lgpd_consentimento: true, observacoes: '', criado_em: '2026-01-01T12:00:00Z', atualizado_em: '2026-01-01T12:00:00Z', foto: 'membros/x.jpg', consentimento_imagem: true,
   autoriza_imagem_publica: true, conjuge_id: null, conjuge_nome: '', casamento: null, data_batismo: null, pai_id: null, mae_id: null, responsavel_nome: '', responsavel_telefone: '',
-  aceitou_jesus: null, discipulado_inicio: null, discipulado_fim: null, token_link: crypto.randomUUID(), sexo: 'masculino', ...o });
+  aceitou_jesus: null, discipulado_inicio: null, discipulado_fim: null, token_link: crypto.randomUUID(), cartao_codigo: crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase(), sexo: 'masculino', ...o });
 
 function dadosIniciais() {
   const hoje = iso(new Date());
@@ -74,6 +74,8 @@ function dadosIniciais() {
       { id: 'b0000000-0000-4000-8000-0000000000a1', criado_em: diasAtras(3) + 'T08:00:00Z', nome: 'João', telefone: '41999990001', pedido: 'Pelo emprego (texto que não pode aparecer na Minha Somos Um)', sigilo: true, quer_contato: false, situacao: 'orando', observacoes: '', atualizado_em: diasAtras(3) + 'T08:00:00Z' },
     ],
     minha_recados: [],
+    push_avisos: [],
+    push_inscricoes: [],
     minha_semeaduras: [],
     tesouraria_config: [{ chave: 'minha_mostrar_pct', valor: true, atualizado_em: '2026-01-01T00:00:00Z', atualizado_por: '' }],
     config_mensagens: [],

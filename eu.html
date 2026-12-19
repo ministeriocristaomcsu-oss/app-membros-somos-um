@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entrar · Minha Somos Um</title>
+<meta name="description" content="Entre na sua página do Ministério Cristão Somos Um com o seu WhatsApp e a sua data de nascimento.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="manifest" href="/api/manifest-minha">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Somos Um">
+<script>
+// Quem já entrou neste aparelho vai direto para a própria página (a não ser que peça para trocar de pessoa)
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (q.has('trocar')) { try { localStorage.removeItem('minha_token'); } catch (e) {} return; }
+  try { var t = localStorage.getItem('minha_token'); if (/^[0-9a-f-]{36}$/i.test(t || '')) location.replace('minha.html?p=' + t); } catch (e) {}
+})();
+</script>
+<style>
+  :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333; --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #111; color: #fff; padding: 28px 16px 24px; text-align: center; }
+  header img { width: 64px; height: 64px; }
+  header h1 { margin: 8px 0 0; font-size: 22px; }
+  header p { margin: 6px 0 0; color: #ccc; font-size: 14px; }
+  .lema { margin: 8px 0 0; font-family: Georgia, serif; font-style: italic; font-size: 20px; color: #ef4b50; }
+  main { max-width: 460px; margin: 0 auto; padding: 18px 16px 50px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; margin-bottom: 12px; }
+  .boas { margin: 0; font-size: 16px; line-height: 1.45; }
+  label { display: block; font-size: 15px; font-weight: 600; margin: 16px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input { width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 20px; letter-spacing: .03em; background: var(--card); color: var(--ink); font-family: inherit; }
+  input:focus { outline: 2px solid var(--red); border-color: transparent; }
+  .dica { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  button { width: 100%; border: 0; border-radius: 12px; padding: 16px; font-size: 18px; font-weight: 700; background: var(--red); color: #fff; cursor: pointer; margin-top: 4px; }
+  button:disabled { opacity: .6; }
+  .aviso { background: var(--red-soft); color: var(--ink); border-radius: 12px; padding: 14px; font-size: 15px; line-height: 1.4; margin-bottom: 12px; }
+  .aviso b { color: var(--red); }
+  .aviso a { color: var(--red); font-weight: 700; }
+  .oculto { display: none !important; }
+  .rodape { text-align: center; color: var(--muted); font-size: 13px; margin-top: 20px; line-height: 1.5; }
+  .rodape a { color: var(--red); font-weight: 600; }
+</style>
+<link rel="stylesheet" href="tema-membros.css?v=1">
+</head>
+<body>
+<header>
+  <img src="icone-192.png" alt="">
+  <h1>Minha Somos Um</h1>
+  <div class="lema">Resgatando Vidas</div>
+  <p>Ministério Cristão Somos Um · Colombo-PR</p>
+</header>
+<main>
+  <div class="card"><p class="boas">Paz do Senhor! 🙌 Aqui você vê <b>suas escalas</b>, a <b>agenda da igreja</b>, sua <b>carteirinha de membro</b> e muito mais. Para entrar, é só informar:</p></div>
+  <form id="form" class="card" novalidate>
+    <label for="tel">Seu WhatsApp com DDD</label>
+    <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="41 99999-9999" maxlength="20">
+    <label for="nasc">Sua data de nascimento</label>
+    <input id="nasc" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="bday">
+    <p class="dica">Os mesmos dados do seu cadastro na igreja. Vamos mandar um código para o seu e-mail.</p>
+    <div id="erro" class="aviso oculto" role="alert" style="margin:16px 0 0"></div>
+    <button id="entrar" type="submit" style="margin-top:16px">Continuar</button>
+  </form>
+  <form id="form-codigo" class="card oculto" novalidate>
+    <p class="boas" style="margin-bottom:6px">📧 Mandamos um código de 6 números para <b id="email-mask"></b>.</p>
+    <p class="dica" style="margin:0 0 4px">Olhe também a caixa de spam ou "Promoções".</p>
+    <label for="codigo">Código</label>
+    <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="letter-spacing:.4em;text-align:center;font-size:26px">
+    <div id="erro-codigo" class="aviso oculto" role="alert" style="margin:16px 0 0"></div>
+    <button id="confirmar" type="submit" style="margin-top:16px">Entrar</button>
+    <p class="dica" style="text-align:center;margin-top:14px"><a href="#" id="reenviar" style="color:var(--red);font-weight:600">Mandar outro código</a> · <a href="#" id="sem-acesso" style="color:var(--red);font-weight:600">Não tenho esse e-mail</a></p>
+  </form>
+  <div id="caixa-pedir" class="card oculto">
+    <p class="boas"><b>Vamos te ajudar!</b> <span id="pedir-motivo"></span> Toque abaixo e a secretaria da igreja vai te mandar o seu link pessoal <b>pelo WhatsApp do seu cadastro</b>.</p>
+    <div id="erro-pedir" class="aviso oculto" role="alert" style="margin:16px 0 0"></div>
+    <button id="pedir" type="button" style="margin-top:16px">Pedir acesso à secretaria</button>
+  </div>
+  <div id="pedido-ok" class="card oculto" style="text-align:center">
+    <div style="font-size:40px">🙏</div>
+    <p class="boas"><b>Pedido enviado!</b><br>Se os dados estiverem certos, a secretaria vai te mandar o link pelo WhatsApp do seu cadastro.</p>
+  </div>
+  <p class="rodape">Ainda não tem cadastro? <a href="atualizar.html">Fazer meu cadastro</a><br>
+  Seus dados ficam guardados com a liderança da igreja e não aparecem para outras pessoas.</p>
+</main>
+<script src="lib/supabase-2.45.4.min.js"></script>
+<script>
+const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
+const $ = (s) => document.querySelector(s);
+
+// Data: a pessoa digita só os números e as barras aparecem sozinhas
+$('#nasc').addEventListener('input', (e) => {
+  const d = e.target.value.replace(/\D/g, '').slice(0, 8);
+  e.target.value = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+});
+
+function lerData(txt) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(txt.trim());
+  if (!m) return null;
+  const [, dd, mm, aa] = m.map(Number);
+  const dt = new Date(aa, mm - 1, dd);
+  if (dt.getFullYear() !== aa || dt.getMonth() !== mm - 1 || dt.getDate() !== dd || aa < 1900 || dt > new Date()) return null;
+  return `${aa}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+}
+
+const mostra = (sel) => ['#form', '#form-codigo', '#caixa-pedir', '#pedido-ok'].forEach((x) => $(x).classList.toggle('oculto', x !== sel));
+function erro(sel, html) { $(sel).innerHTML = html; $(sel).classList.toggle('oculto', !html); }
+const ESPERA = '<b>Muitas tentativas.</b> Por segurança, espere uma hora e tente de novo, ou fale com a secretaria da igreja.';
+let dados = null, pedido = null;
+
+function lerFormulario() {
+  const tel = $('#tel').value.replace(/\D/g, '');
+  const nasc = lerData($('#nasc').value);
+  if (tel.length < 10) { erro('#erro', 'Digite o WhatsApp com o DDD, por exemplo <b>41 99999-9999</b>.'); return null; }
+  if (!nasc) { erro('#erro', 'Digite a data de nascimento completa, por exemplo <b>05/03/1985</b>.'); return null; }
+  return { telefone: tel, nascimento: nasc };
+}
+
+async function pedirCodigo(botao) {
+  botao.disabled = true;
+  let r = null;
+  try {
+    const resp = await fetch('https://kucctooazibqfzlmqsws.supabase.co/functions/v1/entrar-codigo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
+    r = await resp.json();
+  } catch (e) { r = null; }
+  botao.disabled = false;
+  return r;
+}
+
+$('#form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  erro('#erro', '');
+  dados = lerFormulario();
+  if (!dados) return;
+  $('#entrar').textContent = 'Conferindo…';
+  const r = await pedirCodigo($('#entrar'));
+  $('#entrar').textContent = 'Continuar';
+  if (!r) return erro('#erro', 'Não foi possível continuar agora. Confira a internet e tente de novo.');
+  if (r.ok) { pedido = r.pedido; $('#email-mask').textContent = r.email; mostra('#form-codigo'); $('#codigo').focus(); return; }
+  if (r.motivo === 'espera') return erro('#erro', ESPERA);
+  if (r.motivo === 'sem_email') { $('#pedir-motivo').textContent = 'Seu cadastro ainda não tem e-mail.'; mostra('#caixa-pedir'); return; }
+  if (r.motivo === 'nao_achou') return erro('#erro', '<b>Não encontramos</b> esse WhatsApp com essa data de nascimento. Confira os números.<br><br>Se você trocou de número ou ainda não tem cadastro, <a href="atualizar.html">atualize seu cadastro aqui</a> e a secretaria confere.');
+  erro('#erro', 'Não foi possível continuar agora. Tente de novo em instantes.');
+});
+
+$('#codigo').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+$('#form-codigo').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  erro('#erro-codigo', '');
+  const codigo = $('#codigo').value;
+  if (codigo.length !== 6) return erro('#erro-codigo', 'Digite os 6 números do código.');
+  $('#confirmar').disabled = true; $('#confirmar').textContent = 'Entrando…';
+  const { data, error } = await sb.rpc('minha_entrar_confirmar', { p_pedido: pedido, p_codigo: codigo });
+  $('#confirmar').disabled = false; $('#confirmar').textContent = 'Entrar';
+  if (error || !data) return erro('#erro-codigo', 'Não foi possível entrar agora. Confira a internet e tente de novo.');
+  if (data.ok && /^[0-9a-f-]{36}$/i.test(data.token || '')) {
+    try { localStorage.setItem('minha_token', data.token); } catch (err) { /* sem localStorage */ }
+    location.replace('minha.html?p=' + data.token);
+    return;
+  }
+  if (data.motivo === 'codigo' && data.restam > 0) return erro('#erro-codigo', `<b>Código errado.</b> Confira o e-mail e tente de novo (${data.restam} ${data.restam === 1 ? 'tentativa' : 'tentativas'}).`);
+  erro('#erro-codigo', '<b>Este código não vale mais.</b> Toque em "Mandar outro código".');
+});
+
+$('#reenviar').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const r = await pedirCodigo($('#confirmar'));
+  if (r && r.ok) { pedido = r.pedido; $('#codigo').value = ''; erro('#erro-codigo', ''); mostrarAviso('Mandamos um código novo. Use o mais recente.'); return; }
+  erro('#erro-codigo', r && r.motivo === 'espera' ? ESPERA : 'Não foi possível mandar agora. Tente de novo em instantes.');
+});
+function mostrarAviso(t) { const el = $('#erro-codigo'); el.innerHTML = t; el.classList.remove('oculto'); }
+
+$('#sem-acesso').addEventListener('click', (e) => { e.preventDefault(); $('#pedir-motivo').textContent = ''; mostra('#caixa-pedir'); });
+$('#pedir').addEventListener('click', async () => {
+  erro('#erro-pedir', '');
+  $('#pedir').disabled = true;
+  const { data, error } = await sb.rpc('minha_entrar_pedir_acesso', { p_telefone: dados.telefone, p_nascimento: dados.nascimento });
+  $('#pedir').disabled = false;
+  if (error || !data) return erro('#erro-pedir', 'Não foi possível enviar agora. Confira a internet e tente de novo.');
+  if (data.motivo === 'espera') return erro('#erro-pedir', ESPERA);
+  mostra('#pedido-ok');
+});
+</script>
+</body>
+</html>

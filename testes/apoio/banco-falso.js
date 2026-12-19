@@ -105,6 +105,7 @@ class BancoFalso {
       case 'eventos_inscricao': return op === 'select' || aut;
       case 'tesouraria_lancamentos': case 'tesouraria_contas_fixas': return c.tesoureiro;
       case 'resumo_destinatarios': return c.admin;
+      case 'push_avisos': return c.admin && (op === 'select' || (op === 'insert' && linha.enviado_em == null));
       case 'minha_semeaduras': case 'tesouraria_config': return c.tesoureiro; // avisos de Pix: só tesoureiros
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
@@ -117,6 +118,30 @@ class BancoFalso {
         return c.admin;
       default: return aut; // demais tabelas: só quem tem acesso liberado (e não é mídia)
     }
+  }
+
+  // Igual à função minha_entrar_achar do banco real (limite de 5 erros por número em 1 hora)
+  entrarAchar(telefone, nascimento) {
+    const tel = digitos(telefone).slice(-8);
+    if (tel.length < 8 || !nascimento) return { ok: false, motivo: 'dados' };
+    this.errosEntrar = (this.errosEntrar || []).filter((e) => Date.now() - e.em < 36e5);
+    if (this.errosEntrar.filter((e) => e.tel === tel).length >= 5) return { ok: false, motivo: 'espera' };
+    const m = this.t.membros.find((x) => x.situacao === 'ativo' && x.nascimento === nascimento && digitos(x.telefone).slice(-8) === tel);
+    if (!m) { this.errosEntrar.push({ tel, em: Date.now() }); return { ok: false, motivo: 'nao_achou' }; }
+    return { ok: true, membro_id: m.id };
+  }
+
+  // Imita a função entrar-codigo: em vez de mandar e-mail, guarda o código em this.emails
+  entrarCodigo(corpo) {
+    const r = this.entrarAchar(corpo.telefone, corpo.nascimento);
+    if (!r.ok) return r;
+    const m = this.t.membros.find((x) => x.id === r.membro_id);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.email || '')) return { ok: false, motivo: 'sem_email' };
+    const c = { id: uuid(), membro_id: m.id, codigo: String(Math.floor(Math.random() * 1e6)).padStart(6, '0'), em: Date.now(), tentativas: 0 };
+    (this.codigosEntrar = this.codigosEntrar || []).push(c);
+    (this.emails = this.emails || []).push({ para: m.email, codigo: c.codigo });
+    const [u, d] = m.email.split('@');
+    return { ok: true, pedido: c.id, email: `${u.slice(0, 2)}•••@${d}` };
   }
 
   inscricaoAberta(codigo) { return this.t.eventos_inscricao.some((e) => e.codigo === codigo && e.ativo && new Date(e.prazo) > new Date()); }
@@ -291,6 +316,51 @@ class BancoFalso {
         if (String(a.p_nome || '').trim().length < 3 || tel.length < 10) return { ok: false, motivo: 'nome' };
         if (!this.t.presencas.some((p) => p.atividade_id === at.id && p.data === hoje && !p.membro_id && p.telefone_informado === tel)) this.t.presencas.push({ ...PADROES.presencas(), id: uuid(), atividade_id: at.id, data: hoje, nome_informado: a.p_nome.trim().slice(0, 80), telefone_informado: tel, origem: 'qrcode', criado_em: agoraIso() });
         return { ok: true, atividade: at.nome, nomes: [a.p_nome.trim().split(' ')[0]], sem_cadastro: true };
+      }
+      case 'minha_entrar_confirmar': {
+        const c = (this.codigosEntrar || []).find((x) => x.id === a.p_pedido);
+        if (!c || c.usado || Date.now() - c.em > 15 * 6e4 || c.tentativas >= 5) return { ok: false, motivo: 'expirou' };
+        c.tentativas++;
+        if (digitos(a.p_codigo) !== c.codigo) return { ok: false, motivo: 'codigo', restam: 5 - c.tentativas };
+        c.usado = true;
+        return { ok: true, token: this.t.membros.find((m) => m.id === c.membro_id).token_link };
+      }
+      case 'minha_entrar_pedir_acesso': {
+        const r = this.entrarAchar(a.p_telefone, a.p_nascimento);
+        if (['espera', 'dados'].includes(r.motivo)) return r;
+        if (r.ok && !this.t.minha_recados.some((x) => x.membro_id === r.membro_id && x.tipo === 'acesso' && x.situacao === 'novo'))
+          this.t.minha_recados.push({ id: uuid(), membro_id: r.membro_id, tipo: 'acesso', texto: 'Pediu acesso à Minha Somos Um pelo celular', criado_em: agoraIso(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
+        return { ok: true };
+      }
+      case 'minha_carteirinha': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        return { nome: m.nome.trim(), categoria: m.categoria, batizado: !!m.batizado, data_batismo: m.data_batismo || null, desde: Number((m.data_batismo || m.criado_em || '2025').slice(0, 4)),
+          nascimento: m.nascimento || null, codigo: m.cartao_codigo, tem_foto: !!m.foto };
+      }
+      case 'carteirinha_conferir': {
+        const cod = String(a.p_codigo || '').trim().toUpperCase();
+        const m = cod.length === 10 && this.t.membros.find((x) => x.cartao_codigo === cod);
+        if (!m) return null;
+        const p = m.nome.trim().split(/\s+/);
+        return { nome: p.length > 1 ? `${p[0]} ${p.at(-1)[0]}.` : p[0], categoria: m.categoria, ativo: m.situacao === 'ativo', desde: Number((m.data_batismo || m.criado_em || '2025').slice(0, 4)) };
+      }
+      case 'minha_push_salvar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return { ok: false, motivo: 'link' };
+        this.t.push_inscricoes = (this.t.push_inscricoes || []).filter((i) => i.endpoint !== a.p_endpoint);
+        this.t.push_inscricoes.push({ endpoint: a.p_endpoint, membro_id: m.id, p256dh: a.p_p256dh, auth: a.p_auth });
+        return { ok: true };
+      }
+      case 'minha_push_remover': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token);
+        this.t.push_inscricoes = (this.t.push_inscricoes || []).filter((i) => !(m && i.endpoint === a.p_endpoint && i.membro_id === m.id));
+        return { ok: true };
+      }
+      case 'push_total_inscritos': {
+        if (!c.admin) return null;
+        const l = this.t.push_inscricoes || [];
+        return { celulares: l.length, pessoas: new Set(l.map((i) => i.membro_id)).size };
       }
       case 'minha_somos_um': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
@@ -520,7 +590,8 @@ class BancoFalso {
       else if (servico === 'storage') {
         r = this.storage(req.method(), caminho, corpo, c);
         if (r.imagem) return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
-      } else if (servico === 'functions') r = { status: 200, corpo: { ok: true } };
+      } else if (servico === 'functions' && resto[0] === 'entrar-codigo') r = { status: 200, corpo: this.entrarCodigo(corpo || {}) };
+      else if (servico === 'functions') r = { status: 200, corpo: { ok: true, enviados: (this.t.push_inscricoes || []).length } };
       else r = { status: 404, corpo: { message: 'não simulado' } };
       const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
       if (r.total != null) headers['Content-Range'] = `0-${Math.max(0, r.total - 1)}/${r.total}`;

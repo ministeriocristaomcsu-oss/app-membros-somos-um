@@ -290,6 +290,133 @@ test.describe('Presença pelo QR', () => {
   });
 });
 
+test.describe('Entrar pelo celular (/eu)', () => {
+  const br = (iso) => iso.split('-').reverse().join('/');
+  const preencher = async (page, tel, nasc) => { await page.goto('/eu'); await page.fill('#tel', tel); await page.fill('#nasc', nasc); await page.click('#entrar'); };
+  test('WhatsApp + nascimento mandam código no e-mail; código certo abre a Minha Somos Um @celular', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await page.goto('/eu');
+    await page.fill('#tel', '(41) 99999-0001');
+    await page.fill('#nasc', br(joao.nascimento).replace(/\//g, '')); // digita só números, as barras aparecem
+    await expect(page.locator('#nasc')).toHaveValue(br(joao.nascimento));
+    await page.click('#entrar');
+    await expect(page.locator('#email-mask')).toHaveText('jo•••@teste.invalid');
+    expect(banco.emails).toHaveLength(1);
+    await page.fill('#codigo', banco.emails[0].codigo === '000000' ? '111111' : '000000');
+    await page.click('#confirmar');
+    await expect(page.locator('#erro-codigo')).toContainText('Código errado');
+    await page.fill('#codigo', banco.emails[0].codigo);
+    await page.click('#confirmar');
+    await expect(page).toHaveURL(new RegExp(`minha\\.html\\?p=${ID.tokenJoao}`));
+    await expect(page.locator('#ola')).toContainText('Olá, João');
+    // Neste celular não pede código de novo
+    await page.goto('/eu');
+    await expect(page).toHaveURL(/minha\.html/);
+  });
+  test('só WhatsApp + nascimento não dão acesso (sem o código não entra)', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await preencher(page, '41 99999-0001', br(joao.nascimento));
+    await expect(page.locator('#form-codigo')).toBeVisible();
+    await expect(page).toHaveURL(/\/eu/);
+    expect(await page.evaluate(() => localStorage.getItem('minha_token'))).toBeNull();
+  });
+  test('data errada não entra e mostra como resolver', async ({ page, banco }) => {
+    await preencher(page, '41 99999-0001', '01/01/1990');
+    await expect(page.locator('#erro')).toContainText('Não encontramos');
+    expect(banco.emails || []).toHaveLength(0);
+  });
+  test('depois de 5 erros pede para esperar', async ({ page }) => {
+    await page.goto('/eu');
+    await page.fill('#tel', '41 99999-0001');
+    for (let i = 1; i <= 6; i++) { await page.fill('#nasc', `0${i}/01/1990`); await page.click('#entrar'); await expect(page.locator('#entrar')).toBeEnabled(); }
+    await expect(page.locator('#erro')).toContainText('Muitas tentativas');
+  });
+  test('cadastro inativo não entra', async ({ page, banco }) => {
+    const r = banco.t.membros.find((m) => m.id === ID.inativo);
+    await preencher(page, r.telefone, br(r.nascimento));
+    await expect(page.locator('#erro')).toContainText('Não encontramos');
+  });
+  test('sem e-mail no cadastro: pede acesso e vira recado para a secretaria', async ({ page, banco }) => {
+    const lucas = banco.t.membros.find((m) => m.id === ID.lucas);
+    lucas.email = '';
+    await preencher(page, lucas.telefone, br(lucas.nascimento));
+    await expect(page.locator('#caixa-pedir')).toContainText('ainda não tem e-mail');
+    await page.click('#pedir');
+    await expect(page.locator('#pedido-ok')).toBeVisible();
+    await expect(page.locator('#pedido-ok')).toContainText('Pedido enviado');
+    expect(banco.t.minha_recados).toHaveLength(1);
+    expect(banco.t.minha_recados[0]).toMatchObject({ membro_id: ID.lucas, tipo: 'acesso', situacao: 'novo' });
+  });
+  test('"Não tenho esse e-mail" também pede para a secretaria', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await preencher(page, '41 99999-0001', br(joao.nascimento));
+    await page.click('#sem-acesso');
+    await page.click('#pedir');
+    await expect(page.locator('#pedido-ok')).toBeVisible();
+    expect(banco.t.minha_recados[0]).toMatchObject({ membro_id: ID.joao, tipo: 'acesso' });
+  });
+  test('Minha Somos Um sem link manda para entrar; "Não é você?" troca de pessoa', async ({ page }) => {
+    await page.goto('/minha.html');
+    await expect(page).toHaveURL(/eu\.html/);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#trocar-pessoa');
+    await expect(page).toHaveURL(/eu\.html\?trocar/);
+    await expect(page.locator('#tel')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('minha_token'))).toBeNull();
+  });
+});
+
+test.describe('Carteirinha digital', () => {
+  test('aparece na Minha Somos Um com nome, categoria e QR que confere sem expor dados @celular', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ct-cartao')).toContainText('João Teste da Silva');
+    await expect(page.locator('#ct-cartao .ct-cat')).toHaveText('Membro');
+    await expect(page.locator('#ct-cartao .ct-qr svg')).toBeVisible();
+    await page.click('#ct-ampliar');
+    await expect(page.locator('.ct-tela .ct-cartao')).toBeVisible();
+    await page.click('.ct-tela');
+    await expect(page.locator('.ct-tela')).toHaveCount(0);
+    await page.goto(`/carteirinha?c=${joao.cartao_codigo.toLowerCase()}`);
+    await expect(page.locator('#res')).toContainText('João S.');
+    await expect(page.locator('#res')).toContainText('Membro ativo');
+    await expect(page.locator('body')).not.toContainText('99999');
+  });
+  test('código inventado ou de cadastro inativo não vale', async ({ page, banco }) => {
+    await page.goto('/carteirinha?c=ABCDEFGHIJ');
+    await expect(page.locator('#res')).toContainText('não encontrada');
+    const r = banco.t.membros.find((m) => m.id === ID.inativo);
+    await page.goto(`/carteirinha?c=${r.cartao_codigo}`);
+    await expect(page.locator('#res')).toContainText('não encontrada');
+  });
+  test('criança aparece como Somos Um Kids', async ({ page, banco }) => {
+    const p = banco.t.membros.find((m) => m.id === ID.pedrinho);
+    await page.goto(`/minha.html?p=${p.token_link}`);
+    await expect(page.locator('#ct-cartao .ct-cat')).toHaveText('Somos Um Kids');
+  });
+});
+
+test.describe('Avisos no celular', () => {
+  test('liga os avisos e guarda a inscrição do celular', async ({ page, banco }) => {
+    // O navegador de teste não fala com o serviço de push: simula a inscrição
+    await page.addInitScript(() => {
+      const ins = { endpoint: 'https://push.teste.invalid/abc', toJSON: () => ({ endpoint: 'https://push.teste.invalid/abc', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }), unsubscribe: async () => { atual = null; return true; } };
+      let atual = null;
+      window.PushManager = window.PushManager || function () {};
+      window.Notification = { permission: 'default', requestPermission: async () => (window.Notification.permission = 'granted') };
+      const reg = { pushManager: { getSubscription: async () => atual, subscribe: async () => (atual = ins) } };
+      Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => reg, ready: Promise.resolve(reg) } });
+    });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#av-ligar');
+    await expect(page.locator('#avisos-celular')).toContainText('Avisos ligados');
+    expect(banco.t.push_inscricoes).toHaveLength(1);
+    expect(banco.t.push_inscricoes[0]).toMatchObject({ membro_id: ID.joao, endpoint: 'https://push.teste.invalid/abc' });
+    await page.click('#av-desligar');
+    await expect.poll(() => banco.t.push_inscricoes.length).toBe(0);
+  });
+});
+
 test.describe('Minha Somos Um (link pessoal)', () => {
   test('Semeie na Casa: árvore, calculadora do dízimo, Pix e "Já fiz o Pix" @celular', async ({ page, banco }) => {
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);

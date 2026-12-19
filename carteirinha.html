@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conferir carteirinha · Somos Um</title>
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
+<style>
+  :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --green: #1f7a3d; --green-soft: #e6f4ea; --red-soft: #fbe9e9; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333; --red: #ef4b50; --green: #5cc883; --green-soft: #17311f; --red-soft: #3a1c1d; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #111; color: #fff; padding: 22px 16px; text-align: center; }
+  header img { width: 52px; height: 52px; }
+  header h1 { margin: 6px 0 0; font-size: 19px; }
+  main { max-width: 460px; margin: 0 auto; padding: 18px 16px; }
+  .card { border-radius: 14px; padding: 22px 16px; text-align: center; font-size: 16px; line-height: 1.5; }
+  .ok { background: var(--green-soft); color: var(--green); }
+  .nao { background: var(--red-soft); color: var(--red); }
+  .card b { display: block; font-size: 22px; margin: 6px 0; color: var(--ink); }
+  .sub { color: var(--muted); font-size: 13px; text-align: center; margin-top: 16px; }
+  .sub a { color: var(--red); font-weight: 600; }
+</style>
+<link rel="stylesheet" href="tema-membros.css?v=1">
+</head>
+<body>
+<header><img src="icone-192.png" alt=""><h1>Ministério Cristão Somos Um</h1></header>
+<main>
+  <div id="res" class="card">Conferindo…</div>
+  <p class="sub">Esta página só confirma se a carteirinha é válida. Nenhum outro dado da pessoa aparece aqui.<br><a href="agenda.html">Conheça a nossa agenda</a></p>
+</main>
+<script src="lib/supabase-2.45.4.min.js"></script>
+<script>
+const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CAT = { membro: 'Membro', obreiro: 'Obreiro', lider: 'Líder', pastor: 'Pastor(a)', congregado: 'Congregado', visitante: 'Visitante', crianca_jovem: 'Kids / Jovens' };
+(async () => {
+  const res = document.getElementById('res');
+  const c = (new URLSearchParams(location.search).get('c') || '').trim();
+  const { data, error } = c.length === 10 ? await sb.rpc('carteirinha_conferir', { p_codigo: c }) : { data: null };
+  if (error) { res.className = 'card nao'; res.textContent = 'Não foi possível conferir agora. Tente de novo em instantes.'; return; }
+  if (!data || !data.ativo) { res.className = 'card nao'; res.innerHTML = '❌<b>Carteirinha não encontrada</b>Este código não é de um cadastro ativo da igreja.'; return; }
+  res.className = 'card ok';
+  res.innerHTML = `✅<b>${esc(data.nome)}</b>${esc(CAT[data.categoria] || 'Membro')} ativo(a) · na família Somos Um desde ${esc(data.desde)}`;
+})();
+</script>
+</body>
+</html>

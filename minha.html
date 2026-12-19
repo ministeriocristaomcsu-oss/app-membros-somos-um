@@ -18,6 +18,8 @@
 (function () {
   var p = new URLSearchParams(location.search).get('p');
   if (!/^[0-9a-f-]{36}$/i.test(p || '')) { try { p = localStorage.getItem('minha_token'); } catch (e) { p = null; } }
+  // Sem link pessoal neste aparelho: vai para a página de entrar pelo WhatsApp + nascimento
+  if (!/^[0-9a-f-]{36}$/i.test(p || '')) { location.replace('eu.html'); return; }
   var l = document.createElement('link'); l.rel = 'manifest';
   l.href = '/api/manifest-minha' + (p && /^[0-9a-f-]{36}$/i.test(p) ? '?p=' + p : '');
   document.head.appendChild(l);
@@ -174,6 +176,43 @@
   .sm-festa-card img { width: 64px; height: 64px; }
   .sm-festa-card #sm-festa-t { display: block; margin-top: 4px; font-family: var(--serif, Georgia, serif); font-size: 24px; } .sm-festa-card p { line-height: 1.45; } .sm-festa-card .sm-mini { color: #6E615A; }
   @media (prefers-reduced-motion: reduce) { .sm-fruto.on, .sm-flor, .sm-brilho, .sm-raio, .sm-copa, .sm-barra span, .sm-btn, .sm-festa-card { animation: none; } }
+  /* Carteirinha digital (18/12/2026) */
+  .ct-cartao { position: relative; overflow: hidden; aspect-ratio: 1.586; width: 100%; border-radius: 18px; padding: 16px 18px; color: #fff;
+    background: radial-gradient(120% 90% at 100% 0%, #5a0a0d 0%, transparent 55%), linear-gradient(135deg, #1a1a1a, #0b0b0b 60%, #200405);
+    box-shadow: 0 14px 30px -14px rgba(0,0,0,.6); display: flex; flex-direction: column; justify-content: space-between; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .ct-cartao::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: #CE0A0E; }
+  .ct-marca { position: absolute; right: -30px; bottom: -40px; width: 190px; opacity: .08; pointer-events: none; }
+  .ct-topo { display: flex; align-items: center; gap: 8px; }
+  .ct-topo img { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 0 1px rgba(255,255,255,.6)); }
+  .ct-topo b { display: block; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #cfcfcf; }
+  .ct-topo span { display: block; font-size: 16px; font-weight: 800; letter-spacing: .08em; }
+  .ct-meio { display: flex; align-items: center; gap: 14px; }
+  .ct-foto { flex: none; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #CE0A0E; background: #2a2a2a; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #fff; overflow: hidden; }
+  .ct-foto img { width: 100%; height: 100%; object-fit: cover; }
+  .ct-nome { font-size: 18px; font-weight: 700; line-height: 1.15; }
+  .ct-nome.ct-longo { font-size: 15px; }
+  .ct-cat { display: inline-block; margin: 5px 0 4px; background: #CE0A0E; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; }
+  .ct-info { font-size: 12px; color: #cfcfcf; }
+  .ct-rodape { display: flex; align-items: flex-end; justify-content: space-between; }
+  .ct-lema { font-family: Georgia, serif; font-style: italic; font-size: 15px; color: #ff6b6f; }
+  .ct-qr { width: 58px; height: 58px; background: #fff; padding: 4px; border-radius: 6px; }
+  .ct-qr svg { width: 100%; height: 100%; display: block; }
+  .ct-codigo { position: absolute; right: 18px; top: 16px; font-size: 10px; letter-spacing: .14em; color: #8a8a8a; font-family: ui-monospace, monospace; }
+  .ct-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .ct-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 12px; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
+  .ct-tela { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; color: #aaa; font-size: 14px; }
+  .ct-tela-dentro { width: min(560px, 100%); }
+  @media (orientation: landscape) { .ct-tela-dentro { width: min(560px, 78vh * 1.586, 100%); } }
+  .ct-tela .ct-qr { width: 84px; height: 84px; }
+  /* Avisos no celular (18/12/2026) */
+  .av-card b { font-size: 16px; }
+  .av-linha { display: flex; gap: 12px; align-items: flex-start; }
+  .av-sino { font-size: 30px; line-height: 1; animation: av-balanca 2.4s 1s ease-in-out 2; transform-origin: 50% 0; }
+  @keyframes av-balanca { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
+  .av-botao { width: 100%; margin-top: 12px; border: 0; border-radius: 10px; padding: 13px; font-size: 16px; font-weight: 700; background: var(--red); color: #fff; font-family: inherit; cursor: pointer; }
+  .av-botao:disabled { opacity: .6; }
+  .av-link { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 8px 0 0; font-size: 14px; font-family: inherit; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .av-sino { animation: none; } }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
   footer a { color: var(--red); }
 </style>
@@ -189,7 +228,9 @@
 <main>
   <div id="aniver"></div>
   <div id="cadastro"></div>
+  <div id="carteirinha"></div>
   <div id="instalar"></div>
+  <div id="avisos-celular"></div>
   <div id="checkin"></div>
   <div id="versiculo"></div>
   <div id="semear"></div>
@@ -213,7 +254,7 @@
   </div>
   <p class="sub" style="text-align:center;margin-top:16px" id="dica-salvar" hidden><a href="#instalar" id="ver-instalar">📲 Como deixar esta página no celular</a></p>
   <div id="toast" role="status"></div>
-  <footer>Este link é só seu. Não compartilhe.<br>Somos um em Cristo Jesus. 🙌</footer>
+  <footer>Este link é só seu. Não compartilhe.<br><a href="eu.html?trocar=1" id="trocar-pessoa">Não é você? Entrar com outro WhatsApp</a><br>Somos um em Cristo Jesus. 🙌</footer>
 </main>
 <script src="lib/supabase-2.45.4.min.js"></script>
 <script src="agenda.js"></script>
@@ -222,6 +263,8 @@
 <script src="versiculo.js"></script>
 <script src="instalar.js?v=1"></script>
 <script src="minha.js?v=2"></script>
+<script src="carteirinha.js?v=1"></script>
+<script src="avisos.js?v=1"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="pix.js"></script>
 <script src="semear.js?v=2"></script>
@@ -242,7 +285,12 @@ try { if (id) localStorage.setItem('minha_token', id); else id = localStorage.ge
 async function carregarPessoa() {
   if (!id) return;
   const { data, error } = await sb.rpc('minha_somos_um', { p_token: id });
-  if (error || !data) return;
+  if (error) return;
+  if (!data) { // link antigo ou inventado: esquece neste aparelho e oferece entrar pelo celular
+    try { if (localStorage.getItem('minha_token') === id) localStorage.removeItem('minha_token'); } catch (e) { /* sem localStorage */ }
+    $('#cadastro').innerHTML = '<div class="card alerta"><b>Não reconhecemos este link</b><div class="sub">Entre com o seu WhatsApp e a sua data de nascimento.</div><a href="eu.html?trocar=1">Entrar pelo celular</a></div>';
+    return;
+  }
   const primeiro = data.nome.split(' ')[0];
   $('#ola').textContent = `Olá, ${primeiro}! 👋`;
   document.title = `${primeiro} · Minha Somos Um`;
@@ -265,7 +313,7 @@ async function carregarSemana() {
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
   $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
 }
-carregarPessoa(); carregarSemana(); minhaSemear();
+carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos();
 </script>
 </body>
 </html>

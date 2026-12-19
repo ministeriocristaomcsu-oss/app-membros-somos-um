@@ -35,6 +35,27 @@ test.describe('Hoje: aniversários e casamentos', () => {
     await expect.poll(() => banco.t.minha_recados[0].situacao).toBe('resolvido');
     await expect(page.locator('#aba-hoje')).not.toContainText('Recados da Minha Somos Um');
   });
+  test('pedido de acesso pela /eu: secretaria manda o link pessoal no WhatsApp do cadastro', async ({ page, banco, entrarComo }) => {
+    banco.t.minha_recados.push({ id: 'd0000000-0000-4000-8000-0000000000d2', membro_id: ID.joao, tipo: 'acesso', texto: 'Pediu acesso à Minha Somos Um pelo celular', criado_em: new Date().toISOString(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
+    await abrirApp(page, entrarComo);
+    await expect(page.locator('#aba-hoje')).toContainText('Pediu acesso à Minha Somos Um');
+    const href = await page.locator('#aba-hoje a.btn-wa').first().getAttribute('href');
+    expect(decodeURIComponent(href)).toContain(`minha.html?p=${ID.tokenJoao}`);
+    expect(href).toContain('phone=5541999990001');
+  });
+  test('administrador manda aviso para o celular dos membros', async ({ page, banco, entrarComo }) => {
+    banco.t.push_inscricoes.push({ endpoint: 'https://push.teste.invalid/1', membro_id: ID.joao, p256dh: 'x'.repeat(60), auth: 'y'.repeat(20) });
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo, 'admin@teste.invalid');
+    await expect(page.locator('#ap-total')).toContainText('1 pessoa recebe');
+    await page.click('#ap-caixa summary');
+    await page.fill('#ap-titulo', 'Culto de Ano Novo');
+    await page.fill('#ap-corpo', 'Dia 31 às 22h. Traga sua família!');
+    await page.click('#ap-enviar');
+    await expect(page.locator('#toast')).toContainText('Aviso enviado para 1 celular');
+    expect(banco.t.push_avisos[0]).toMatchObject({ titulo: 'Culto de Ano Novo', corpo: 'Dia 31 às 22h. Traga sua família!' });
+    expect(banco.chamadas.some((ch) => ch.caminho.endsWith('/functions/v1/avisos-celular') && ch.corpo.aviso_id === banco.t.push_avisos[0].id)).toBe(true);
+  });
   test('gera o card dos aniversariantes', async ({ page, entrarComo }) => {
     await abrirApp(page, entrarComo);
     await page.click('#hj-card');
