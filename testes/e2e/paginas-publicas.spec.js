@@ -470,6 +470,16 @@ test.describe('Minha Somos Um (link pessoal)', () => {
     await expect(page.locator('.sm-festa-card')).toContainText('abençoar famílias');
     expect(banco.t.minha_semeaduras[1]).toMatchObject({ tipo: 'social', forma_pagamento: 'alimento', itens: '1 cesta básica', valor: null });
   });
+  test('inscrição some da Minha Somos Um depois do dia do evento', async ({ page, banco }) => {
+    const ev = banco.t.eventos_inscricao.find((e) => e.codigo === 'jantar-teste');
+    ev.data_evento = diasAtras(0);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#inscricoes')).toContainText('Jantar de Teste'); // no dia ainda aparece
+    ev.data_evento = diasAtras(1);
+    await page.reload();
+    await expect(page.locator('#ola')).toContainText('João');
+    await expect(page.locator('#inscricoes')).not.toContainText('Jantar de Teste');
+  });
   test('Semeie na Casa sem link pessoal: só o Pix, sem dados da igreja', async ({ page }) => {
     await page.goto('/minha.html?p=00000000-0000-4000-8000-0000000000ff');
     await expect(page.locator('#semear')).toContainText('Semeie na Casa');
