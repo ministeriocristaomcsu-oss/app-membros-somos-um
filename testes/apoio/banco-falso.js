@@ -25,6 +25,7 @@ const CHAVES = {
 };
 // Valores padrão das colunas (iguais aos do banco real)
 const PADROES = {
+  cuidados: () => ({ tipo: 'conversa', nota: '', feito_em: hojeIso(), feito_por: '', criado_em: new Date().toISOString() }),
   mural: () => ({ tipo: 'aviso', texto: '', versiculos: '', topicos: [], imagem: '', link: '', membro_id: null, inicio: hojeIso(), fim: null, ativo: true, criado_por: '' }),
   membros: () => ({ telefone: '', email: '', estado_civil: 'solteiro', categoria: 'membro', situacao: 'ativo', batizado: false, foto: '', observacoes: '', token_link: uuid(), aceita_mensagens: true }),
   visitantes: () => ({ telefone: '', email: '', bairro: '', como_conheceu: '', convidado_por: '', primeira_vez: true, pedido_oracao: '', quer_contato_pastor: false, aceita_mensagens: true, lgpd_consentimento: false, primeira_visita: hojeIso(), ultima_visita: hojeIso(), visitas: 1, situacao: 'novo', responsavel: '', observacoes: '', origem: 'qrcode', membro_id: null, aceitou_jesus: null }),

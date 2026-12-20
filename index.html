@@ -112,6 +112,10 @@
   /* Painel do pastor */
   .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 4px; }
   .kpi { margin: 0; }
+  .cd-linha { list-style: none; padding: 0; margin: 6px 0 10px; border-left: 2px solid var(--line); }
+  .cd-linha li { display: flex; gap: 10px; padding: 8px 0 8px 10px; position: relative; }
+  .cd-linha .cd-ico { flex: none; width: 26px; text-align: center; }
+  .cd-nota { margin-top: 4px; padding: 6px 8px; background: var(--fundo, #f6f6f6); border-radius: 6px; font-size: 14px; white-space: pre-wrap; }
   .kpi .num { font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .kpi .rot { font-size: 13px; color: var(--muted); margin-top: 2px; }
   .colunas { display: flex; align-items: flex-end; gap: 2px; height: 150px; padding-top: 18px; border-bottom: 1px solid var(--line); }
@@ -286,6 +290,7 @@
 <script src="mural-admin.js?v=2"></script>
 <script src="adesao.js?v=20261220"></script>
 <script src="retrospectiva.js?v=1"></script>
+<script src="cuidado.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -907,6 +912,7 @@ function abrirForm(id, novo = {}) {
       ${telefoneWa(m.telefone) ? '<div class="acoes"><button class="btn btn-wa" id="f-pedir">📲 Pedir ao membro pelo WhatsApp</button></div>' : '<p class="dica">Sem WhatsApp cadastrado para mandar o pedido.</p>'}
     </div>` : ''}
     ${id && telefoneWa(m.telefone) ? `<div class="acoes" style="margin:0 0 10px"><button class="btn btn-sec" id="f-minha">📱 Enviar o link "Minha Somos Um"</button></div>` : ''}
+    ${id && typeof htmlCuidado === 'function' ? htmlCuidado(m) : ''}
     <div class="card foto-bloco">
       <div id="f-foto-prev">${avatar(m.nome ? m : { nome: '?' }, 'grande')}</div>
       <div id="f-foto-botoes" style="margin:10px 0"></div>

@@ -659,3 +659,27 @@ test.describe('Retrospectiva do ano (20/12)', () => {
     await expect(page.locator('#rt-tela')).toHaveCount(0);
   });
 });
+
+test.describe('Cuidado pastoral e linha do tempo (20/12)', () => {
+  test('ficha mostra a linha do tempo e registra um cuidado sem pedir "sair sem salvar"', async ({ page, banco, entrarComo }) => {
+    banco.t.membros.find((m) => m.id === ID.joao).data_batismo = '2026-03-15';
+    banco.t.ausencias_contatos = [{ id: crypto.randomUUID(), membro_id: ID.joao, feito_em: '2026-10-01T12:00:00Z', canal: 'whatsapp', feito_por: 'secretaria@teste.invalid', nota: '' }];
+    await abrirApp(page, entrarComo);
+    await page.evaluate((id) => abrirForm(id), ID.joao);
+    await page.click('[data-cd-abrir]');
+    await expect(page.locator('#cd-lista')).toContainText('Batismo nas águas');
+    await expect(page.locator('#cd-lista')).toContainText('Sentimos falta');
+    await page.click('[data-cd-novo]');
+    await page.selectOption('#cd-tipo', 'visita');
+    await page.fill('#cd-nota', 'Família bem, pediu oração pelo emprego');
+    await page.click('#cd-salvar');
+    await expect(page.locator('#toast')).toContainText('Cuidado registrado');
+    expect(banco.t.cuidados[0]).toMatchObject({ membro_id: ID.joao, tipo: 'visita', nota: 'Família bem, pediu oração pelo emprego' });
+    await expect(page.locator('#cd-lista')).toContainText('Cuidado: Visita');
+    await expect(page.locator('#cd-lista')).toContainText('pediu oração pelo emprego');
+    let perguntou = false;
+    page.on('dialog', (d) => { perguntou = true; d.accept(); });
+    await page.click('.barra-voltar [data-voltar]');
+    expect(perguntou).toBe(false);
+  });
+});
