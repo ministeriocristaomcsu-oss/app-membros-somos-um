@@ -297,6 +297,48 @@ test.describe('Ofertas do evento', () => {
   });
 });
 
+test.describe('Revisão 20/12: adesão e conferência', () => {
+  test('Painel mostra quem já usa o app e lembra quem não abriu @celular', async ({ page, banco, entrarComo }) => {
+    const agora = new Date().toISOString();
+    banco.t.envios.push({ id: 'minha__' + ID.joao, data: { at: agora }, updated_at: agora }, { id: 'minha__' + ID.lucas, data: { at: agora }, updated_at: agora });
+    banco.t.membros.find((m) => m.id === ID.lucas).minha_visto_em = agora;
+    banco.t.push_inscricoes.push({ endpoint: 'https://push.teste.invalid/1', membro_id: ID.lucas, p256dh: 'x', auth: 'y' });
+    await abrirApp(page, entrarComo, 'admin@teste.invalid');
+    await aba(page, 'painel');
+    const q = page.locator('#adesao');
+    await expect(q).toContainText('Receberam o link');
+    await expect(q.locator('.hbarras .item').nth(0).locator('.n')).toContainText('2');
+    await expect(q.locator('.hbarras .item').nth(1).locator('.n')).toContainText('1');
+    await expect(q.locator('.hbarras .item').nth(2).locator('.n')).toContainText('1');
+    await q.locator('summary').click();
+    await expect(q).toContainText('João Teste da Silva');
+    await q.locator(`[data-ad-lembrar="${ID.joao}"]`).click();
+    const links = await abertos(page);
+    expect(decodeURIComponent(links.at(-1))).toContain(ID.tokenJoao);
+  });
+  test('Mutirão: conferir um por um salva batismo, nascimento e e-mail @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'membros');
+    await page.selectOption('#mb-filtro', 'incompletos');
+    await page.click('#mut-conferir');
+    await expect(page.locator('#conf-tela')).toContainText('Ana Teste Souza');
+    await page.click('#conf-salvar');
+    await expect(page.locator('#toast')).toContainText('batizado');
+    await page.click('[data-conf-bat="sim"]');
+    await page.click('#conf-salvar');
+    await expect.poll(() => banco.t.membros.find((m) => m.id === ID.ana).batizado).toBe(true);
+    expect(banco.t.membros.find((m) => m.id === ID.ana).categoria).toBe('membro');
+    expect(banco.t.envios.some((e) => e.id === 'conf__' + ID.ana)).toBe(true);
+    await expect(page.locator('#conf-tela')).toContainText('Carlos Teste Lima');
+    await page.fill('#conf-nasc', '1980-03-04');
+    await page.fill('#conf-email', 'Carlos@Teste.invalid');
+    await page.click('#conf-salvar');
+    await expect.poll(() => banco.t.membros.find((m) => m.id === ID.carlos).email).toBe('carlos@teste.invalid');
+    expect(banco.t.membros.find((m) => m.id === ID.carlos).nascimento).toBe('1980-03-04');
+    await expect(page.locator('#conf-tela')).not.toContainText('Carlos Teste Lima');
+  });
+});
+
 test.describe('Inscrições', () => {
   test('inclui inscrição manual e encerra as inscrições', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo);

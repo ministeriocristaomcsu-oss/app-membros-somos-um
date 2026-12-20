@@ -577,6 +577,11 @@ test.describe('Minha Somos Um (link pessoal)', () => {
     await expect(page.locator('#escalas')).toContainText('Apoio de Palco');
     await expect(page.locator('#semana')).not.toContainText('Não foi possível');
   });
+  test('marca que a pessoa abriu a Minha Somos Um (quadro do Painel)', async ({ page, banco }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ola')).toContainText('Olá, João');
+    await expect.poll(() => banco.t.membros.find((m) => m.id === ID.joao).minha_visto_em).toBeTruthy();
+  });
   test('link inventado não mostra dados de ninguém', async ({ page }) => {
     await page.goto('/minha.html?p=00000000-0000-4000-8000-0000000000ff');
     await expect(page.locator('#ola')).not.toContainText('João');

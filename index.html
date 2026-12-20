@@ -284,6 +284,7 @@
 <script src="recados.js?v=20261219"></script>
 <script src="avisos-admin.js?v=1"></script>
 <script src="mural-admin.js?v=1"></script>
+<script src="adesao.js?v=20261220"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -627,6 +628,7 @@ function renderMutirao(busca) {
       <p class="dica" style="margin:6px 0 10px">${comFalta.length} de ${ativos.length} cadastros ativos estão incompletos. Toque em <b>Pedir</b>: o WhatsApp abre com uma mensagem e um link que mostra só o que falta para aquela pessoa. A resposta chega em <a href="#" data-ir-aba="pedidos">Pedidos</a>.</p>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${Object.entries(contagem).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button class="btn ${filtroItem === k ? 'btn-pri' : 'btn-sec'}" style="padding:6px 10px;font-size:13px" data-mut-item="${esc(k)}">sem ${esc(k)}: ${n}</button>`).join('')}</div>
       <p class="dica" style="margin:10px 0 0">Pedidos já enviados (por qualquer secretário): <b>${feitos}</b> de ${comFalta.length}.</p>
+      ${typeof abrirConferir === 'function' ? '<div class="acoes" style="margin-top:10px"><button class="btn btn-pri" id="mut-conferir">⚡ Conferir um por um (batismo, e-mail, WhatsApp, datas)</button></div>' : ''}
       <input type="hidden" id="mut-item" value="${esc(filtroItem)}">
     </div>
     ${repetidos.length ? `<div class="card"><div class="nome">📱 WhatsApp repetido (${repetidos.length})</div>
@@ -646,6 +648,7 @@ function renderMutirao(busca) {
       </div>${telefoneWa(m.telefone) ? `<button class="btn ${pedidos[m.id] ? 'btn-sec' : 'btn-wa'}" data-mut-pedir="${m.id}">${pedidos[m.id] ? 'De novo' : 'Pedir'}</button>` : '<span class="sub">sem WhatsApp</span>'}</div>`).join('') || '<div class="card vazio">Tudo completo por aqui! 🙌</div>'}`;
   $('#mb-busca').oninput = renderMembros;
   $('#mb-filtro').onchange = renderMembros;
+  if ($('#mut-conferir')) $('#mut-conferir').onclick = abrirConferir;
   document.querySelectorAll('[data-mut-item]').forEach((b) => (b.onclick = () => { $('#mut-item').value = $('#mut-item').value === b.dataset.mutItem ? '' : b.dataset.mutItem; renderMutirao(busca); }));
   document.querySelectorAll('[data-mut-pedir]').forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
@@ -2700,6 +2703,7 @@ function renderPainel() {
       ${kpi(vis.length, `visitantes em ${ano}`)}
       <a href="#" data-ir-aba="visitantes" style="text-decoration:none;color:inherit">${kpi(visitantesPendentes().length, 'visitantes para contatar hoje ›')}</a>
     </div>
+    ${typeof htmlAdesao === 'function' ? htmlAdesao() : ''}
 
     <h2>Crescimento</h2>
     <div class="card">
@@ -2738,6 +2742,7 @@ function renderPainel() {
       <div class="avatar" style="background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)">IG</div>
       <div class="info"><div class="nome">@mcsomosum</div><div class="sub">Abrir o Instagram da igreja</div></div><span class="sub">↗</span></a>`;
   $('#painel-ano').onchange = (e) => { estado.painelAno = +e.target.value; renderPainel(); };
+  if (typeof ligarAdesao === 'function') ligarAdesao();
 }
 
 // ---------- Navegação ----------
