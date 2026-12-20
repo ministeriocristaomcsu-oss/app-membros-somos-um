@@ -744,3 +744,26 @@ test.describe('Rede de ajuda no Painel (20/12)', () => {
     await expect(page.locator('#cd-lista')).toContainText('Recebeu ajuda: Cesta básica (2)');
   });
 });
+
+test.describe('Enquetes no Painel (20/12)', () => {
+  test('secretaria cria, vê só a contagem e encerra', async ({ page, banco, entrarComo }) => {
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await aba(page, 'painel');
+    await page.click('#eq-novo');
+    await page.fill('#eq-perg', 'Melhor horário do culto de quarta?');
+    await page.fill('#eq-ops', '19h30');
+    await page.click('#eq-salvar');
+    await expect(page.locator('#toast')).toContainText('2 a 8 opções');
+    await page.fill('#eq-ops', '19h30\n20h\n\n20h');
+    await page.click('#eq-salvar');
+    await expect(page.locator('#toast')).toContainText('Enquete publicada');
+    expect(banco.t.enquetes[0]).toMatchObject({ pergunta: 'Melhor horário do culto de quarta?', opcoes: ['19h30', '20h'], so_membros: true });
+    banco.t.enquete_votos.push({ enquete_id: banco.t.enquetes[0].id, membro_id: ID.joao, opcao: 1 });
+    expect(await page.evaluate(async () => (await sb.from('enquete_votos').select('*')).data)).toEqual([]); // voto secreto
+    await page.evaluate(() => eqCarregar());
+    await expect(page.locator('#aba-painel')).toContainText('1 voto');
+    await page.click('[data-eq-encerrar]');
+    await expect(page.locator('#aba-painel')).toContainText('Encerrada');
+  });
+});

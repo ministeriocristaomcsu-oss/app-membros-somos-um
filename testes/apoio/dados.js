@@ -79,6 +79,8 @@ function dadosIniciais() {
     cuidados: [],
     membros_dons: [],
     ajudas: [],
+    enquetes: [],
+    enquete_votos: [],
     leitura_marcas: [],
     kids_checkin: [],
     push_inscricoes: [],

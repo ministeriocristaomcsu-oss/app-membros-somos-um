@@ -25,6 +25,7 @@ const CHAVES = {
 };
 // Valores padrão das colunas (iguais aos do banco real)
 const PADROES = {
+  enquetes: () => ({ so_membros: true, mostrar_resultado: true, fim: null, ativo: true, criado_por: '', criado_em: new Date().toISOString() }),
   ajudas: () => ({ membro_id: null, telefone: '', tipo: 'cesta', quantidade: 1, valor: null, forma_pagamento: null, descricao: '', entregue_em: hojeIso(), entregue_por: '', criado_em: new Date().toISOString() }),
   cuidados: () => ({ tipo: 'conversa', nota: '', feito_em: hojeIso(), feito_por: '', criado_em: new Date().toISOString() }),
   mural: () => ({ tipo: 'aviso', texto: '', versiculos: '', topicos: [], imagem: '', link: '', membro_id: null, inicio: hojeIso(), fim: null, ativo: true, criado_por: '' }),
@@ -113,6 +114,7 @@ class BancoFalso {
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
       case 'agenda': case 'mural': return aut || c.midia;
+      case 'enquete_votos': return false; // voto secreto: só pelas funções
       case 'atividades': return aut || (op === 'select' && linha.tipo === 'celula' && !!linha.lider_email && linha.lider_email.toLowerCase() === c.email);
       case 'presencas': case 'celula_membros': case 'celula_relatorios': return aut || c.lider(linha.atividade_id);
       case 'usuarios_autorizados':
@@ -121,6 +123,11 @@ class BancoFalso {
         return c.admin;
       default: return aut; // demais tabelas: só quem tem acesso liberado (e não é mídia)
     }
+  }
+
+  eqConta(e) {
+    const vs = this.t.enquete_votos.filter((v) => v.enquete_id === e.id);
+    return { total: vs.length, votos: e.opcoes.map((_, i) => vs.filter((v) => v.opcao === i).length) };
   }
 
   // Igual à função minha_entrar_achar do banco real (limite de 5 erros por número em 1 hora)
@@ -413,6 +420,30 @@ class BancoFalso {
           apresentacoes: (this.t.certificados || []).filter((x) => x.tipo === 'apresentacao' && noAno(x.data)).length,
           eventos: new Set(insc.map((i) => i.evento)).size, inscritos: insc.reduce((t, i) => t + 1 + (i.acompanhantes || []).length, 0),
           oracoes: 0, oracoes_respondidas: 0, capitulos: this.t.leitura_marcas.filter((l) => noAno(l.lido_em)).length, leitores: 0, testemunhos: 0 };
+      }
+      case 'enquete_resultados': {
+        if (!(c.autorizado && !c.midia)) return null;
+        return Object.fromEntries(this.t.enquetes.map((e) => [e.id, this.eqConta(e)]));
+      }
+      case 'minha_enquetes': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const pode = (e) => !e.so_membros || ['membro', 'obreiro', 'lider', 'pastor'].includes(m.categoria);
+        return this.t.enquetes.filter((e) => e.ativo && (!e.fim || e.fim >= hoje) && pode(e)).map((e) => {
+          const v = this.t.enquete_votos.find((x) => x.enquete_id === e.id && x.membro_id === m.id);
+          return { id: e.id, pergunta: e.pergunta, opcoes: e.opcoes, fim: e.fim, meu_voto: v ? v.opcao : null, resultado: e.mostrar_resultado && v ? this.eqConta(e) : null };
+        });
+      }
+      case 'minha_votar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return { erro: 'link' };
+        const e = this.t.enquetes.find((x) => x.id === a.p_enquete && x.ativo && (!x.fim || x.fim >= hoje));
+        if (!e) return { erro: 'encerrada' };
+        if (e.so_membros && !['membro', 'obreiro', 'lider', 'pastor'].includes(m.categoria)) return { erro: 'so_membros' };
+        if (!(a.p_opcao >= 0 && a.p_opcao < e.opcoes.length)) return { erro: 'opcao' };
+        const v = this.t.enquete_votos.find((x) => x.enquete_id === e.id && x.membro_id === m.id);
+        if (v) v.opcao = a.p_opcao; else this.t.enquete_votos.push({ enquete_id: e.id, membro_id: m.id, opcao: a.p_opcao });
+        return { ok: true, resultado: e.mostrar_resultado ? this.eqConta(e) : null };
       }
       case 'minha_dons': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');

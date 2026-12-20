@@ -112,6 +112,13 @@
   /* Painel do pastor */
   .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 4px; }
   .kpi { margin: 0; }
+  .eq-res { margin: 8px 0; }
+  .eq-rot { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
+  .eq-rot span { color: var(--muted); white-space: nowrap; }
+  .eq-barra { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .eq-barra span { display: block; height: 100%; background: var(--red); }
+  .eq-ops { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .eq-perg { display: block; font-size: 17px; }
   .dn-grade { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
   .dn-chip { border: 1px solid var(--line); background: var(--card, #fff); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
   .dn-chip.on { background: var(--red); border-color: var(--red); color: #fff; }
@@ -303,6 +310,7 @@
 <script src="pendencias.js?v=1"></script>
 <script src="dons.js?v=1"></script>
 <script src="ajudas.js?v=1"></script>
+<script src="enquetes.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -2762,6 +2770,8 @@ function renderPainel() {
     </div>
 
     ${typeof htmlAjudas === 'function' ? htmlAjudas(ano) : ''}
+
+    ${typeof htmlEnquetes === 'function' ? htmlEnquetes() : ''}
 
     <h2>Instagram</h2>
     <a class="card linha" href="${INSTAGRAM}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">

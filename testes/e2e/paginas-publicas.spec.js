@@ -715,6 +715,23 @@ test.describe('Banco de dons (20/12)', () => {
   });
 });
 
+test.describe('Enquetes na Minha Somos Um (20/12)', () => {
+  test('membro vota uma vez, vê o resultado e pode trocar o voto @celular', async ({ page, banco }) => {
+    banco.t.enquetes.push({ id: crypto.randomUUID(), pergunta: 'Retiro em março ou abril?', opcoes: ['Março', 'Abril'], so_membros: true, mostrar_resultado: true, fim: null, ativo: true, criado_em: new Date().toISOString() });
+    banco.t.enquetes.push({ id: crypto.randomUUID(), pergunta: 'Encerrada', opcoes: ['A', 'B'], so_membros: false, mostrar_resultado: true, fim: diasAtras(1), ativo: true, criado_em: new Date().toISOString() });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#enquetes .eq-card')).toHaveCount(1);
+    await page.locator('[data-eq-votar]', { hasText: 'Abril' }).click();
+    await expect(page.locator('#enquetes')).toContainText('1 voto');
+    expect(banco.t.enquete_votos).toMatchObject([{ membro_id: ID.joao, opcao: 1 }]);
+    await page.click('[data-eq-trocar]');
+    await page.locator('[data-eq-votar]', { hasText: 'Março' }).click();
+    await expect(page.locator('#enquetes')).toContainText('✓ Março');
+    expect(banco.t.enquete_votos).toHaveLength(1);
+    expect(banco.t.enquete_votos[0].opcao).toBe(0);
+  });
+});
+
 test.describe('Seu ano na Somos Um (20/12)', () => {
   test('em dezembro mostra o que a pessoa viveu no ano e compartilha @celular', async ({ page, banco }) => {
     await page.clock.setFixedTime(new Date('2026-12-20T10:00:00'));

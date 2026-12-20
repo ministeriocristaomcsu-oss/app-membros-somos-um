@@ -71,6 +71,13 @@
   .dn-grade { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
   .dn-chip { border: 1px solid var(--line); background: var(--card); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
   .dn-chip.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .eq-res { margin: 8px 0; }
+  .eq-rot { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
+  .eq-rot span { color: var(--muted); white-space: nowrap; }
+  .eq-barra { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .eq-barra span { display: block; height: 100%; background: var(--red); }
+  .eq-ops { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .eq-perg { display: block; font-size: 17px; }
   .rt-card { border-left: 4px solid var(--red); }
   .rt-tit { display: block; font-size: 18px; margin-bottom: 8px; }
   .rt-lista { list-style: none; padding: 0; margin: 0 0 10px; }
@@ -287,6 +294,7 @@
   <div id="avisos-celular"></div>
   <div id="checkin"></div>
   <div id="retro"></div>
+  <div id="bloco-enquetes" hidden><h2>📊 Vote</h2><div id="enquetes"></div></div>
   <div id="bloco-kids" hidden><h2>🧸 Check-in Kids</h2><div class="card" id="kids"></div></div>
   <div id="bloco-palavra" hidden><h2>Palavra de domingo</h2><div class="card pa" id="palavra"></div></div>
   <div id="bloco-mural" hidden><h2>Mural da semana</h2><div id="mural"></div></div>
@@ -330,6 +338,7 @@
 <script src="ideias.js?v=2"></script>
 <script src="retro-minha.js?v=1"></script>
 <script src="dons.js?v=1"></script>
+<script src="enquetes.js?v=1"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="pix.js"></script>
 <script src="semear.js?v=3"></script>
@@ -381,7 +390,7 @@ async function carregarSemana() {
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
   $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
 }
-carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons();
+carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons(); minhaEnquetes();
 </script>
 </body>
 </html>
