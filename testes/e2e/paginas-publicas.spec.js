@@ -701,6 +701,20 @@ test.describe('Agenda pública, Pix e cartazes', () => {
   }
 });
 
+test.describe('Banco de dons (20/12)', () => {
+  test('membro marca os dons e eles ficam guardados @celular', async ({ page, banco }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.locator('.dn-chip', { hasText: 'Tocar instrumento' }).click();
+    await page.locator('.dn-chip', { hasText: 'Elétrica' }).click();
+    await page.fill('#dn-outro', 'libras');
+    await page.click('#dn-salvar');
+    await expect.poll(() => banco.t.membros_dons.length).toBe(1);
+    expect(banco.t.membros_dons[0]).toMatchObject({ membro_id: ID.joao, dons: ['Tocar instrumento', 'Elétrica'], outro: 'libras' });
+    await page.reload();
+    await expect(page.locator('.dn-chip.on')).toHaveCount(2);
+  });
+});
+
 test.describe('Seu ano na Somos Um (20/12)', () => {
   test('em dezembro mostra o que a pessoa viveu no ano e compartilha @celular', async ({ page, banco }) => {
     await page.clock.setFixedTime(new Date('2026-12-20T10:00:00'));

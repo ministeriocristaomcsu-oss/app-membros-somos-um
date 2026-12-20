@@ -21,7 +21,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const CHAVES = {
   config_mensagens: ['tipo'], usuarios_autorizados: ['email'], eventos_inscricao: ['codigo'], membros_documentos: ['membro_id'],
   atualizacoes_documentos: ['pedido_id'], resumo_destinatarios: ['email'], celula_membros: ['atividade_id', 'membro_id'],
-  resumos_enviados: ['dia'], celula_relatorios: ['id'], tesouraria_config: ['chave'],
+  resumos_enviados: ['dia'], celula_relatorios: ['id'], tesouraria_config: ['chave'], membros_dons: ['membro_id'],
 };
 // Valores padrão das colunas (iguais aos do banco real)
 const PADROES = {
@@ -412,6 +412,18 @@ class BancoFalso {
           apresentacoes: (this.t.certificados || []).filter((x) => x.tipo === 'apresentacao' && noAno(x.data)).length,
           eventos: new Set(insc.map((i) => i.evento)).size, inscritos: insc.reduce((t, i) => t + 1 + (i.acompanhantes || []).length, 0),
           oracoes: 0, oracoes_respondidas: 0, capitulos: this.t.leitura_marcas.filter((l) => noAno(l.lido_em)).length, leitores: 0, testemunhos: 0 };
+      }
+      case 'minha_dons': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        if (a.p_dons != null) {
+          const dons = [...new Set(a.p_dons.slice(0, 40).map((d) => String(d).trim().slice(0, 40)).filter(Boolean))];
+          const atual = this.t.membros_dons.find((x) => x.membro_id === m.id);
+          const reg = { membro_id: m.id, dons, outro: String(a.p_outro || '').trim().slice(0, 200), atualizado_em: agoraIso() };
+          if (atual) Object.assign(atual, reg); else this.t.membros_dons.push(reg);
+        }
+        const r = this.t.membros_dons.find((x) => x.membro_id === m.id);
+        return { dons: r?.dons || [], outro: r?.outro || '', atualizado_em: r?.atualizado_em || null };
       }
       case 'minha_retrospectiva': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');

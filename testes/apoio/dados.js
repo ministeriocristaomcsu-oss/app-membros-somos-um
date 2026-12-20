@@ -77,6 +77,7 @@ function dadosIniciais() {
     push_avisos: [],
     mural: [],
     cuidados: [],
+    membros_dons: [],
     leitura_marcas: [],
     kids_checkin: [],
     push_inscricoes: [],

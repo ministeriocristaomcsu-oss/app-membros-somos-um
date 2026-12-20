@@ -696,3 +696,19 @@ test.describe('Central de pendências na aba Hoje (20/12)', () => {
     await expect(page.locator('#aba-oracao')).toBeVisible();
   });
 });
+
+test.describe('Banco de dons na aba Membros (20/12)', () => {
+  test('secretaria filtra por dom e vê quem tem', async ({ page, banco, entrarComo }) => {
+    banco.t.membros_dons.push({ membro_id: ID.joao, dons: ['Tocar instrumento', 'Elétrica'], outro: '', atualizado_em: new Date().toISOString() });
+    banco.t.membros_dons.push({ membro_id: ID.maria, dons: ['Cozinhar'], outro: 'libras', atualizado_em: new Date().toISOString() });
+    await abrirApp(page, entrarComo);
+    await aba(page, 'membros');
+    await page.selectOption('#mb-filtro', 'dons');
+    await expect(page.locator('#aba-membros')).toContainText('2 pessoas já marcaram');
+    await page.locator('[data-dn-filtro="Elétrica"]').click();
+    await expect(page.locator('#aba-membros .card.linha')).toHaveCount(1);
+    await expect(page.locator('#aba-membros .card.linha')).toContainText('João');
+    await page.locator('[data-dn-filtro="__outro"]').click();
+    await expect(page.locator('#aba-membros .card.linha')).toContainText('libras');
+  });
+});

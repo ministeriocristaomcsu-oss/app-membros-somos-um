@@ -112,6 +112,9 @@
   /* Painel do pastor */
   .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 4px; }
   .kpi { margin: 0; }
+  .dn-grade { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+  .dn-chip { border: 1px solid var(--line); background: var(--card, #fff); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .dn-chip.on { background: var(--red); border-color: var(--red); color: #fff; }
   .pd-central { padding: 10px 12px; }
   .pd-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 2px; font: inherit; color: inherit; cursor: pointer; }
   .pd-item:first-of-type { border-top: 0; }
@@ -298,6 +301,7 @@
 <script src="retrospectiva.js?v=1"></script>
 <script src="cuidado.js?v=1"></script>
 <script src="pendencias.js?v=1"></script>
+<script src="dons.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -557,6 +561,7 @@ function renderMembros() {
   const filtro = $('#mb-filtro')?.value || 'ativo';
   if (filtro === 'incompletos') return renderMutirao(busca);
   if (filtro === 'minha') return renderEnvioMinha(busca);
+  if (filtro === 'dons' && typeof renderDons === 'function') return renderDons(busca);
   const lista = estado.membros.filter((m) => (filtro === 'todos' || m.situacao === filtro) && (!busca || m.nome.toLowerCase().includes(busca) || (m.telefone || '').includes(busca)));
   const foco = document.activeElement?.id;
   $('#aba-membros').innerHTML = `
@@ -567,7 +572,8 @@ function renderMembros() {
       <option value="inativo" ${filtro === 'inativo' ? 'selected' : ''}>Inativos</option>
       <option value="todos" ${filtro === 'todos' ? 'selected' : ''}>Todos</option>
       <option value="incompletos">🧩 Mutirão: cadastros incompletos</option>
-      <option value="minha">📱 Enviar o link "Minha Somos Um"</option></select>
+      <option value="minha">📱 Enviar o link "Minha Somos Um"</option>
+      <option value="dons">🎁 Banco de dons</option></select>
       <a class="btn btn-sec" href="listagem.html">📋 Listagem</a>
       <button class="btn btn-sec" id="mb-importar">Importar planilha</button></div>
     <p class="dica">${lista.length} ${lista.length === 1 ? 'pessoa' : 'pessoas'}</p>
