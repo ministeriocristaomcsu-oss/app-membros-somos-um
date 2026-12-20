@@ -9,7 +9,7 @@ const MN = { dados: null };
 const mnToast = (t) => { const e = $('#toast'); if (!e) return; e.textContent = t; e.classList.add('on'); clearTimeout(mnToast.t); mnToast.t = setTimeout(() => e.classList.remove('on'), 3200); };
 const mnDdMm = (iso) => (iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : '');
 const mnIdade = (iso) => { if (!iso) return null; const n = agDia(iso), h = hoje(); let a = h.getFullYear() - n.getFullYear(); if (h < new Date(h.getFullYear(), n.getMonth(), n.getDate())) a--; return a; };
-const mnFaixa = (iso) => { const a = mnIdade(iso); return a == null ? '' : a <= 11 ? 'Kids' : a <= 17 ? 'Adolescentes' : a <= 29 ? 'Jovens' : ''; };
+const mnFaixa = (iso) => { const a = mnIdade(iso); return a == null ? '' : a <= 8 ? 'Kids' : a <= 11 ? 'Juniores' : a <= 17 ? 'Adolescentes' : a <= 29 ? 'Jovens' : ''; };
 const mnRecadoFeito = (tipo, texto) => (MN.dados?.recados || []).find((r) => r.tipo === tipo && (texto == null || r.texto === texto));
 
 // Manda um recado para a liderança. Devolve true quando deu certo.

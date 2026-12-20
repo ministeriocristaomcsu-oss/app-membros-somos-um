@@ -13,7 +13,7 @@ function ctCategoria(c) {
   const n = new Date(c.nascimento + 'T12:00:00'), h = new Date();
   let a = h.getFullYear() - n.getFullYear();
   if (h < new Date(h.getFullYear(), n.getMonth(), n.getDate())) a--;
-  return a <= 11 ? 'Somos Um Kids' : a <= 17 ? 'Adolescente' : 'Jovem';
+  return a <= 8 ? 'Somos Um Kids' : a <= 11 ? 'Juniores' : a <= 17 ? 'Adolescente' : 'Jovem';
 }
 const ctIniciais = (nome) => nome.split(/\s+/).filter(Boolean).filter((_, i, l) => i === 0 || i === l.length - 1).map((p) => p[0]).join('').toUpperCase();
 const ctData = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
