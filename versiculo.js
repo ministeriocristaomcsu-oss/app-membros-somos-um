@@ -1,5 +1,6 @@
 // Versículo do dia da página Minha Somos Um.
-// 1º tenta o versículo do dia da internet (/api/versiculo → Bible Gateway, NVI).
+// 1º o VERSÍCULO DA SEMANA escolhido pela igreja (aba Agenda → mural, tipo 'versiculo'; o ideias.js chama versiculoDaIgreja).
+// Sem ele, tenta o versículo do dia da internet (/api/versiculo → Bible Gateway, NVI).
 // Se a internet ou o serviço falhar, usa a lista de reserva abaixo: 366 versículos,
 // um para cada dia do calendário (o mesmo dia do ano sempre tem o mesmo versículo; 25/12 é o Natal).
 // Cada mês tem um tema. Texto: Nova Versão Internacional (NVI), conferido no Bible Gateway em 20/12/2026.
@@ -394,16 +395,21 @@ const VERSICULOS_RESERVA = [
   // Posição no calendário contando 29/02 (ano 2000 é bissexto): 01/01 = 0 … 31/12 = 365.
   const diaDoAno = Math.round((Date.UTC(2000, d.getMonth(), d.getDate()) - Date.UTC(2000, 0, 1)) / 86400000);
 
+  let atual = null, daIgreja = false, leitura = '';
+  const rotulo = (v) => (v.semana ? 'Versículo da semana' : 'Versículo do dia');
   function mostrar(v) {
-    const msg = `"${v.texto}" (${v.referencia}${v.versao ? ', ' + v.versao : ''})\n\n📖 Versículo do dia · Ministério Cristão Somos Um\nResgatando Vidas ❤️ · instagram.com/mcsomosum`;
+    atual = v;
+    const msg = `"${v.texto}" (${v.referencia}${v.versao ? ', ' + v.versao : ''})\n\n📖 ${rotulo(v)} · Ministério Cristão Somos Um\nResgatando Vidas ❤️ · instagram.com/mcsomosum`;
     caixa.innerHTML = `<div class="card versiculo">
-      <div class="vs-rotulo">📖 Versículo do dia</div>
+      <div class="vs-rotulo">📖 ${rotulo(v)}</div>
+      ${v.semana ? '<div class="vs-sub">Escolhido para a nossa igreja nesta semana</div>' : ''}
       <blockquote class="vs-texto">${escV(v.texto)}</blockquote>
       <div class="vs-ref">${escV(v.referencia)}${v.versao ? ' <span>· ' + escV(v.versao) + '</span>' : ''}</div>
       <div class="vs-acoes">
         <button type="button" class="vs-zap vs-img">📲 Enviar imagem no WhatsApp</button>
         <a class="vs-zap vs-txt" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Só o texto</a>
       </div>
+      ${leitura ? `<a class="vs-leitura" href="#bloco-leitura">🌱 Sua leitura FRUTIFICAR de hoje: <b>${escV(leitura)}</b> →</a>` : ''}
     </div>`;
     caixa.querySelector('.vs-img').onclick = (e) => enviarImagem(v, msg, e.currentTarget);
   }
@@ -431,7 +437,7 @@ const VERSICULOS_RESERVA = [
     // rótulo + data
     ctx.fillStyle = '#1F4D3A'; ctx.font = `700 30px ${SANS}`;
     if ('letterSpacing' in ctx) ctx.letterSpacing = '7px';
-    ctx.fillText('VERSÍCULO DO DIA', W / 2, 175);
+    ctx.fillText(rotulo(v).toUpperCase(), W / 2, 175);
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     const hj = new Date();
     ctx.fillStyle = '#6E615A'; ctx.font = `500 28px ${SANS}`;
@@ -471,6 +477,15 @@ const VERSICULOS_RESERVA = [
   window.versiculoImagem = desenhar; // usado só para gerar prévias
   const reserva = () => { const [texto, referencia] = VERSICULOS_RESERVA[diaDoAno % VERSICULOS_RESERVA.length]; return { texto, referencia, versao: 'NVI' }; };
 
+  // Versículo da semana publicado pela igreja: ganha do versículo da internet.
+  window.versiculoDaIgreja = (x) => {
+    if (!x || !x.texto || !x.referencia) return;
+    daIgreja = true;
+    mostrar({ texto: x.texto, referencia: x.referencia, versao: x.versao || 'NVI', semana: true });
+  };
+  // Leitura FRUTIFICAR da pessoa (ideias.js): aparece como atalho no fim do cartão.
+  window.versiculoLeitura = (cap) => { leitura = cap || ''; if (atual) mostrar(atual); };
+
   // Já buscou hoje neste aparelho? Mostra na hora, sem esperar a internet.
   let guardado = null;
   try { guardado = JSON.parse(localStorage.getItem('versiculo_dia') || 'null'); } catch (e) { /* sem localStorage */ }
@@ -482,11 +497,12 @@ const VERSICULOS_RESERVA = [
   fetch('/api/versiculo', ctrl ? { signal: ctrl.signal } : {})
     .then((r) => (r.ok ? r.json() : null))
     .then((v) => {
+      if (daIgreja) return;
       if (!v || !v.texto || !v.referencia || v.texto.length > 900) { mostrar(reserva()); return; }
       v = { texto: v.texto, referencia: v.referencia, versao: v.versao || '' };
       mostrar(v);
       try { localStorage.setItem('versiculo_dia', JSON.stringify({ dia: diaTxt, v })); } catch (e) { /* ok */ }
     })
-    .catch(() => mostrar(reserva()))
+    .catch(() => { if (!daIgreja) mostrar(reserva()); })
     .finally(() => clearTimeout(tempo));
 })();

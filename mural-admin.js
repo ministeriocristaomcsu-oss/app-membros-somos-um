@@ -3,8 +3,9 @@
 // Usa do index.html: sb, estado, $, esc, toast, primeiroNome, avatar.
 
 const mu = { lista: null, erro: false, editando: null };
-const MU_TIPOS = { aviso: '📌 Aviso', palavra: '📖 Palavra de domingo', testemunho: '✨ Testemunho' };
+const MU_TIPOS = { aviso: '📌 Aviso', palavra: '📖 Palavra de domingo', versiculo: '✝️ Versículo da semana', testemunho: '✨ Testemunho' };
 const muHoje = () => new Date().toLocaleDateString('en-CA'); // data do celular (AAAA-MM-DD)
+const muMais = (iso, dias) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + dias); return d.toLocaleDateString('en-CA'); };
 const muData = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
 const muImg = (p) => (p ? sb.storage.from('mural').getPublicUrl(p).data.publicUrl : '');
 
@@ -20,8 +21,8 @@ async function muCarregar() {
 function muHtml() {
   if (mu.lista === null) setTimeout(muCarregar, 0);
   return `<h2>📌 Mural e Palavra de domingo</h2>
-    <p class="dica">Aparece para os membros na <b>Minha Somos Um</b>. A Palavra de domingo leva o tema, os versículos e os tópicos da pregação; o membro faz as anotações dele no celular.</p>
-    <div class="barra"><button class="btn btn-pri" data-mu-novo="aviso">+ Aviso no mural</button><button class="btn btn-sec" data-mu-novo="palavra">+ Palavra de domingo</button></div>
+    <p class="dica">Aparece para os membros na <b>Minha Somos Um</b>. A Palavra de domingo leva o tema, os versículos e os tópicos da pregação; o membro faz as anotações dele no celular. O <b>Versículo da semana</b> fica no lugar do versículo do dia.</p>
+    <div class="barra"><button class="btn btn-pri" data-mu-novo="aviso">+ Aviso no mural</button><button class="btn btn-sec" data-mu-novo="palavra">+ Palavra de domingo</button><button class="btn btn-sec" data-mu-novo="versiculo">+ Versículo da semana</button></div>
     <div id="mu-form"></div>
     <div id="mu-lista">${mu.lista === null ? '<div class="card vazio">Carregando…</div>' : muListaHtml()}</div>`;
 }
@@ -38,6 +39,7 @@ function muListaHtml() {
 
 function muForm(x) {
   mu.editando = x;
+  if (x.tipo === 'versiculo') return muFormVersiculo(x);
   const pal = x.tipo === 'palavra';
   $('#mu-form').innerHTML = `<div class="card" style="border-color:var(--red)">
     <h2 style="margin-top:0">${x.id ? 'Editar' : pal ? 'Nova' : 'Novo'} ${pal ? 'Palavra de domingo' : x.tipo === 'testemunho' ? 'testemunho' : 'aviso'}</h2>
@@ -54,9 +56,52 @@ function muForm(x) {
   $('#mu-titulo').focus();
 }
 
+// Versículo da semana: o pastor digita a referência e o app busca o texto NVI (/api/versiculo?ref=)
+function muFormVersiculo(x) {
+  const ini = x.inicio || muHoje();
+  $('#mu-form').innerHTML = `<div class="card" style="border-color:var(--red)">
+    <h2 style="margin-top:0">${x.id ? 'Editar' : 'Novo'} versículo da semana</h2>
+    <p class="dica">Fica no lugar do versículo do dia na Minha Somos Um durante os dias escolhidos. Pode ser o versículo da pregação ou do tema FRUTIFICAR.</p>
+    <label for="mu-titulo">Referência</label>
+    <div style="display:flex;gap:8px"><input id="mu-titulo" maxlength="60" value="${esc(x.titulo || '')}" placeholder="Ex.: João 15:5" style="flex:1"><button class="btn btn-sec" id="mu-buscar" type="button">Buscar texto</button></div>
+    <label for="mu-texto">Texto do versículo</label><textarea id="mu-texto" rows="4" maxlength="900" placeholder="Toque em Buscar texto ou cole o versículo aqui">${esc(x.texto || '')}</textarea>
+    <label for="mu-versao">Versão</label><input id="mu-versao" maxlength="20" value="${esc(x.versiculos || 'NVI')}">
+    <div class="grade"><div><label for="mu-inicio">A partir de</label><input id="mu-inicio" type="date" value="${esc(ini)}"></div>
+      <div><label for="mu-fim">Até</label><input id="mu-fim" type="date" value="${esc(x.fim || muMais(ini, 6))}"></div></div>
+    <div class="acoes" style="margin-top:10px"><button class="btn btn-pri" id="mu-salvar">Salvar</button><button class="btn btn-sec" id="mu-cancelar">Cancelar</button></div></div>`;
+  $('#mu-titulo').focus();
+}
+
+async function muBuscarVersiculo() {
+  const ref = ($('#mu-titulo')?.value || '').trim(), b = $('#mu-buscar');
+  if (!/\d+\s*:\s*\d+/.test(ref)) return toast('Escreva a referência com capítulo e versículo. Ex.: João 15:5');
+  b.disabled = true; b.textContent = 'Buscando…';
+  try {
+    const r = await fetch('/api/versiculo?ref=' + encodeURIComponent(ref));
+    const j = r.ok ? await r.json() : null;
+    if (!j || !j.texto) throw new Error('vazio');
+    $('#mu-texto').value = j.texto;
+    if (j.referencia) $('#mu-titulo').value = j.referencia;
+    $('#mu-versao').value = 'NVI';
+  } catch (e) { toast('Não achei esse versículo. Confira a referência ou cole o texto.'); }
+  b.disabled = false; b.textContent = 'Buscar texto';
+}
+
 async function muSalvar() {
   const x = mu.editando, pal = x.tipo === 'palavra', b = $('#mu-salvar');
   const v = (s) => ($(s)?.value || '').trim();
+  if (x.tipo === 'versiculo') {
+    const reg = { tipo: 'versiculo', titulo: v('#mu-titulo'), texto: v('#mu-texto'), versiculos: v('#mu-versao'), inicio: v('#mu-inicio') || muHoje(), fim: v('#mu-fim') || null };
+    if (reg.titulo.length < 2) return toast('Escreva a referência. Ex.: João 15:5');
+    if (reg.texto.length < 5) return toast('Falta o texto do versículo (toque em Buscar texto).');
+    if (reg.fim && reg.fim < reg.inicio) return toast('A data final é antes da data de início.');
+    b.disabled = true; b.textContent = 'Salvando…';
+    const { error } = await (x.id ? sb.from('mural').update(reg).eq('id', x.id) : sb.from('mural').insert(reg));
+    if (error) { b.disabled = false; b.textContent = 'Salvar'; return toast(/check/i.test(error.message) ? 'Falta rodar o SQL 2026-12-20-versiculo-semana.sql no Supabase.' : 'Erro: ' + error.message); }
+    $('#mu-form').innerHTML = ''; mu.editando = null;
+    toast('Versículo da semana publicado. ✝️');
+    return muCarregar();
+  }
   const reg = { tipo: x.tipo, titulo: v('#mu-titulo'), texto: v('#mu-texto'), inicio: v('#mu-inicio') || muHoje() };
   if (reg.titulo.length < 2) return toast(pal ? 'Escreva o tema da pregação.' : 'Escreva o título.');
   if (pal) { reg.versiculos = v('#mu-vers'); reg.topicos = v('#mu-top').split('\n').map((t) => t.trim()).filter(Boolean).slice(0, 12); }
@@ -109,6 +154,7 @@ document.addEventListener('click', async (e) => {
     toast('Saiu do mural.');
     return muCarregar();
   }
+  if (e.target.closest('#mu-buscar')) return muBuscarVersiculo();
   if (e.target.closest('#mu-salvar')) return muSalvar();
   if (e.target.closest('#mu-cancelar')) { $('#mu-form').innerHTML = ''; mu.editando = null; }
 });
