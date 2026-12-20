@@ -112,6 +112,12 @@
   /* Painel do pastor */
   .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 4px; }
   .kpi { margin: 0; }
+  .pd-central { padding: 10px 12px; }
+  .pd-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 2px; font: inherit; color: inherit; cursor: pointer; }
+  .pd-item:first-of-type { border-top: 0; }
+  .pd-ico { width: 24px; text-align: center; flex: none; }
+  .pd-seta { margin-left: auto; color: var(--muted); font-size: 20px; }
+  .pd-ok { color: var(--muted); }
   .cd-linha { list-style: none; padding: 0; margin: 6px 0 10px; border-left: 2px solid var(--line); }
   .cd-linha li { display: flex; gap: 10px; padding: 8px 0 8px 10px; position: relative; }
   .cd-linha .cd-ico { flex: none; width: 26px; text-align: center; }
@@ -291,6 +297,7 @@
 <script src="adesao.js?v=20261220"></script>
 <script src="retrospectiva.js?v=1"></script>
 <script src="cuidado.js?v=1"></script>
+<script src="pendencias.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -504,14 +511,16 @@ function renderHoje() {
   const agendaHoje = expandirAgenda(estado.agenda, estado.cultosEscala, h, 1);
   $('#aba-hoje').innerHTML = `
     <h2>Hoje, ${fmtData(h)}</h2>
+    ${typeof pdHtml === 'function' ? pdHtml(pendentes) : ''}
+    <span id="pd-hj-aniver"></span>
     ${evs.length ? `<p class="dica">${pendentes ? `Falta enviar ${pendentes} ${pendentes === 1 ? 'mensagem' : 'mensagens'}. Toque no botão verde, confira e envie no WhatsApp.` : 'Todas as mensagens de hoje já foram enviadas. 🙌'}</p>` : ''}
     ${evs.length ? `<div class="barra"><button class="btn btn-pri" id="hj-card">🎉 ${evs.length > 1 ? `Gerar os ${evs.length} cards (um para cada)` : 'Gerar card do aniversário'}</button></div>` : ''}
     ${evs.map((e, i) => cardEvento(e, i)).join('') || '<div class="card vazio">Nenhum aniversário hoje.</div>'}
     ${mudaramDeFaixa(7).length ? `<h2>Mudaram de faixa</h2>${mudaramDeFaixa(7).map((x) => `<div class="card linha clicavel" data-editar="${x.m.id}">${avatar(x.m)}<div class="info"><div class="nome">${esc(x.m.nome)}</div><div class="sub">${textoMudanca(x)} (${fmtData(x.data)})</div></div></div>`).join('')}` : ''}
-    ${rcHtml()}
+    <span id="pd-rc"></span>${rcHtml()}
     ${apHtml()}
     ${agendaHoje.length ? `<h2>Hoje na igreja</h2>${agendaHoje.map((e) => `<div class="card linha clicavel" data-ir-aba="agenda"><div style="width:52px;flex:none;font-weight:700;color:var(--red)">${esc(agHora(e.hora)) || '—'}</div><div class="info"><div class="nome">${esc(e.titulo)}</div>${e.local ? `<div class="sub">${esc(e.local)}</div>` : ''}</div></div>`).join('')}` : ''}
-    ${visitantesPendentes().length ? `<h2>Visitantes para contatar</h2>${visitantesPendentes().map(cardVisitantePendente).join('')}` : ''}
+    <span id="pd-vis"></span>${visitantesPendentes().length ? `<h2>Visitantes para contatar</h2>${visitantesPendentes().map(cardVisitantePendente).join('')}` : ''}
     ${ausentes().length ? `<h2>Sentimos falta (${ausentes().length})</h2><p class="dica">Há 3 semanas ou mais sem vir.</p>${ausentes().slice(0, 3).map(cardAusente).join('')}${ausentes().length > 3 ? `<p class="dica"><a href="#" data-ir-aba="presenca">Ver todos os ${ausentes().length} na aba Presença</a></p>` : ''}` : ''}
     <h2>Próximos 7 dias</h2>
     ${semana.map((e, i) => `<div class="card linha">${avatar(e.membro)}<div class="info"><div class="nome">${e.tipo === 'casamento' ? '💍' : '🎂'} ${esc(e.tipo === 'casamento' ? nomeEvento(e) : e.membro.nome)}</div>

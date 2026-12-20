@@ -683,3 +683,16 @@ test.describe('Cuidado pastoral e linha do tempo (20/12)', () => {
     expect(perguntou).toBe(false);
   });
 });
+
+test.describe('Central de pendências na aba Hoje (20/12)', () => {
+  test('mostra só o que tem pendência e leva para o lugar certo', async ({ page, banco, entrarComo }) => {
+    banco.t.pedidos_oracao.push({ id: crypto.randomUUID(), criado_em: new Date().toISOString(), nome: 'Ana', telefone: '41999990000', pedido: 'Saúde', sigilo: false, quer_contato: false, situacao: 'novo', observacoes: '', atualizado_em: new Date().toISOString() });
+    await abrirApp(page, entrarComo);
+    const central = page.locator('#pd-central');
+    const novos = banco.t.pedidos_oracao.filter((p) => p.situacao === 'novo').length;
+    await expect(central).toContainText(`${novos} pedidos de oração novos`);
+    await expect(central).not.toContainText('comprovantes');
+    await central.locator('[data-pd-ir="aba:oracao"]').click();
+    await expect(page.locator('#aba-oracao')).toBeVisible();
+  });
+});

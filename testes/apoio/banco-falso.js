@@ -663,7 +663,7 @@ class BancoFalso {
       } else if (servico === 'functions' && resto[0] === 'entrar-codigo') r = { status: 200, corpo: this.entrarCodigo(corpo || {}) };
       else if (servico === 'functions') r = { status: 200, corpo: { ok: true, enviados: (this.t.push_inscricoes || []).length } };
       else r = { status: 404, corpo: { message: 'não simulado' } };
-      const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Range', 'Content-Type': 'application/json' };
       if (r.total != null) headers['Content-Range'] = `0-${Math.max(0, r.total - 1)}/${r.total}`;
       return route.fulfill({ status: r.status, headers, body: r.corpo == null ? '' : JSON.stringify(r.corpo) });
     } catch (e) {
