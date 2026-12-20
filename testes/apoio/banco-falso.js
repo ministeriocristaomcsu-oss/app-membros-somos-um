@@ -182,7 +182,14 @@ class BancoFalso {
       case 'is': r = v === 'null' ? a == null : a === BancoFalso.valor(v); break;
       case 'in': r = BancoFalso.lista(v).includes(String(a)); break;
       case 'like': case 'ilike': {
-        const re = new RegExp('^' + v.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[*%]/g, '.*') + '$', op === 'ilike' ? 'i' : '');
+        // Como no Postgres: % e * = qualquer coisa, _ = um caractere, \_ e \% = o próprio caractere
+        let padrao = '';
+        for (let i = 0; i < v.length; i++) {
+          const ch = v[i];
+          if (ch === '\\' && i + 1 < v.length) { padrao += v[++i].replace(/[.+?^${}()|[\]\\*]/g, '\\$&'); continue; }
+          padrao += ch === '%' || ch === '*' ? '.*' : ch === '_' ? '.' : ch.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+        }
+        const re = new RegExp('^' + padrao + '$', op === 'ilike' ? 'i' : '');
         r = a != null && re.test(String(a)); break;
       }
       case 'cs': {
@@ -388,6 +395,15 @@ class BancoFalso {
         const m = this.t.membros.find((x) => x.token_link === a.p_token);
         this.t.push_inscricoes = (this.t.push_inscricoes || []).filter((i) => !(m && i.endpoint === a.p_endpoint && i.membro_id === m.id));
         return { ok: true };
+      }
+      case 'minha_visto': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token);
+        if (m && (!m.minha_visto_em || Date.now() - Date.parse(m.minha_visto_em) > 36e5)) m.minha_visto_em = agoraIso();
+        return null;
+      }
+      case 'adesao_sinais': {
+        if (!(c.autorizado && !c.midia)) return [];
+        return [...new Set((this.t.push_inscricoes || []).map((i) => i.membro_id))].map((membro_id) => ({ membro_id, avisos: true }));
       }
       case 'push_total_inscritos': {
         if (!c.admin) return null;

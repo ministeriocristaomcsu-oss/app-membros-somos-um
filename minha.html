@@ -342,6 +342,8 @@ async function carregarPessoa() {
     $('#cadastro').innerHTML = '<div class="card alerta"><b>Não reconhecemos este link</b><div class="sub">Entre com o seu WhatsApp e a sua data de nascimento.</div><a href="eu.html?trocar=1">Entrar pelo celular</a></div>';
     return;
   }
+  // Marca que a pessoa abriu (quadro "Quem já usa o app" no Painel). Se falhar, não atrapalha nada.
+  sb.rpc('minha_visto', { p_token: id }).then(() => {}, () => {});
   const primeiro = data.nome.split(' ')[0];
   $('#ola').textContent = `Olá, ${primeiro}! 👋`;
   document.title = `${primeiro} · Minha Somos Um`;
