@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Atualização Cadastral · Somos Um</title>
+<title>Cadastro · Somos Um</title>
 <meta name="theme-color" content="#111111">
 <link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
@@ -47,13 +47,13 @@
 </head>
 <body>
 <header>
-  <h1>Somos Um <span>·</span> Atualização Cadastral</h1>
+  <h1>Somos Um <span>·</span> <span id="titulo-pagina">Cadastro na Igreja</span></h1>
   <p>Ministério Cristão Somos Um · Colombo-PR</p>
 </header>
 <main>
   <div id="formulario">
     <div class="card">
-      <p id="saudacao" style="margin:0 0 4px">Olá! 👋 Que alegria ter você com a gente! Você é importante para o Corpo de Cristo e queremos celebrar com você as datas especiais. Preencha seus dados abaixo, leva menos de 1 minuto.</p>
+      <p id="saudacao" style="margin:0 0 4px">Olá! 👋 Que alegria ter você com a gente! Você é importante para o Corpo de Cristo e queremos celebrar com você as datas especiais. Faça o seu cadastro abaixo, leva menos de 1 minuto.</p>
     </div>
     <div class="card">
       <div data-c="ident">
@@ -142,7 +142,7 @@
   <div id="sucesso" class="ok oculto">
     <div style="font-size:40px">🙌</div>
     <p><b>Obrigado! Seus dados foram enviados.</b></p>
-    <p style="font-size:14px">A secretaria da igreja vai conferir e atualizar o seu cadastro. Deus abençoe!</p>
+    <p style="font-size:14px" id="sucesso-texto">A secretaria da igreja vai conferir e fazer o seu cadastro. Deus abençoe!</p>
   </div>
   <div class="links-igreja">
     <a href="agenda.html" class="lk-agenda">📅 Agenda de cultos e eventos</a>
@@ -173,6 +173,11 @@ if (parcial) {
   $('#saudacao').textContent = `Olá, ${params.get('nome').split(' ')[0]}! 👋 Seu cadastro está quase completo. Falta só: ${lista.length > 1 ? lista.slice(0, -1).join(', ') + ' e ' + lista.at(-1) : lista[0]}.`;
   $('#foto-titulo').textContent = 'Sua foto';
   document.querySelectorAll('[data-c="cpf"] label, [data-c="rg"] label').forEach((l) => (l.textContent += ' *'));
+}
+if (pedidoPara) {
+  document.title = 'Atualização Cadastral · Somos Um';
+  $('#titulo-pagina').textContent = 'Atualização Cadastral';
+  $('#sucesso-texto').textContent = 'A secretaria da igreja vai conferir e atualizar o seu cadastro. Deus abençoe!';
 }
 
 // CEP: completa o endereço pelo ViaCEP (gratuito)

@@ -1381,7 +1381,7 @@ function sugerirMembro(ped) {
   return porNome.length === 1 ? porNome[0] : null;
 }
 function renderPedidos() {
-  const texto = `Paz do Senhor, família Somos Um! 🙌❤️\n\nEstamos atualizando o cadastro da nossa igreja e é uma alegria poder contar com a sua participação. Você é muito importante para nós e para o Corpo de Cristo, e queremos cuidar de cada um de perto, celebrando juntos os aniversários, as bodas e as datas especiais da sua vida.\n\nLeva menos de 1 minuto: ${LINK_ATUALIZACAO}\n\nDeus abençoe! 🙏`;
+  const texto = `Paz do Senhor! 🙌❤️\n\nQue alegria ter você com a gente na Somos Um! Queremos conhecer você melhor e cuidar de perto, celebrando juntos os aniversários, as bodas e as datas especiais da sua vida. Você é muito importante para nós e para o Corpo de Cristo.\n\nFaça o seu cadastro na igreja, leva menos de 1 minuto: ${LINK_ATUALIZACAO}\n\nDeus abençoe! 🙏`;
   const lista = estado.pedidos.map((p) => {
     if (p.tipo === 'kids') return cardPedidoKids(p);
     const sug = sugerirMembro(p);
@@ -1402,8 +1402,8 @@ function renderPedidos() {
   }).join('');
   $('#aba-pedidos').innerHTML = `
     <div class="card">
-      <div class="nome">Link de atualização cadastral</div>
-      <p class="dica">Mande no grupo da igreja. Cada pessoa preenche nascimento, casamento, endereço, documentos e a autorização da LGPD. Os pedidos aparecem aqui e só entram no cadastro quando alguém da liderança aplica.</p>
+      <div class="nome">Link de cadastro na igreja</div>
+      <p class="dica">Mande para quem ainda não tem cadastro. A pessoa preenche nome, nascimento, casamento, endereço, documentos e a autorização da LGPD. Os pedidos aparecem aqui e só entram no cadastro quando alguém da liderança aplica. Para quem já é cadastrado e só falta algum dado, abra a ficha do membro e use "📲 Pedir ao membro pelo WhatsApp".</p>
       <div class="acoes"><button class="btn btn-sec" id="ped-copiar">Copiar mensagem com o link</button><button class="btn btn-wa" id="ped-wa">Enviar no WhatsApp</button></div>
     </div>
     <div class="card" style="text-align:center">
@@ -1415,7 +1415,7 @@ function renderPedidos() {
     <p class="dica">🧸 Os cadastros de crianças enviados pelos pais também chegam aqui. O link para os pais fica na aba <a href="#" data-ir-aba="kids">Kids e Jovens</a>.</p>
     <h2>${estado.pedidos.length ? estado.pedidos.length + ' aguardando' : 'Nenhum pedido aguardando'}</h2>
     ${lista}`;
-  $('#ped-copiar').onclick = () => navigator.clipboard.writeText(texto).then(() => toast('Mensagem copiada. Cole no grupo da igreja.'), () => toast(LINK_ATUALIZACAO));
+  $('#ped-copiar').onclick = () => navigator.clipboard.writeText(texto).then(() => toast('Mensagem copiada. Cole na conversa da pessoa.'), () => toast(LINK_ATUALIZACAO));
   $('#ped-wa').onclick = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(texto), '_blank');
   document.querySelectorAll('[data-pedido]').forEach((card) => {
     const ped = estado.pedidos.find((p) => p.id === card.dataset.pedido);
