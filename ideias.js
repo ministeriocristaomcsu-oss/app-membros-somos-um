@@ -11,8 +11,10 @@ async function minhaMural() {
   const { data, error } = await sb.rpc('mural_publico');
   if (error || !Array.isArray(data)) return; // sem o SQL novo: a página segue sem o mural
   const palavra = data.find((x) => x.tipo === 'palavra');
-  const outros = data.filter((x) => x.tipo !== 'palavra');
+  const versiculo = data.find((x) => x.tipo === 'versiculo');
+  const outros = data.filter((x) => x.tipo !== 'palavra' && x.tipo !== 'versiculo');
   if (palavra) idPalavra(palavra);
+  if (versiculo && window.versiculoDaIgreja) window.versiculoDaIgreja({ texto: versiculo.texto, referencia: versiculo.titulo, versao: versiculo.versiculos || 'NVI' });
   if (!outros.length) return;
   $('#bloco-mural').hidden = false;
   $('#mural').innerHTML = outros.map((x) => `<div class="card mu-item${x.tipo === 'testemunho' ? ' mu-test' : ''}">
@@ -99,6 +101,7 @@ async function minhaLeitura(acao = 'ver') {
   ID.leitura = l;
   $('#bloco-leitura').hidden = false;
   const lidos = l.lidos, seq = idSequencia(l.dias), prox = ID_PLANO[lidos];
+  if (window.versiculoLeitura) window.versiculoLeitura(prox && !l.hoje ? prox : '');
   const etapa = [...ID_ETAPAS].reverse().find((e) => lidos >= e[0]);
   const proxEtapa = ID_ETAPAS.find((e) => lidos < e[0]);
   const pct = Math.round((lidos / ID_PLANO.length) * 100);

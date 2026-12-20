@@ -12,6 +12,10 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/versiculo') {
+    if (url.searchParams.get('ref')) { // "Buscar texto" do Versículo da semana
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ texto: 'Eu sou a videira; vocês são os ramos. Se alguém permanecer em mim e eu nele, esse dará muito fruto.', referencia: 'João 15:5', versao: 'NVI' }));
+    }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ texto: 'Eu sou a videira; vocês são os ramos.', referencia: 'João 15:5', versao: 'NVI', fonte: 'Teste', link: '' }));
   }

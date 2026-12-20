@@ -440,6 +440,17 @@ test.describe('Ideias de 19/12 na Minha Somos Um', () => {
     await expect(page.locator('#pa-nota')).toHaveValue('Permanecer em Cristo todo dia');
   });
 
+  test('versículo da semana da igreja fica no lugar do versículo do dia, com atalho da leitura @celular', async ({ page, banco }) => {
+    mural(banco, { tipo: 'versiculo', titulo: 'Gálatas 5:22-23', texto: 'Mas o fruto do Espírito é amor, alegria, paz.', versiculos: 'NVI', inicio: diasAtras(1), fim: diasAtras(-5) });
+    mural(banco, { tipo: 'versiculo', titulo: 'Salmos 1:3', texto: 'Versículo vencido', inicio: diasAtras(9), fim: diasAtras(3) });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#versiculo')).toContainText('Versículo da semana');
+    await expect(page.locator('#versiculo')).toContainText('Gálatas 5:22-23');
+    await expect(page.locator('#versiculo')).not.toContainText('Eu sou a videira');
+    await expect(page.locator('#mural')).not.toContainText('Gálatas'); // não repete no mural
+    await expect(page.locator('#versiculo .vs-leitura')).toContainText('Mateus 1');
+  });
+
   test('mural aparece mesmo com link antigo (não reconhecido)', async ({ page, banco }) => {
     mural(banco, { titulo: 'Retiro de Carnaval' });
     await page.goto(`/minha.html?p=${crypto.randomUUID()}`);

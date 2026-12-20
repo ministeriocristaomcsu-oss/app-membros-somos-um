@@ -416,6 +416,26 @@ test.describe('Agenda', () => {
 });
 
 test.describe('Mural, testemunho e check-in Kids (19/12)', () => {
+  test('secretaria publica o versículo da semana buscando o texto pela referência', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'agenda');
+    await page.click('[data-mu-novo="versiculo"]');
+    await page.fill('#mu-titulo', 'João 15');
+    await page.click('#mu-buscar');
+    await expect(page.locator('#toast')).toContainText('capítulo e versículo');
+    await page.fill('#mu-titulo', 'joão 15:5');
+    await page.click('#mu-buscar');
+    await expect(page.locator('#mu-texto')).toHaveValue(/Eu sou a videira/);
+    await expect(page.locator('#mu-titulo')).toHaveValue('João 15:5');
+    await page.click('#mu-salvar');
+    await expect(page.locator('#toast')).toContainText('Versículo da semana publicado');
+    const v = banco.t.mural.find((x) => x.tipo === 'versiculo');
+    expect(v).toMatchObject({ titulo: 'João 15:5', versiculos: 'NVI' });
+    const fim = new Date(v.inicio + 'T12:00:00'); fim.setDate(fim.getDate() + 6);
+    expect(v.fim).toBe(fim.toLocaleDateString('en-CA'));
+    await expect(page.locator('#mu-lista')).toContainText('Versículo da semana');
+  });
+
   test('secretaria publica a Palavra de domingo e um aviso; tira do mural', async ({ page, banco, entrarComo }) => {
     page.on('dialog', (d) => d.accept());
     await abrirApp(page, entrarComo);
