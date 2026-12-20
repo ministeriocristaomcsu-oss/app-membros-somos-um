@@ -788,3 +788,17 @@ test.describe('Conversa com o pastor na Agenda (20/12)', () => {
     await expect(page.locator('#cv-lista .btn-wa')).toHaveCount(1);
   });
 });
+
+test.describe('Linha de cima do app (20/12)', () => {
+  test('mostra data, próximo culto, aniversários, membros, pendências e quem está usando @celular', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    const topo = page.locator('#topo-info');
+    await expect(topo).toBeVisible();
+    await expect(topo).toContainText('Membros ativos');
+    await expect(topo).toContainText('Pendências');
+    await expect(topo.locator('.topo-chip')).toHaveCount(5);
+    await expect(page.locator('#topo-quem')).toBeVisible();
+    await topo.locator('[data-topo-aba="membros"]').click();
+    await expect(page.locator('#aba-membros')).toBeVisible();
+  });
+});
