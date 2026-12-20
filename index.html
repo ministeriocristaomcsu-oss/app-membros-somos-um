@@ -358,14 +358,14 @@
 <script src="foto.js?v=20261129"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="agenda.js?v=20261212"></script>
-<script src="tesouraria.js?v=20261128b"></script>
+<script src="tesouraria.js?v=20261220"></script>
 <script src="escalas.js?v=20261212"></script>
 <script src="oracao.js?v=20261128"></script>
 <script src="jornada.js?v=20261212"></script>
 <script src="pix.js?v=20261207"></script>
 <script src="eventos-valores.js?v=20261214"></script>
 <script src="culto.js?v=20261206"></script>
-<script src="inscricoes.js?v=20261214c"></script>
+<script src="inscricoes.js?v=20261220"></script>
 <script src="ofertas.js?v=20261214c"></script>
 <script src="aniversario-card.js?v=20261216"></script>
 <script src="recados.js?v=20261219"></script>
@@ -374,12 +374,12 @@
 <script src="adesao.js?v=20261220"></script>
 <script src="retrospectiva.js?v=1"></script>
 <script src="cuidado.js?v=1"></script>
-<script src="pendencias.js?v=2"></script>
+<script src="pendencias.js?v=3"></script>
 <script src="dons.js?v=2"></script>
 <script src="ajudas.js?v=1"></script>
 <script src="enquetes.js?v=1"></script>
 <script src="conversa.js?v=1"></script>
-<script src="topo.js?v=1"></script>
+<script src="topo.js?v=2"></script>
 <script src="celulas.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
@@ -636,8 +636,10 @@ function renderProximos() {
 }
 
 function renderMembros() {
+  if (estado.mbFiltroIr) $('#aba-membros').innerHTML = ''; // começa limpo (sem busca ou filtro antigo)
   const busca = ($('#mb-busca')?.value || '').toLowerCase();
-  const filtro = $('#mb-filtro')?.value || 'ativo';
+  const filtro = estado.mbFiltroIr || $('#mb-filtro')?.value || 'ativo';
+  estado.mbFiltroIr = null; // vindo das Pendências ou da linha de cima: abre já no filtro certo
   if (filtro === 'incompletos') return renderMutirao(busca);
   if (filtro === 'minha') return renderEnvioMinha(busca);
   if (filtro === 'dons' && typeof renderDons === 'function') return renderDons(busca);

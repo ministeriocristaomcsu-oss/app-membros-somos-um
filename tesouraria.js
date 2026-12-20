@@ -154,7 +154,7 @@ const TS_SEMEAR_FORMA = { pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Cartão de 
 const TS_SEMEAR = { dizimo: ['Dízimo', 'Dízimos'], oferta: ['Oferta', 'Ofertas'], missoes: ['Oferta missionária', 'Ofertas'], social: ['Ação social', 'Doações'] };
 function tsAvisosHtml() {
   if (!ts.avisos.length) return '';
-  return `<h2>📲 Avisos da Minha Somos Um (dízimos, ofertas e doações)</h2>
+  return `<h2 id="ts-avisos">📲 Avisos da Minha Somos Um (dízimos, ofertas e doações)</h2>
     <p class="dica" style="margin-top:-4px">A pessoa avisou pela Minha Somos Um. Confira (extrato, maquininha ou envelope) e toque em "Lançar": o lançamento já vem ligado ao cadastro dela. Alimentos: toque em "Recebido".</p>
     ${ts.avisos.map((a) => { const m = tsMembro(a.membro_id); const dt = new Date(a.criado_em);
       return `<div class="card linha" style="padding:10px 12px"><div class="info"><div class="nome" style="font-weight:600">${esc(m ? m.nome : 'Membro')}</div>

@@ -720,7 +720,7 @@ test.describe('Central de pendências na aba Hoje (20/12)', () => {
     const novos = banco.t.pedidos_oracao.filter((p) => p.situacao === 'novo').length;
     await expect(central).toContainText(`${novos} pedidos de oração novos`);
     await expect(central).not.toContainText('comprovantes');
-    await central.locator('[data-pd-ir="aba:oracao"]').click();
+    await central.locator('[data-pd-ir="aba:oracao:abertos"]').click();
     await expect(page.locator('#aba-oracao')).toBeVisible();
   });
 });
@@ -832,5 +832,20 @@ test.describe('Linha de cima do app (20/12)', () => {
     await expect(page.locator('#topo-quem')).toBeVisible();
     await topo.locator('[data-topo-aba="membros"]').click();
     await expect(page.locator('#aba-membros')).toBeVisible();
+  });
+});
+
+test.describe('Pendências abrem só o que precisa (20/12)', () => {
+  test('cadastros incompletos abre o Mutirão; "Membros ativos" volta para a lista normal @celular', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    const item = page.locator('[data-pd-ir="aba:membros:incompletos"]');
+    await expect(item).toBeVisible();
+    const n = Number(await item.locator('b').innerText());
+    await item.click();
+    await expect(page.locator('#aba-membros')).toContainText('Mutirão do cadastro');
+    await expect(page.locator('#mb-filtro')).toHaveValue('incompletos');
+    await expect(page.locator('#aba-membros')).toContainText(`${n} de `);
+    await page.locator('[data-topo-aba="membros"]').click();
+    await expect(page.locator('#mb-filtro')).toHaveValue('ativo');
   });
 });

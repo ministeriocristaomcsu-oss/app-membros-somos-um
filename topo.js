@@ -56,6 +56,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-topo-aba]');
   if (!b) return;
   if (typeof podeSair === 'function' && !podeSair()) return;
+  if (b.dataset.topoAba === 'membros') estado.mbFiltroIr = 'ativo'; // "Membros ativos" abre só os ativos
   mostrarAba(b.dataset.topoAba); window.scrollTo(0, 0);
 });
 setInterval(atualizarTopo, 60000); // o "próximo culto" muda sozinho com a hora
