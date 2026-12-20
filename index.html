@@ -302,6 +302,7 @@
 <script src="cuidado.js?v=1"></script>
 <script src="pendencias.js?v=1"></script>
 <script src="dons.js?v=1"></script>
+<script src="ajudas.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -2759,6 +2760,8 @@ function renderPainel() {
         { rot: '👤 Adultos 30+', v: adultos }, { rot: '❔ Sem nascimento', v: semNasc }], ativos.length)}
       <p class="dica">Todos os ${ativos.length} cadastros ativos. Kids 0 a 11, Adolescentes 12 a 17, Jovens 18 a 29 anos.</p>
     </div>
+
+    ${typeof htmlAjudas === 'function' ? htmlAjudas(ano) : ''}
 
     <h2>Instagram</h2>
     <a class="card linha" href="${INSTAGRAM}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">

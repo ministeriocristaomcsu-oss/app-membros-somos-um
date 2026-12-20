@@ -32,7 +32,7 @@ async function cdCarregar(id) {
   cd.membro = m; cd.mostrar = 15;
   $('#cd-lista').innerHTML = '<div class="vazio">Carregando…</div>';
   const tel8 = cdTel8(m.telefone);
-  const [cuid, aus, pres, ativ, cult, vol, insc, rec, cert, ora, evs] = await Promise.all([
+  const [cuid, aus, pres, ativ, cult, vol, insc, rec, cert, ora, evs, ajd] = await Promise.all([
     sb.from('cuidados').select('*').eq('membro_id', id),
     sb.from('ausencias_contatos').select('*').eq('membro_id', id),
     sb.from('presencas').select('data, atividade_id').eq('membro_id', id).order('data', { ascending: false }).limit(200),
@@ -44,6 +44,7 @@ async function cdCarregar(id) {
     sb.from('certificados').select('tipo, data, criado_em').eq('membro_id', id),
     tel8 ? sb.from('pedidos_oracao').select('criado_em, telefone, situacao') : Promise.resolve({ data: [] }),
     sb.from('eventos_inscricao').select('codigo, titulo'),
+    sb.from('ajudas').select('tipo, quantidade, entregue_em, entregue_por, descricao').eq('membro_id', id),
   ]);
   const nomeEvento = Object.fromEntries((evs.data || []).map((e) => [e.codigo, e.titulo]));
   cd.semSql = !!cuid.error;
@@ -88,6 +89,7 @@ async function cdCarregar(id) {
   for (const r of rec.data || []) add(r.criado_em, '💌', `${CD_RECADOS[r.tipo] || r.tipo} (pela Minha Somos Um)`);
   for (const o of (ora.data || []).filter((x) => cdTel8(x.telefone) === tel8)) add(o.criado_em, '🙏', `Pedido de oração${o.situacao === 'respondido' ? ' (Deus respondeu!)' : ''}`);
   for (const a of aus.data || []) if (a.canal !== 'pulado') add(a.feito_em, '💛', `"Sentimos falta": contato ${a.canal === 'pessoalmente' ? 'pessoalmente' : 'pelo WhatsApp'}`, { por: a.feito_por, nota: a.nota });
+  for (const a of ajd.data || []) add(a.entregue_em, '🤲', `Recebeu ajuda: ${(typeof AJ_TIPOS !== 'undefined' && AJ_TIPOS[a.tipo] ? AJ_TIPOS[a.tipo].split(' ').slice(1).join(' ') : a.tipo)}${a.quantidade > 1 ? ` (${a.quantidade})` : ''}`, { por: a.entregue_por, nota: a.descricao });
   for (const c of cuid.data || []) add(c.feito_em, (CD_TIPOS[c.tipo] || '📝').split(' ')[0], `Cuidado: ${(CD_TIPOS[c.tipo] || c.tipo).split(' ').slice(1).join(' ')}`, { por: c.feito_por, nota: c.nota, cuidado: c.id });
 
   cd.itens = it.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0));

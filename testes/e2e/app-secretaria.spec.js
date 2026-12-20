@@ -712,3 +712,35 @@ test.describe('Banco de dons na aba Membros (20/12)', () => {
     await expect(page.locator('#aba-membros .card.linha')).toContainText('libras');
   });
 });
+
+test.describe('Rede de ajuda no Painel (20/12)', () => {
+  test('registra cesta ligada ao cadastro e ajuda em dinheiro exige forma de pagamento', async ({ page, banco, entrarComo }) => {
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await aba(page, 'painel');
+    await page.click('#aj-novo');
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await page.fill('#aj-nome', joao.nome);
+    await expect(page.locator('#aj-achou')).toContainText('Ligado ao cadastro');
+    await page.fill('#aj-qtd', '2');
+    await page.click('#aj-salvar');
+    await expect(page.locator('#toast')).toContainText('Ajuda registrada');
+    expect(banco.t.ajudas[0]).toMatchObject({ membro_id: ID.joao, tipo: 'cesta', quantidade: 2, telefone: joao.telefone });
+    await page.click('#aj-novo');
+    await page.fill('#aj-nome', 'Família Vizinha');
+    await page.fill('#aj-tel', '41 98888-7777');
+    await page.selectOption('#aj-tipo', 'dinheiro');
+    await page.fill('#aj-valor', '50');
+    await page.click('#aj-salvar');
+    await expect(page.locator('#toast')).toContainText('forma de pagamento');
+    await page.selectOption('#aj-forma', 'pix');
+    await page.click('#aj-salvar');
+    await expect.poll(() => banco.t.ajudas.length).toBe(2);
+    expect(banco.t.ajudas[1]).toMatchObject({ membro_id: null, nome: 'Família Vizinha', tipo: 'dinheiro', valor: 50, forma_pagamento: 'pix' });
+    await expect(page.locator('#aba-painel')).toContainText('cestas este mês');
+    await expect(page.locator('#aba-painel')).toContainText('não é da igreja');
+    await page.evaluate((id) => abrirForm(id), ID.joao);
+    await page.click('[data-cd-abrir]');
+    await expect(page.locator('#cd-lista')).toContainText('Recebeu ajuda: Cesta básica (2)');
+  });
+});
