@@ -72,7 +72,8 @@
     <select id="l-grupo">
       <option value="membros">Membros (batizados, obreiros, líderes, pastores)</option>
       <option value="todos">Todos os cadastrados</option>
-      <option value="kids">🧸 Kids (0 a 11 anos)</option>
+      <option value="kids">🧸 Kids (0 a 8 anos)</option>
+      <option value="juniores">⭐ Juniores (9 a 11)</option>
       <option value="adolescentes">🎒 Adolescentes (12 a 17)</option>
       <option value="jovens">🔥 Jovens (18 a 29)</option>
       <option value="adultos">Adultos (30 anos ou mais)</option>
@@ -121,8 +122,8 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const ESTADOS_CIVIS = { solteiro: 'Solteiro(a)', casado: 'Casado(a)', uniao_estavel: 'União estável', divorciado: 'Divorciado(a)', viuvo: 'Viúvo(a)' };
 const CATEGORIAS = { membro: 'Membro', congregado: 'Congregado', visitante: 'Visitante', obreiro: 'Obreiro', lider: 'Líder', pastor: 'Pastor(a)', crianca_jovem: 'Não batizado' };
-const FAIXAS = { kids: { nome: 'Kids', de: 0, ate: 11 }, adolescentes: { nome: 'Adolescentes', de: 12, ate: 17 }, jovens: { nome: 'Jovens', de: 18, ate: 29 }, adultos: { nome: 'Adultos', de: 30, ate: 200 } };
-const ORDEM_FAIXA = ['kids', 'adolescentes', 'jovens', 'adultos', null];
+const FAIXAS = { kids: { nome: 'Kids', de: 0, ate: 8 }, juniores: { nome: 'Juniores', de: 9, ate: 11 }, adolescentes: { nome: 'Adolescentes', de: 12, ate: 17 }, jovens: { nome: 'Jovens', de: 18, ate: 29 }, adultos: { nome: 'Adultos', de: 30, ate: 200 } };
+const ORDEM_FAIXA = ['kids', 'juniores', 'adolescentes', 'jovens', 'adultos', null];
 const ehMembro = (m) => m.categoria !== 'crianca_jovem' && m.categoria !== 'visitante';
 
 function hoje() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }

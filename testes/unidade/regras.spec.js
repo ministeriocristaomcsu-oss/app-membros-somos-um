@@ -12,9 +12,9 @@ test.describe('Datas e idades', () => {
     ]);
     expect(r).toEqual([25, 26, 26, null]);
   });
-  test('faixas Kids / Adolescentes / Jovens nas idades-limite', async ({ page }) => {
-    const r = await roda(page, () => [0, 11, 12, 17, 18, 29, 30, null].map(faixaDaIdade));
-    expect(r).toEqual(['kids', 'kids', 'adolescentes', 'adolescentes', 'jovens', 'jovens', null, null]);
+  test('faixas Kids / Juniores / Adolescentes / Jovens nas idades-limite', async ({ page }) => {
+    const r = await roda(page, () => [0, 8, 9, 11, 12, 17, 18, 29, 30, null].map(faixaDaIdade));
+    expect(r).toEqual(['kids', 'kids', 'juniores', 'juniores', 'adolescentes', 'adolescentes', 'jovens', 'jovens', null, null]);
   });
   test('aniversário em 29/02 cai em 28/02 nos anos não bissextos', async ({ page }) => {
     const r = await roda(page, () => [bissexto(2024), bissexto(2026), bissexto(1900), bissexto(2000), isoDe(dataNoAno('2004-02-29', 2027)), isoDe(dataNoAno('2004-02-29', 2028))]);

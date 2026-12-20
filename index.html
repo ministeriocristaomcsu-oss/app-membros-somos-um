@@ -79,7 +79,7 @@
   input, select, textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; background: var(--card); color: var(--ink); font-family: inherit; }
   textarea { min-height: 160px; }
   label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
-  .resumo-faixas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .resumo-faixas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
   .faixa-box { text-align: center; border: 1px solid var(--line); cursor: pointer; font: inherit; color: inherit; margin: 0; }
   .faixa-box.ativo { border-color: var(--red); }
   .acoes-wa { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
@@ -325,8 +325,8 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const ESTADOS_CIVIS = { solteiro: 'Solteiro(a)', casado: 'Casado(a)', uniao_estavel: 'União estável', divorciado: 'Divorciado(a)', viuvo: 'Viúvo(a)' };
 const CATEGORIAS = { membro: 'Membro', congregado: 'Congregado', visitante: 'Visitante', obreiro: 'Obreiro', lider: 'Líder', pastor: 'Pastor(a)', crianca_jovem: 'Criança / jovem (ainda não batizado)' };
-// Faixas por idade (Kids 0-11, Adolescentes 12-17, Jovens 18-29). A pessoa muda de faixa sozinha no aniversário.
-const FAIXAS = { kids: { nome: 'Kids', emoji: '🧸', de: 0, ate: 11 }, adolescentes: { nome: 'Adolescentes', emoji: '🎒', de: 12, ate: 17 }, jovens: { nome: 'Jovens', emoji: '🔥', de: 18, ate: 29 } };
+// Faixas por idade (Kids 0-8, Juniores 9-11, Adolescentes 12-17, Jovens 18-29). A pessoa muda de faixa sozinha no aniversário.
+const FAIXAS = { kids: { nome: 'Kids', emoji: '🧸', de: 0, ate: 8 }, juniores: { nome: 'Juniores', emoji: '⭐', de: 9, ate: 11 }, adolescentes: { nome: 'Adolescentes', emoji: '🎒', de: 12, ate: 17 }, jovens: { nome: 'Jovens', emoji: '🔥', de: 18, ate: 29 } };
 const IDADE_BATISMO = 12;
 function idadeEm(iso, base) {
   const p = partes(iso); if (!p) return null;
@@ -347,13 +347,13 @@ function responsaveis(m) {
   return r;
 }
 function filhos(m) { return estado.membros.filter((x) => x.pai_id === m.id || x.mae_id === m.id); }
-// Quem mudou de faixa nos últimos N dias (fez 12, 18 ou 30 anos)
+// Quem mudou de faixa nos últimos N dias (fez 9, 12, 18 ou 30 anos)
 function mudaramDeFaixa(dias) {
   const h = hoje(), lista = [];
   for (const m of estado.membros) {
     if (m.situacao !== 'ativo' || !m.nascimento) continue;
     const n = idade(m);
-    if (![12, 18, 30].includes(n)) continue;
+    if (![9, 12, 18, 30].includes(n)) continue;
     const aniv = dataNoAno(m.nascimento, h.getFullYear());
     const passou = Math.round((h - aniv) / 86400000);
     if (passou >= 0 && passou < dias) lista.push({ m, n, de: faixaDaIdade(n - 1), para: faixaDaIdade(n), data: aniv });
@@ -1109,7 +1109,7 @@ async function salvarMembro(id) {
   if (!dados.lgpd_consentimento) erros.push('Marque a autorização da LGPD. Sem ela não podemos guardar os dados.');
   const menor = (idadeEm(dados.nascimento, hoje()) ?? 99) < 18;
   if (menor && !dados.pai_id && !dados.mae_id && !dados.responsavel_nome) erros.push('Menor de 18 anos: informe o pai, a mãe ou o responsável que autorizou o cadastro (LGPD).');
-  if (dados.categoria === 'crianca_jovem' && !dados.nascimento) erros.push('Preencha a data de nascimento para saber a faixa (Kids, Adolescentes ou Jovens).');
+  if (dados.categoria === 'crianca_jovem' && !dados.nascimento) erros.push('Preencha a data de nascimento para saber a faixa (Kids, Juniores, Adolescentes ou Jovens).');
   if (dados.telefone && !telefoneWa(dados.telefone)) erros.push('O WhatsApp precisa ter DDD + número (ex.: 41 99999-9999).');
   if (dados.responsavel_telefone && !telefoneWa(dados.responsavel_telefone)) erros.push('O WhatsApp do responsável precisa ter DDD + número.');
   if (dados.data_batismo && new Date(dados.data_batismo) > new Date()) erros.push('A data do batismo está no futuro.');
@@ -2092,11 +2092,11 @@ function renderKids() {
       <div class="acoes"><button class="btn btn-sec" id="kj-link-qr">Mostrar QR code</button><a class="btn btn-sec" href="cartaz-kids.html" target="_blank">Imprimir cartaz</a></div>
       <div id="kj-qr" class="oculto" style="text-align:center;margin-top:10px"></div>
     </div>
-    <h2>Kids, Adolescentes e Jovens</h2>
+    <h2>Kids, Juniores, Adolescentes e Jovens</h2>
     <div class="barra"><input id="kj-busca" placeholder="Buscar por nome" value="${esc(busca)}">
       <button class="btn btn-pri" id="kj-novo">+ Novo</button></div>
     <div class="barra"><select id="kj-filtro">
-      ${[['todas', 'Todas as faixas'], ['kids', '🧸 Kids'], ['adolescentes', '🎒 Adolescentes'], ['jovens', '🔥 Jovens'], ['batismo', `💧 ${IDADE_BATISMO}+ ainda não batizados (${aBatizar})`]]
+      ${[['todas', 'Todas as faixas'], ['kids', '🧸 Kids'], ['juniores', '⭐ Juniores'], ['adolescentes', '🎒 Adolescentes'], ['jovens', '🔥 Jovens'], ['batismo', `💧 ${IDADE_BATISMO}+ ainda não batizados (${aBatizar})`]]
         .map(([k, t]) => `<option value="${k}" ${k === filtro ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <button class="btn btn-sec" id="kj-copiar">Copiar lista</button></div>
     <p class="dica">📜 Certificados de apresentação e de batismo ficam no menu <a href="#" data-ir-aba="certificados">Certificados</a>.</p>
@@ -2768,7 +2768,7 @@ function renderPainel() {
       ${graficoBarras([
         ...Object.entries(FAIXAS).map(([k, f]) => ({ rot: `${f.emoji} ${f.nome}`, v: contaF(k) })),
         { rot: '👤 Adultos 30+', v: adultos }, { rot: '❔ Sem nascimento', v: semNasc }], ativos.length)}
-      <p class="dica">Todos os ${ativos.length} cadastros ativos. Kids 0 a 11, Adolescentes 12 a 17, Jovens 18 a 29 anos.</p>
+      <p class="dica">Todos os ${ativos.length} cadastros ativos. Kids 0 a 8, Juniores 9 a 11, Adolescentes 12 a 17, Jovens 18 a 29 anos.</p>
     </div>
 
     ${typeof htmlAjudas === 'function' ? htmlAjudas(ano) : ''}
