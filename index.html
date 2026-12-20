@@ -1381,7 +1381,7 @@ function sugerirMembro(ped) {
   return porNome.length === 1 ? porNome[0] : null;
 }
 function renderPedidos() {
-  const texto = `Paz do Senhor! 🙌❤️\n\nQue alegria ter você com a gente na Somos Um! Queremos conhecer você melhor e cuidar de perto, celebrando juntos os aniversários, as bodas e as datas especiais da sua vida. Você é muito importante para nós e para o Corpo de Cristo.\n\nFaça o seu cadastro na igreja, leva menos de 1 minuto: ${LINK_ATUALIZACAO}\n\nDeus abençoe! 🙏`;
+  const texto = `🙌 *Paz do Senhor!* ❤️\n\n✋ Que alegria ter você com a gente no *Ministério Cristão Somos Um*! 🤗\n\n🎂 Queremos conhecer você melhor e cuidar de perto, celebrando juntos os aniversários, as bodas 💍 e as datas especiais da sua vida. Você é muito importante para nós e para o Corpo de Cristo. 🙏\n\n📝 *Faça o seu cadastro na igreja* (leva menos de 1 minuto ⏱️):\n👉 ${LINK_ATUALIZACAO}\n\nDeus abençoe! 🕊️\n\n✋❤️ *Ministério Cristão Somos Um* – Resgatando Vidas\n📸 Instagram: @mcsomosum\n📅 Agenda da igreja: https://ministeriocristaosomosum.com.br/agenda`;
   const lista = estado.pedidos.map((p) => {
     if (p.tipo === 'kids') return cardPedidoKids(p);
     const sug = sugerirMembro(p);
