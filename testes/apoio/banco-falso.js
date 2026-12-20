@@ -21,10 +21,14 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const CHAVES = {
   config_mensagens: ['tipo'], usuarios_autorizados: ['email'], eventos_inscricao: ['codigo'], membros_documentos: ['membro_id'],
   atualizacoes_documentos: ['pedido_id'], resumo_destinatarios: ['email'], celula_membros: ['atividade_id', 'membro_id'],
-  resumos_enviados: ['dia'], celula_relatorios: ['id'], tesouraria_config: ['chave'],
+  resumos_enviados: ['dia'], celula_relatorios: ['id'], tesouraria_config: ['chave'], membros_dons: ['membro_id'],
 };
 // Valores padrão das colunas (iguais aos do banco real)
 const PADROES = {
+  conversa_horarios: () => ({ duracao_min: 30, local: '', com_quem: 'Pastor', membro_id: null, reservado_em: null, criado_por: '', criado_em: new Date().toISOString() }),
+  enquetes: () => ({ so_membros: true, mostrar_resultado: true, fim: null, ativo: true, criado_por: '', criado_em: new Date().toISOString() }),
+  ajudas: () => ({ membro_id: null, telefone: '', tipo: 'cesta', quantidade: 1, valor: null, forma_pagamento: null, descricao: '', entregue_em: hojeIso(), entregue_por: '', criado_em: new Date().toISOString() }),
+  cuidados: () => ({ tipo: 'conversa', nota: '', feito_em: hojeIso(), feito_por: '', criado_em: new Date().toISOString() }),
   mural: () => ({ tipo: 'aviso', texto: '', versiculos: '', topicos: [], imagem: '', link: '', membro_id: null, inicio: hojeIso(), fim: null, ativo: true, criado_por: '' }),
   membros: () => ({ telefone: '', email: '', estado_civil: 'solteiro', categoria: 'membro', situacao: 'ativo', batizado: false, foto: '', observacoes: '', token_link: uuid(), aceita_mensagens: true }),
   visitantes: () => ({ telefone: '', email: '', bairro: '', como_conheceu: '', convidado_por: '', primeira_vez: true, pedido_oracao: '', quer_contato_pastor: false, aceita_mensagens: true, lgpd_consentimento: false, primeira_visita: hojeIso(), ultima_visita: hojeIso(), visitas: 1, situacao: 'novo', responsavel: '', observacoes: '', origem: 'qrcode', membro_id: null, aceitou_jesus: null }),
@@ -111,6 +115,7 @@ class BancoFalso {
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
       case 'agenda': case 'mural': return aut || c.midia;
+      case 'enquete_votos': return false; // voto secreto: só pelas funções
       case 'atividades': return aut || (op === 'select' && linha.tipo === 'celula' && !!linha.lider_email && linha.lider_email.toLowerCase() === c.email);
       case 'presencas': case 'celula_membros': case 'celula_relatorios': return aut || c.lider(linha.atividade_id);
       case 'usuarios_autorizados':
@@ -119,6 +124,11 @@ class BancoFalso {
         return c.admin;
       default: return aut; // demais tabelas: só quem tem acesso liberado (e não é mídia)
     }
+  }
+
+  eqConta(e) {
+    const vs = this.t.enquete_votos.filter((v) => v.enquete_id === e.id);
+    return { total: vs.length, votos: e.opcoes.map((_, i) => vs.filter((v) => v.opcao === i).length) };
   }
 
   // Igual à função minha_entrar_achar do banco real (limite de 5 erros por número em 1 hora)
@@ -401,6 +411,87 @@ class BancoFalso {
         if (m && (!m.minha_visto_em || Date.now() - Date.parse(m.minha_visto_em) > 36e5)) m.minha_visto_em = agoraIso();
         return null;
       }
+      case 'retrospectiva_igreja': { // números simplificados (o banco real conta escalas, presença etc.)
+        if (!(c.autorizado && !c.midia)) return null;
+        const ano = String(a.p_ano), noAno = (d) => String(d || '').startsWith(ano);
+        const insc = (this.t.inscricoes_evento || []).filter((i) => noAno(i.criado_em));
+        return { ano: a.p_ano, cultos_escala: 0, servicos: 0, servidores: 0, ...(this.retro || {}),
+          presencas: this.t.presencas.filter((p) => noAno(p.data)).length, pessoas_presentes: new Set(this.t.presencas.filter((p) => noAno(p.data)).map((p) => p.membro_id || p.nome_informado)).size,
+          encontros: new Set(this.t.presencas.filter((p) => noAno(p.data)).map((p) => p.atividade_id + p.data)).size,
+          apresentacoes: (this.t.certificados || []).filter((x) => x.tipo === 'apresentacao' && noAno(x.data)).length,
+          eventos: new Set(insc.map((i) => i.evento)).size, inscritos: insc.reduce((t, i) => t + 1 + (i.acompanhantes || []).length, 0),
+          oracoes: 0, oracoes_respondidas: 0, capitulos: this.t.leitura_marcas.filter((l) => noAno(l.lido_em)).length, leitores: 0, testemunhos: 0 };
+      }
+      case 'enquete_resultados': {
+        if (!(c.autorizado && !c.midia)) return null;
+        return Object.fromEntries(this.t.enquetes.map((e) => [e.id, this.eqConta(e)]));
+      }
+      case 'minha_enquetes': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const pode = (e) => !e.so_membros || ['membro', 'obreiro', 'lider', 'pastor'].includes(m.categoria);
+        return this.t.enquetes.filter((e) => e.ativo && (!e.fim || e.fim >= hoje) && pode(e)).map((e) => {
+          const v = this.t.enquete_votos.find((x) => x.enquete_id === e.id && x.membro_id === m.id);
+          return { id: e.id, pergunta: e.pergunta, opcoes: e.opcoes, fim: e.fim, meu_voto: v ? v.opcao : null, resultado: e.mostrar_resultado && v ? this.eqConta(e) : null };
+        });
+      }
+      case 'minha_votar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return { erro: 'link' };
+        const e = this.t.enquetes.find((x) => x.id === a.p_enquete && x.ativo && (!x.fim || x.fim >= hoje));
+        if (!e) return { erro: 'encerrada' };
+        if (e.so_membros && !['membro', 'obreiro', 'lider', 'pastor'].includes(m.categoria)) return { erro: 'so_membros' };
+        if (!(a.p_opcao >= 0 && a.p_opcao < e.opcoes.length)) return { erro: 'opcao' };
+        const v = this.t.enquete_votos.find((x) => x.enquete_id === e.id && x.membro_id === m.id);
+        if (v) v.opcao = a.p_opcao; else this.t.enquete_votos.push({ enquete_id: e.id, membro_id: m.id, opcao: a.p_opcao });
+        return { ok: true, resultado: e.mostrar_resultado ? this.eqConta(e) : null };
+      }
+      case 'minha_horarios': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const agora = Date.now(), fut = this.t.conversa_horarios.filter((h) => new Date(h.inicio) > agora).sort((x, y) => (x.inicio < y.inicio ? -1 : 1));
+        const pub = (h) => ({ id: h.id, inicio: h.inicio, local: h.local, com_quem: h.com_quem });
+        const meu = fut.find((h) => h.membro_id === m.id);
+        return { meu: meu ? pub(meu) : null, livres: fut.filter((h) => !h.membro_id && new Date(h.inicio) > agora + 3600e3).map(pub) };
+      }
+      case 'minha_reservar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return { erro: 'link' };
+        if (this.t.conversa_horarios.some((h) => h.membro_id === m.id && new Date(h.inicio) > Date.now())) return { erro: 'ja_tem' };
+        const h = this.t.conversa_horarios.find((x) => x.id === a.p_horario && !x.membro_id && new Date(x.inicio) > Date.now() + 3600e3);
+        if (!h) return { erro: 'ocupado' };
+        Object.assign(h, { membro_id: m.id, reservado_em: agoraIso() });
+        this.t.minha_recados.push({ id: uuid(), membro_id: m.id, tipo: 'conversa', texto: 'Marcou conversa com ' + h.com_quem, criado_em: agoraIso(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
+        return { ok: true };
+      }
+      case 'minha_desmarcar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        const h = m && this.t.conversa_horarios.find((x) => x.membro_id === m.id && new Date(x.inicio) > Date.now());
+        if (!h) return { erro: 'nada' };
+        Object.assign(h, { membro_id: null, reservado_em: null });
+        return { ok: true };
+      }
+      case 'minha_dons': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        if (a.p_dons != null) {
+          const dons = [...new Set(a.p_dons.slice(0, 40).map((d) => String(d).trim().slice(0, 40)).filter(Boolean))];
+          const atual = this.t.membros_dons.find((x) => x.membro_id === m.id);
+          const reg = { membro_id: m.id, dons, outro: String(a.p_outro || '').trim().slice(0, 200), atualizado_em: agoraIso() };
+          if (atual) Object.assign(atual, reg); else this.t.membros_dons.push(reg);
+        }
+        const r = this.t.membros_dons.find((x) => x.membro_id === m.id);
+        return { dons: r?.dons || [], outro: r?.outro || '', atualizado_em: r?.atualizado_em || null };
+      }
+      case 'minha_retrospectiva': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const ano = String(a.p_ano), noAno = (d) => String(d || '').startsWith(ano);
+        return { ano: a.p_ano, nome: m.nome.trim().split(' ')[0], servicos: 0, funcoes: [], ...((this.retroPessoa || {})[m.id] || {}),
+          presencas: this.t.presencas.filter((p) => p.membro_id === m.id && noAno(p.data)).length,
+          capitulos: this.t.leitura_marcas.filter((l) => l.membro_id === m.id && noAno(l.lido_em)).length,
+          eventos: 0, batismo: noAno(m.data_batismo), aceitou: noAno(m.aceitou_jesus), testemunhos: 0 };
+      }
       case 'adesao_sinais': {
         if (!(c.autorizado && !c.midia)) return [];
         return [...new Set((this.t.push_inscricoes || []).map((i) => i.membro_id))].map((membro_id) => ({ membro_id, avisos: true }));
@@ -642,7 +733,7 @@ class BancoFalso {
       } else if (servico === 'functions' && resto[0] === 'entrar-codigo') r = { status: 200, corpo: this.entrarCodigo(corpo || {}) };
       else if (servico === 'functions') r = { status: 200, corpo: { ok: true, enviados: (this.t.push_inscricoes || []).length } };
       else r = { status: 404, corpo: { message: 'não simulado' } };
-      const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Range', 'Content-Type': 'application/json' };
       if (r.total != null) headers['Content-Range'] = `0-${Math.max(0, r.total - 1)}/${r.total}`;
       return route.fulfill({ status: r.status, headers, body: r.corpo == null ? '' : JSON.stringify(r.corpo) });
     } catch (e) {

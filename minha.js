@@ -66,23 +66,8 @@ const mnTextoFalta = (e) => { const dt = agDia(e.data); return `${FUNCOES[e.func
 function mnCalendario(e) {
   const min = cultoHoraMin(e.hora) ?? 19 * 60;
   const ini = agDia(e.data); ini.setMinutes(min - 30); // chegar 30 minutos antes
-  const fim = new Date(ini.getTime() + 150 * 60000);
-  const p = (n) => String(n).padStart(2, '0');
-  const local = (t) => `${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}T${p(t.getHours())}${p(t.getMinutes())}00`;
-  const titulo = `Servir: ${FUNCOES[e.funcao] || e.funcao} (${e.culto || 'Culto'})`;
-  const detalhes = 'Escala da Diaconia · Ministério Cristão Somos Um. Chegar 30 minutos antes.';
-  if (/iPhone|iPad|Macintosh/.test(navigator.userAgent)) {
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Somos Um//Minha Somos Um//PT', 'BEGIN:VEVENT', `UID:${e.data}-${e.funcao}@ministeriocristaosomosum.com.br`,
-      `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;TZID=America/Sao_Paulo:${local(ini)}`, `DTEND;TZID=America/Sao_Paulo:${local(fim)}`,
-      `SUMMARY:${titulo}`, `DESCRIPTION:${detalhes}`, 'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', `DESCRIPTION:${titulo}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
-    a.download = `escala-${e.data}.ics`;
-    document.body.appendChild(a); a.click(); a.remove();
-  } else {
-    window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(titulo) + '&dates=' + local(ini) + '/' + local(fim)
-      + '&ctz=America/Sao_Paulo&details=' + encodeURIComponent(detalhes), '_blank', 'noopener');
-  }
+  abrirCalendario({ titulo: `Servir: ${FUNCOES[e.funcao] || e.funcao} (${e.culto || 'Culto'})`, ini, minutos: 150, uid: `${e.data}-${e.funcao}`,
+    detalhes: 'Escala da Diaconia. Chegar 30 minutos antes.', lembrarMin: 180 });
 }
 
 // ---------- 3. Minhas inscrições ----------

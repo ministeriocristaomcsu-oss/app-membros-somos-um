@@ -687,6 +687,18 @@ test.describe('Agenda pública, Pix e cartazes', () => {
     await expect(page.locator('body')).toContainText('Retiro Teste');
     await expect(page.locator('body')).not.toContainText('Reunião interna');
   });
+  test('📅 põe o evento na agenda do celular (Google Agenda no Android, .ics no iPhone)', async ({ page }) => {
+    await page.addInitScript(() => { window.__abriu = []; window.open = (u) => { window.__abriu.push(u); return null; }; });
+    await page.goto('/agenda.html');
+    const ev = page.locator('.ev', { hasText: 'Retiro Teste' }).first();
+    await ev.locator('[data-ag-cal]').click();
+    const url = await page.evaluate(() => window.__abriu[0]);
+    expect(url).toContain('calendar.google.com');
+    expect(decodeURIComponent(url)).toContain('Retiro Teste');
+    expect(url).toContain('ctz=America/Sao_Paulo');
+    const ics = await page.evaluate(() => { Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' }); return abrirCalendario({ titulo: 'Culto, Ceia; teste', ini: new Date(2026, 11, 27, 18, 0), minutos: 90, local: 'Igreja' }); });
+    expect(ics).toBe('ics');
+  });
   test('página do Pix mostra a chave e copia o código', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/pix.html');
@@ -699,4 +711,73 @@ test.describe('Agenda pública, Pix e cartazes', () => {
       await expect(page.locator('body')).not.toBeEmpty();
     });
   }
+});
+
+test.describe('Banco de dons (20/12)', () => {
+  test('membro marca os dons e eles ficam guardados @celular', async ({ page, banco }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.locator('.dn-chip', { hasText: 'Tocar instrumento' }).click();
+    await page.locator('.dn-chip', { hasText: 'Elétrica' }).click();
+    await page.fill('#dn-outro', 'libras');
+    await page.click('#dn-salvar');
+    await expect.poll(() => banco.t.membros_dons.length).toBe(1);
+    expect(banco.t.membros_dons[0]).toMatchObject({ membro_id: ID.joao, dons: ['Tocar instrumento', 'Elétrica'], outro: 'libras' });
+    await page.reload();
+    await expect(page.locator('.dn-chip.on')).toHaveCount(2);
+  });
+});
+
+test.describe('Enquetes na Minha Somos Um (20/12)', () => {
+  test('membro vota uma vez, vê o resultado e pode trocar o voto @celular', async ({ page, banco }) => {
+    banco.t.enquetes.push({ id: crypto.randomUUID(), pergunta: 'Retiro em março ou abril?', opcoes: ['Março', 'Abril'], so_membros: true, mostrar_resultado: true, fim: null, ativo: true, criado_em: new Date().toISOString() });
+    banco.t.enquetes.push({ id: crypto.randomUUID(), pergunta: 'Encerrada', opcoes: ['A', 'B'], so_membros: false, mostrar_resultado: true, fim: diasAtras(1), ativo: true, criado_em: new Date().toISOString() });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#enquetes .eq-card')).toHaveCount(1);
+    await page.locator('[data-eq-votar]', { hasText: 'Abril' }).click();
+    await expect(page.locator('#enquetes')).toContainText('1 voto');
+    expect(banco.t.enquete_votos).toMatchObject([{ membro_id: ID.joao, opcao: 1 }]);
+    await page.click('[data-eq-trocar]');
+    await page.locator('[data-eq-votar]', { hasText: 'Março' }).click();
+    await expect(page.locator('#enquetes')).toContainText('✓ Março');
+    expect(banco.t.enquete_votos).toHaveLength(1);
+    expect(banco.t.enquete_votos[0].opcao).toBe(0);
+  });
+});
+
+test.describe('Conversa com o pastor na Minha (20/12)', () => {
+  test('membro escolhe um horário, vira recado e pode desmarcar @celular', async ({ page, banco }) => {
+    page.on('dialog', (d) => d.accept());
+    const em = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+    banco.t.conversa_horarios.push({ id: crypto.randomUUID(), inicio: em(26), duracao_min: 30, local: 'Sala pastoral', com_quem: 'Pastor', membro_id: null });
+    banco.t.conversa_horarios.push({ id: crypto.randomUUID(), inicio: em(27), duracao_min: 30, local: 'Sala pastoral', com_quem: 'Pastor', membro_id: ID.maria });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('[data-cv-marcar]')).toHaveCount(1);
+    await page.locator('[data-cv-marcar]').click();
+    await expect(page.locator('#conversa')).toContainText('Conversa marcada');
+    expect(banco.t.conversa_horarios[0].membro_id).toBe(ID.joao);
+    expect(banco.t.minha_recados.some((r) => r.membro_id === ID.joao && r.tipo === 'conversa')).toBe(true);
+    await page.click('#cv-desmarcar');
+    await expect(page.locator('[data-cv-marcar]')).toHaveCount(1);
+    expect(banco.t.conversa_horarios[0].membro_id).toBe(null);
+  });
+});
+
+test.describe('Seu ano na Somos Um (20/12)', () => {
+  test('em dezembro mostra o que a pessoa viveu no ano e compartilha @celular', async ({ page, banco }) => {
+    await page.clock.setFixedTime(new Date('2026-12-20T10:00:00'));
+    banco.retroPessoa = { [ID.joao]: { servicos: 4, funcoes: ['recepcao', 'oferta'] } };
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#retro')).toContainText('Seu 2026 na Somos Um');
+    await expect(page.locator('#retro')).toContainText('serviu 4 vezes');
+    await expect(page.locator('#retro')).toContainText('Recepção');
+    await expect(page.locator('#retro a.vs-zap')).toHaveAttribute('href', /wa\.me/);
+  });
+  test('fora de dezembro/janeiro o bloco não aparece', async ({ page, banco }) => {
+    await page.clock.setFixedTime(new Date('2027-03-10T10:00:00'));
+    banco.retroPessoa = { [ID.joao]: { servicos: 4, funcoes: ['recepcao'] } };
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#versiculo')).toContainText('Versículo');
+    await expect(page.locator('#retro')).toBeEmpty();
+  });
 });

@@ -634,3 +634,157 @@ test.describe('Página do líder de célula', () => {
     expect(banco.t.celula_relatorios[0]).toMatchObject({ atividade_id: ID.celula, visitantes: 2, decisoes: 1 });
   });
 });
+
+test.describe('Retrospectiva do ano (20/12)', () => {
+  test('Painel abre os slides, navega e baixa a imagem; slide com zero não aparece', async ({ page, banco, entrarComo }) => {
+    banco.retro = { cultos_escala: 26, servicos: 249, servidores: 54 };
+    await abrirApp(page, entrarComo);
+    await aba(page, 'painel');
+    const ano = new Date().getFullYear();
+    await page.click(`[data-rt-abrir="${ano}"]`);
+    await expect(page.locator('#rt-slide canvas')).toBeVisible();
+    const slides = await page.evaluate(() => rt.slides.map((s) => (s.capa ? 'capa' : s.fim ? 'fim' : s.rot)));
+    expect(slides[0]).toBe('capa');
+    expect(slides.at(-1)).toBe('fim');
+    expect(slides).toContain('vezes que alguém serviu');
+    expect(slides).not.toContain('pedidos de oração'); // zero: não aparece
+    await page.click('#rt-prox');
+    await expect(page.locator('#rt-slide')).toHaveAttribute('data-n', '2');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#rt-slide')).toHaveAttribute('data-n', '1');
+    const baixou = page.waitForEvent('download');
+    await page.click('#rt-baixar');
+    expect((await baixou).suggestedFilename()).toBe(`retrospectiva-${ano}-01.png`);
+    await page.click('#rt-fechar');
+    await expect(page.locator('#rt-tela')).toHaveCount(0);
+  });
+});
+
+test.describe('Cuidado pastoral e linha do tempo (20/12)', () => {
+  test('ficha mostra a linha do tempo e registra um cuidado sem pedir "sair sem salvar"', async ({ page, banco, entrarComo }) => {
+    banco.t.membros.find((m) => m.id === ID.joao).data_batismo = '2026-03-15';
+    banco.t.ausencias_contatos = [{ id: crypto.randomUUID(), membro_id: ID.joao, feito_em: '2026-10-01T12:00:00Z', canal: 'whatsapp', feito_por: 'secretaria@teste.invalid', nota: '' }];
+    await abrirApp(page, entrarComo);
+    await page.evaluate((id) => abrirForm(id), ID.joao);
+    await page.click('[data-cd-abrir]');
+    await expect(page.locator('#cd-lista')).toContainText('Batismo nas águas');
+    await expect(page.locator('#cd-lista')).toContainText('Sentimos falta');
+    await page.click('[data-cd-novo]');
+    await page.selectOption('#cd-tipo', 'visita');
+    await page.fill('#cd-nota', 'Família bem, pediu oração pelo emprego');
+    await page.click('#cd-salvar');
+    await expect(page.locator('#toast')).toContainText('Cuidado registrado');
+    expect(banco.t.cuidados[0]).toMatchObject({ membro_id: ID.joao, tipo: 'visita', nota: 'Família bem, pediu oração pelo emprego' });
+    await expect(page.locator('#cd-lista')).toContainText('Cuidado: Visita');
+    await expect(page.locator('#cd-lista')).toContainText('pediu oração pelo emprego');
+    let perguntou = false;
+    page.on('dialog', (d) => { perguntou = true; d.accept(); });
+    await page.click('.barra-voltar [data-voltar]');
+    expect(perguntou).toBe(false);
+  });
+});
+
+test.describe('Central de pendências na aba Hoje (20/12)', () => {
+  test('mostra só o que tem pendência e leva para o lugar certo', async ({ page, banco, entrarComo }) => {
+    banco.t.pedidos_oracao.push({ id: crypto.randomUUID(), criado_em: new Date().toISOString(), nome: 'Ana', telefone: '41999990000', pedido: 'Saúde', sigilo: false, quer_contato: false, situacao: 'novo', observacoes: '', atualizado_em: new Date().toISOString() });
+    await abrirApp(page, entrarComo);
+    const central = page.locator('#pd-central');
+    const novos = banco.t.pedidos_oracao.filter((p) => p.situacao === 'novo').length;
+    await expect(central).toContainText(`${novos} pedidos de oração novos`);
+    await expect(central).not.toContainText('comprovantes');
+    await central.locator('[data-pd-ir="aba:oracao"]').click();
+    await expect(page.locator('#aba-oracao')).toBeVisible();
+  });
+});
+
+test.describe('Banco de dons na aba Membros (20/12)', () => {
+  test('secretaria filtra por dom e vê quem tem', async ({ page, banco, entrarComo }) => {
+    banco.t.membros_dons.push({ membro_id: ID.joao, dons: ['Tocar instrumento', 'Elétrica'], outro: '', atualizado_em: new Date().toISOString() });
+    banco.t.membros_dons.push({ membro_id: ID.maria, dons: ['Cozinhar'], outro: 'libras', atualizado_em: new Date().toISOString() });
+    await abrirApp(page, entrarComo);
+    await aba(page, 'membros');
+    await page.selectOption('#mb-filtro', 'dons');
+    await expect(page.locator('#aba-membros')).toContainText('2 pessoas já marcaram');
+    await page.locator('[data-dn-filtro="Elétrica"]').click();
+    await expect(page.locator('#aba-membros .card.linha')).toHaveCount(1);
+    await expect(page.locator('#aba-membros .card.linha')).toContainText('João');
+    await page.locator('[data-dn-filtro="__outro"]').click();
+    await expect(page.locator('#aba-membros .card.linha')).toContainText('libras');
+  });
+});
+
+test.describe('Rede de ajuda no Painel (20/12)', () => {
+  test('registra cesta ligada ao cadastro e ajuda em dinheiro exige forma de pagamento', async ({ page, banco, entrarComo }) => {
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await aba(page, 'painel');
+    await page.click('#aj-novo');
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    await page.fill('#aj-nome', joao.nome);
+    await expect(page.locator('#aj-achou')).toContainText('Ligado ao cadastro');
+    await page.fill('#aj-qtd', '2');
+    await page.click('#aj-salvar');
+    await expect(page.locator('#toast')).toContainText('Ajuda registrada');
+    expect(banco.t.ajudas[0]).toMatchObject({ membro_id: ID.joao, tipo: 'cesta', quantidade: 2, telefone: joao.telefone });
+    await page.click('#aj-novo');
+    await page.fill('#aj-nome', 'Família Vizinha');
+    await page.fill('#aj-tel', '41 98888-7777');
+    await page.selectOption('#aj-tipo', 'dinheiro');
+    await page.fill('#aj-valor', '50');
+    await page.click('#aj-salvar');
+    await expect(page.locator('#toast')).toContainText('forma de pagamento');
+    await page.selectOption('#aj-forma', 'pix');
+    await page.click('#aj-salvar');
+    await expect.poll(() => banco.t.ajudas.length).toBe(2);
+    expect(banco.t.ajudas[1]).toMatchObject({ membro_id: null, nome: 'Família Vizinha', tipo: 'dinheiro', valor: 50, forma_pagamento: 'pix' });
+    await expect(page.locator('#aba-painel')).toContainText('cestas este mês');
+    await expect(page.locator('#aba-painel')).toContainText('não é da igreja');
+    await page.evaluate((id) => abrirForm(id), ID.joao);
+    await page.click('[data-cd-abrir]');
+    await expect(page.locator('#cd-lista')).toContainText('Recebeu ajuda: Cesta básica (2)');
+  });
+});
+
+test.describe('Enquetes no Painel (20/12)', () => {
+  test('secretaria cria, vê só a contagem e encerra', async ({ page, banco, entrarComo }) => {
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo);
+    await aba(page, 'painel');
+    await page.click('#eq-novo');
+    await page.fill('#eq-perg', 'Melhor horário do culto de quarta?');
+    await page.fill('#eq-ops', '19h30');
+    await page.click('#eq-salvar');
+    await expect(page.locator('#toast')).toContainText('2 a 8 opções');
+    await page.fill('#eq-ops', '19h30\n20h\n\n20h');
+    await page.click('#eq-salvar');
+    await expect(page.locator('#toast')).toContainText('Enquete publicada');
+    expect(banco.t.enquetes[0]).toMatchObject({ pergunta: 'Melhor horário do culto de quarta?', opcoes: ['19h30', '20h'], so_membros: true });
+    banco.t.enquete_votos.push({ enquete_id: banco.t.enquetes[0].id, membro_id: ID.joao, opcao: 1 });
+    expect(await page.evaluate(async () => (await sb.from('enquete_votos').select('*')).data)).toEqual([]); // voto secreto
+    await page.evaluate(() => eqCarregar());
+    await expect(page.locator('#aba-painel')).toContainText('1 voto');
+    await page.click('[data-eq-encerrar]');
+    await expect(page.locator('#aba-painel')).toContainText('Encerrada');
+  });
+});
+
+test.describe('Conversa com o pastor na Agenda (20/12)', () => {
+  test('secretaria abre horários e vê quem marcou', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'agenda');
+    await page.click('#cv-novo');
+    await page.fill('#cv-horas', '14h, 25h');
+    await page.click('#cv-salvar');
+    await expect(page.locator('#toast')).toContainText('não entendi');
+    await page.fill('#cv-horas', '14h, 14h30 15h');
+    await page.fill('#cv-local', 'Sala pastoral');
+    await page.click('#cv-salvar');
+    await expect(page.locator('#toast')).toContainText('3 horários abertos');
+    expect(banco.t.conversa_horarios).toHaveLength(3);
+    banco.t.conversa_horarios[1].membro_id = ID.joao;
+    await page.evaluate(() => cvCarregar());
+    await expect(page.locator('#cv-lista')).toContainText('João');
+    await expect(page.locator('#cv-lista')).toContainText('livre');
+    await expect(page.locator('#cv-lista .btn-wa')).toHaveCount(1);
+  });
+});
