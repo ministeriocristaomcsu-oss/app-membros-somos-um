@@ -1,5 +1,5 @@
 // Avisos no celular (Web Push, grátis). Duas formas de chamar:
-// 1) {"modo":"diario"} pelo pg_cron às 8h: feliz aniversário, "amanhã você serve" e "hoje tem culto/evento".
+// 1) {"modo":"diario"} pelo pg_cron às 8h: versículo do dia, feliz aniversário, "amanhã você serve" e "hoje tem culto/evento".
 //    Cada aviso sai uma vez por pessoa por dia (tabela push_enviados_dia), então chamar de novo não repete.
 // 2) {"aviso_id":"..."} pelo app, com o login de um administrador: manda o aviso da tabela push_avisos para todos.
 // Segredo necessário (Supabase → Edge Functions → Secrets): VAPID_PRIVATE_JWK (chave privada em JSON).
@@ -35,6 +35,22 @@ async function enviar(sb: SupabaseClient, chave: JsonWebKey, i: Inscricao, a: Av
   } catch (e) { console.error("push", e); return false; }
 }
 
+// Versículo para o aviso da manhã: o "Versículo da semana" da igreja só no 1º dia dele;
+// sem versículo da semana, o versículo do dia do site (mesmo da Minha Somos Um). Nos outros dias da semana, nada.
+const SITE = "https://ministeriocristaosomosum.com.br";
+const curto = (t: string, n = 220) => (t.length > n ? t.slice(0, t.lastIndexOf(" ", n - 1)).replace(/[,;:]$/, "") + "…" : t);
+async function versiculoDoDia(sb: SupabaseClient, hoje: string): Promise<{ titulo: string; corpo: string } | null> {
+  const { data: mural } = await sb.rpc("mural_publico");
+  const semana = (Array.isArray(mural) ? mural : []).find((x: { tipo: string }) => x.tipo === "versiculo");
+  if (semana) return semana.inicio === hoje ? { titulo: "📖 Versículo da semana", corpo: `${curto(semana.texto)} (${semana.titulo})` } : null;
+  try {
+    const r = await fetch(`${SITE}/api/versiculo`, { signal: AbortSignal.timeout(8000) });
+    const v = r.ok ? await r.json() : null;
+    if (v?.texto && v?.referencia) return { titulo: "📖 Versículo do dia", corpo: `${curto(v.texto)} (${v.referencia})` };
+  } catch (e) { console.error("versiculo", e); }
+  return null;
+}
+
 async function diario(sb: SupabaseClient, chave: JsonWebKey) {
   const hoje = diaSP(0), amanha = diaSP(1), ddmm = `${hoje.slice(8, 10)}/${hoje.slice(5, 7)}`;
   const { data: insc } = await sb.from("push_inscricoes").select("endpoint, membro_id, p256dh, auth");
@@ -53,6 +69,7 @@ async function diario(sb: SupabaseClient, chave: JsonWebKey) {
     if (ehHoje && !hojeItens.some((x) => hora(x.hora) === hora(it.hora))) hojeItens.push({ titulo: it.titulo, hora: it.hora });
   }
   hojeItens.sort((a, b) => String(a.hora).localeCompare(String(b.hora)));
+  const vers = await versiculoDoDia(sb, hoje);
 
   let enviados = 0;
   for (const m of membros || []) {
@@ -61,6 +78,7 @@ async function diario(sb: SupabaseClient, chave: JsonWebKey) {
     const primeiro = String(d.nome).split(" ")[0];
     const link = `/minha.html?p=${m.token_link}`;
     const avisos: (Aviso & { chave: string })[] = [];
+    if (vers) avisos.push({ chave: "versiculo", titulo: vers.titulo, corpo: vers.corpo, link });
     if (d.aniversario === ddmm) avisos.push({ chave: "aniver", titulo: `🎉 Feliz aniversário, ${primeiro}!`, corpo: "Toda a família Somos Um celebra a sua vida hoje. Deus te abençoe!", link });
     const serve = (d.escalas || []).filter((e: { data: string }) => e.data === amanha);
     if (serve.length) {
