@@ -705,10 +705,14 @@ test.describe('Banco de dons na aba Membros (20/12)', () => {
     await aba(page, 'membros');
     await page.selectOption('#mb-filtro', 'dons');
     await expect(page.locator('#aba-membros')).toContainText('2 pessoas já marcaram');
-    await page.locator('[data-dn-filtro="Elétrica"]').click();
+    const grafico = page.locator('#dn-grafico');
+    await expect(grafico.locator('.dn-barra')).toHaveCount(4);
+    await expect(grafico).toContainText('Ninguém marcou ainda');
+    await grafico.locator('[data-dn-filtro="Elétrica"]').click();
+    await expect(grafico.locator('.dn-explode')).toContainText('João');
     await expect(page.locator('#aba-membros .card.linha')).toHaveCount(1);
     await expect(page.locator('#aba-membros .card.linha')).toContainText('João');
-    await page.locator('[data-dn-filtro="__outro"]').click();
+    await grafico.locator('[data-dn-filtro="__outro"]').click();
     await expect(page.locator('#aba-membros .card.linha')).toContainText('libras');
   });
 });
