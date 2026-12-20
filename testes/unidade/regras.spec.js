@@ -156,3 +156,25 @@ test.describe('Tesouraria', () => {
     expect(r).toEqual(['2', '1', null]);
   });
 });
+
+test.describe('Versículo do dia: reserva de 366 (um por dia do calendário)', () => {
+  test('lista completa, sem repetir, com referência', async ({ page }) => {
+    await page.addScriptTag({ url: '/versiculo.js' });
+    const r = await roda(page, () => ({
+      n: VERSICULOS_RESERVA.length,
+      unicos: new Set(VERSICULOS_RESERVA.map((v) => v[1])).size,
+      ruins: VERSICULOS_RESERVA.filter(([t, ref]) => !t || t.length > 450 || !/^[1-3]? ?\S+ \d+:\d+(-\d+)?$/.test(ref)).map((v) => v[1]),
+      natal: VERSICULOS_RESERVA[359][1], anoNovo: VERSICULOS_RESERVA[0][1],
+    }));
+    expect(r).toEqual({ n: 366, unicos: 366, ruins: [], natal: 'Lucas 2:10-11', anoNovo: 'Lamentações 3:22-23' });
+  });
+  for (const [dia, ref] of [['2026-12-25T12:00:00', 'Lucas 2:10-11'], ['2027-01-01T08:00:00', 'Lamentações 3:22-23'], ['2028-02-29T08:00:00', 'Deuteronômio 6:6-7'], ['2027-03-01T08:00:00', 'Isaías 53:5']]) {
+    test(`sem internet, ${dia.slice(0, 10)} mostra ${ref}`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date(dia));
+      await page.route('**/api/versiculo', (rota) => rota.fulfill({ status: 502, body: '{}' }));
+      await page.evaluate(() => { localStorage.removeItem('versiculo_dia'); const d = document.createElement('div'); d.id = 'versiculo'; document.body.prepend(d); });
+      await page.addScriptTag({ url: '/versiculo.js' });
+      await expect(page.locator('#versiculo')).toContainText(ref);
+    });
+  }
+});
