@@ -497,6 +497,34 @@ test.describe('Mural, testemunho e check-in Kids (19/12)', () => {
   });
 });
 
+test.describe('Aba Células (20/12)', () => {
+  test('lista as células com líder e pessoas, coloca alguém e volta para a aba @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    if (await page.locator('#btn-mais').isVisible()) { await page.click('#btn-mais'); await page.click('#menu-mais [data-aba=celulas]'); }
+    else await page.click('nav [data-aba=celulas]');
+    const el = page.locator('#aba-celulas');
+    await expect(el).toContainText('Célula Teste');
+    await expect(el).toContainText('Outra Célula Teste');
+    await expect(el).toContainText('Líder: Líder Teste');
+    await expect(el).toContainText(/2\s*pessoas em células/);
+    await el.locator(`[data-cl-editar="${ID.celula}"]`).click();
+    await expect(page.locator('#aba-atividade')).toContainText('Pessoas da célula (1)');
+    await page.selectOption('#cel-add', ID.joao);
+    await expect.poll(() => banco.t.celula_membros.some((x) => x.atividade_id === ID.celula && x.membro_id === ID.joao)).toBe(true);
+    await expect(page.locator('#aba-atividade')).toContainText('Pessoas da célula (2)');
+    await page.locator('#aba-atividade .barra-voltar [data-voltar]').first().click();
+    await expect(el).toBeVisible();
+    await expect(el).toContainText(/3\s*pessoas em células/);
+  });
+  test('Fazer chamada abre a Presença já na célula', async ({ page, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'celulas');
+    await page.locator(`[data-cl-chamada="${ID.celula}"]`).click();
+    await expect(page.locator('#aba-presenca')).toBeVisible();
+    await expect(page.locator('#pr-ativ')).toHaveValue(ID.celula);
+  });
+});
+
 test.describe('Presença e Kids', () => {
   test('chamada manual marca presença', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo);
