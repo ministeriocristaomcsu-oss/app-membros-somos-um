@@ -300,6 +300,7 @@
     <button data-aba="kids"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="5"/><path d="M10 7.5h.01M14 7.5h.01M10 10.2a2.6 2.6 0 0 0 4 0M7 21c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5"/></svg><span>Kids e Jovens</span></button>
     <button data-aba="visitantes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5M19 7v6M16 10h6"/></svg><span>Visitantes</span> <span id="badge-visitantes" class="tag oculto"></span></button>
     <button data-aba="presenca"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 2.5v3M15 2.5v3M8.5 13l2.5 2.5 4.5-5"/></svg><span>Presença</span> <span id="badge-presenca" class="tag oculto"></span></button>
+    <button data-aba="celulas" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 9.5V20h14V9.5"/><circle cx="9.5" cy="13" r="1.6"/><circle cx="14.5" cy="13" r="1.6"/><path d="M7 19c.4-2 1.3-3 2.5-3s2.1 1 2.5 3M12 19c.4-2 1.3-3 2.5-3s2.1 1 2.5 3"/></svg><span>Células</span></button>
     <button data-aba="painel" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Painel</span></button>
     <button data-aba="jornada" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 16.5 10.5 12.5M13.5 9.5l4-3"/></svg><span>Jornada</span></button>
     <button data-aba="oracao" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M12 10.5v5M9.5 13h5"/></svg><span>Oração</span> <span id="badge-oracao" class="tag oculto"></span></button>
@@ -313,10 +314,11 @@
     <button id="btn-mais"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Mais</span> <span id="badge-mais" class="tag oculto"></span></button>
   </nav>
   <div id="menu-mais" class="oculto"><div class="folha">
+    <button data-aba="celulas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 9.5V20h14V9.5"/><circle cx="9.5" cy="13" r="1.6"/><circle cx="14.5" cy="13" r="1.6"/><path d="M7 19c.4-2 1.3-3 2.5-3s2.1 1 2.5 3M12 19c.4-2 1.3-3 2.5-3s2.1 1 2.5 3"/></svg><span>Células da igreja</span></button>
     <button data-aba="proximos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Próximos aniversários</span></button>
     <button data-aba="jornada"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 16.5 10.5 12.5M13.5 9.5l4-3"/></svg><span>Jornada do membro (discipulado)</span></button>
     <button data-aba="oracao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M12 10.5v5M9.5 13h5"/></svg><span>Pedidos de oração</span> <span id="badge-oracao2" class="tag oculto"></span></button>
-    <button data-aba="inscricoes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9zM8.5 11h7M8.5 15h4"/></svg><span>Inscrições e confirmações de presença (jantar, células)</span></button>
+    <button data-aba="inscricoes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9zM8.5 11h7M8.5 15h4"/></svg><span>Inscrições e confirmações de presença (eventos)</span></button>
     <button data-aba="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg><span>Pedidos de atualização</span> <span id="badge-pedidos2" class="tag oculto"></span></button>
     <button data-aba="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Painel do pastor (gráficos)</span></button>
     <button data-aba="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3v3h-3z"/></svg><span>Agenda da igreja</span></button>
@@ -347,6 +349,7 @@
     <section id="aba-oracao" class="oculto"></section>
     <section id="aba-jornada" class="oculto"></section>
     <section id="aba-inscricoes" class="oculto"></section>
+    <section id="aba-celulas" class="oculto"></section>
   </main>
 </div>
 <div id="toast"></div>
@@ -377,6 +380,7 @@
 <script src="enquetes.js?v=1"></script>
 <script src="conversa.js?v=1"></script>
 <script src="topo.js?v=1"></script>
+<script src="celulas.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -2614,6 +2618,7 @@ function renderPresenca() {
     ${nuncaVieram && estado.resumo.length ? `<p class="dica">${nuncaVieram} ${nuncaVieram === 1 ? 'membro ativo ainda não tem' : 'membros ativos ainda não têm'} nenhuma presença registrada.</p>` : ''}
 
     <h2>Cultos e células</h2>
+    <div class="card linha clicavel" id="pr-ir-celulas"><div class="info"><div class="nome">🏠 As células agora têm aba própria</div><div class="sub">Pessoas, líderes, último encontro e relatórios em Células</div></div><span class="btn btn-sec">Abrir</span></div>
     <div class="card"><div class="linha"><div class="info"><div class="nome">📋 Quem confirmou presença</div><div class="sub">Listas dos links de confirmação (ex.: encerramento do Bike Célula, jantar)</div></div></div>
       <div class="acoes" style="margin-top:10px"><button class="btn btn-pri" id="pr-ver-confirmados">Ver lista de confirmados</button></div></div>
     <p class="dica">Cada um tem o seu QR code. Imprima o cartaz e deixe na entrada (ou mostre no celular, na célula). O membro aponta a câmera, digita o WhatsApp e pronto: marca a presença dele e dos filhos.</p>
@@ -2630,6 +2635,7 @@ function renderPresenca() {
     $('#pr-busca').oninput = renderPresenca;
   }
   $('#pr-nova-celula').onclick = () => abrirAtividade(null, 'celula');
+  $('#pr-ir-celulas').onclick = () => { mostrarAba('celulas'); window.scrollTo(0, 0); };
   $('#pr-ver-confirmados').onclick = () => { mostrarAba('inscricoes'); window.scrollTo(0, 0); };
   $('#pr-novo-culto').onclick = () => abrirAtividade(null, 'culto');
   document.querySelectorAll('[data-pr-ligar]').forEach((s) => (s.onchange = () => s.value && ligarSemCadastro(s.dataset.prLigar, s.value)));
@@ -2642,11 +2648,11 @@ function renderPresenca() {
   if (foco === 'pr-busca') { const i = $('#pr-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 
-function abrirAtividade(id, tipo) {
+function abrirAtividade(id, tipo, volta = 'presenca') {
   const a = atividadePorId(id) || { nome: '', tipo, dia_semana: null, horario: '', lider: '', local: '', ativa: true };
   mostrarAba('atividade');
   $('#aba-atividade').innerHTML = `
-    ${barraVoltar(id ? 'Editar ' + (a.tipo === 'celula' ? 'célula' : 'culto ou encontro') : tipo === 'celula' ? 'Nova célula' : 'Novo culto ou encontro', 'presenca')}
+    ${barraVoltar(id ? 'Editar ' + (a.tipo === 'celula' ? 'célula' : 'culto ou encontro') : tipo === 'celula' ? 'Nova célula' : 'Novo culto ou encontro', volta)}
     <div class="card"><div class="grade">
       <div class="inteiro"><label for="at-nome">Nome *</label><input id="at-nome" value="${esc(a.nome)}" placeholder="${a.tipo === 'celula' ? 'Ex.: Célula Família Silva' : 'Ex.: Culto de Santa Ceia'}"></div>
       <div><label for="at-tipo">Tipo</label><select id="at-tipo">${Object.entries(TIPOS_ATIV).map(([k, t]) => `<option value="${k}" ${k === a.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -2665,7 +2671,7 @@ function abrirAtividade(id, tipo) {
   const mostraEmail = () => { const e = $('#at-lider-email'); if (e) e.closest('.so-celula').classList.toggle('oculto', $('#at-tipo').value !== 'celula'); };
   $('#at-tipo').onchange = mostraEmail; mostraEmail();
   if (id && a.tipo === 'celula') carregarCelulaAdmin(a);
-  $('#at-voltar').onclick = () => sairPara('presenca');
+  $('#at-voltar').onclick = () => sairPara(volta);
   vigiarAlteracoes($('#aba-atividade'));
   $('#at-salvar').onclick = async () => {
     const dados = { nome: $('#at-nome').value.trim(), tipo: $('#at-tipo').value, dia_semana: $('#at-dia').value === '' ? null : Number($('#at-dia').value),
@@ -2676,7 +2682,7 @@ function abrirAtividade(id, tipo) {
     if (error) { $('#at-erro').textContent = 'Erro ao salvar: ' + error.message; return $('#at-erro').classList.remove('oculto'); }
     toast('Salvo.');
     await carregarPresenca();
-    mostrarAba('presenca');
+    mostrarAba(volta);
   };
   if (id) $('#at-excluir').onclick = async () => {
     if (!confirm(`Excluir "${a.nome}" e todas as presenças registradas nele? Para só parar de usar, desmarque "Ativo".`)) return;
@@ -2684,7 +2690,7 @@ function abrirAtividade(id, tipo) {
     if (error) return toast('Erro: ' + error.message);
     if (estado.ch?.atividadeId === id) estado.ch = null;
     await carregar();
-    mostrarAba('presenca');
+    mostrarAba(volta);
   };
 }
 
@@ -2712,7 +2718,9 @@ async function carregarCelulaAdmin(a) {
       <div class="sub">👥 ${r.visitantes} visitante(s) · ✝️ ${r.decisoes} decisão(ões) · 💰 ${brl(r.oferta)}</div>
       ${r.observacoes ? `<div style="white-space:pre-wrap;margin-top:6px">${esc(r.observacoes)}</div>` : ''}
       ${r.pedidos_oracao ? `<div class="sub" style="white-space:pre-wrap;margin-top:6px">🙏 ${esc(r.pedidos_oracao)}</div>` : ''}</div>`).join('') || '<div class="card vazio">Nenhum relatório ainda.</div>'}`;
+  $('#cel-add').oninput = (e) => e.stopPropagation();
   $('#cel-add').onchange = async (e) => {
+    e.stopPropagation(); // já salva na hora: não conta como "alteração sem salvar"
     if (!e.target.value) return;
     const { error } = await sb.from('celula_membros').insert({ atividade_id: a.id, membro_id: e.target.value });
     if (error && error.code !== '23505') return toast('Erro: ' + error.message);
@@ -2855,8 +2863,9 @@ function mostrarAba(aba) {
   telaSuja = false;
   document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('oculto', s.id !== 'aba-' + aba));
   document.querySelectorAll('nav button[data-aba], #menu-mais button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
-  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas', 'oracao', 'jornada', 'inscricoes'].includes(aba));
+  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas', 'oracao', 'jornada', 'inscricoes', 'celulas'].includes(aba));
   $('#menu-mais').classList.add('oculto');
+  if (aba === 'celulas' && typeof clInvalidar === 'function') clInvalidar();
   if (aba !== 'form') render();
 }
 function render() {
@@ -2876,6 +2885,7 @@ function render() {
   if (estado.aba === 'oracao') renderOracao();
   if (estado.aba === 'jornada') renderJornada();
   if (estado.aba === 'inscricoes') renderInscricoes();
+  if (estado.aba === 'celulas' && typeof renderCelulas === 'function') renderCelulas();
   if (typeof atualizarTopo === 'function') atualizarTopo();
 }
 document.querySelectorAll('nav button[data-aba], #menu-mais button[data-aba]').forEach((b) => (b.onclick = () => { if (!podeSair()) { $('#menu-mais').classList.add('oculto'); return; } mostrarAba(b.dataset.aba); window.scrollTo(0, 0); }));
