@@ -16,6 +16,7 @@ async function pdContar() {
   ]);
   pd.contas = { oracao, comprov, pix };
   pd.carregando = false;
+  if (typeof atualizarTopo === 'function') atualizarTopo();
   const el = document.getElementById('pd-central');
   if (el) el.outerHTML = pdHtml(true);
 }

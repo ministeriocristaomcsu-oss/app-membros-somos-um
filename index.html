@@ -26,7 +26,44 @@
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
   header { background: #111; color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 5; }
-  header h1 { font-size: 17px; margin: 0; }
+  header { gap: 14px; flex-wrap: wrap; padding: 10px 16px; background: linear-gradient(90deg, #111 0%, #1a1012 100%); box-shadow: inset 0 -1px 0 #2a2a2a; }
+  .topo-marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .topo-marca img { width: 34px; height: 34px; object-fit: contain; flex: none; }
+  header h1 { font-size: 17px; margin: 0; white-space: nowrap; }
+  .topo-info { flex: 1; display: flex; gap: 8px; justify-content: center; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .topo-info::-webkit-scrollbar { display: none; }
+  .topo-chip { display: flex; align-items: center; gap: 8px; flex: none; border: 1px solid #333; background: #1c1c1c; color: #eee; border-radius: 10px; padding: 5px 10px; font: inherit; text-align: left; }
+  button.topo-chip { cursor: pointer; }
+  button.topo-chip:hover { border-color: #ff5a5f; background: #241618; }
+  .topo-chip .ic { font-size: 17px; line-height: 1; }
+  .topo-chip .tx { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+  .topo-chip small { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #9a9a9a; font-weight: 600; }
+  .topo-chip b { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .topo-chip.largo b { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  .topo-chip.destaque { border-color: #8a2a2e; background: #2a1517; }
+  .topo-chip.alerta b { color: #ffb347; }
+  .topo-chip.ok b { color: #7fd6a0; }
+  .topo-usuario { display: flex; align-items: center; gap: 10px; flex: none; }
+  #topo-quem { display: flex; align-items: center; gap: 8px; }
+  #topo-quem.oculto { display: none; }
+  #topo-quem .av { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: #c4161c; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; flex: none; }
+  #topo-quem .av .avatar { width: 32px; height: 32px; margin: 0; font-size: 12px; }
+  #topo-quem .tx { display: flex; flex-direction: column; line-height: 1.2; }
+  #topo-quem b { font-size: 13px; }
+  #topo-quem small { font-size: 10.5px; color: #ff5a5f; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  header button#sair:hover { border-color: #ff5a5f; color: #fff; }
+  @media (max-width: 1440px) { #topo-quem .tx { display: none; } .topo-info { gap: 6px; } .topo-chip { padding: 5px 8px; gap: 6px; } .topo-chip.largo b { max-width: 190px; } }
+  @media (max-width: 720px) {
+    header { padding: 10px 12px 8px; row-gap: 8px; }
+    .topo-marca img { width: 28px; height: 28px; }
+    header h1 { font-size: 15px; }
+    .topo-info { order: 3; flex-basis: 100%; justify-content: flex-start; margin: 0 -12px; padding: 0 12px; }
+    .topo-chip { padding: 4px 9px; }
+    .topo-chip .ic { font-size: 15px; }
+    .topo-chip b { font-size: 12px; }
+    .topo-chip.largo b { max-width: 200px; }
+    #topo-quem .av { width: 28px; height: 28px; }
+  }
   header h1 span { color: #ff5a5f; }
   header h1 small { display: block; font-size: 11px; font-weight: 600; color: #ff5a5f; text-transform: uppercase; letter-spacing: .08em; margin-top: 2px; }
   header button { background: none; border: 1px solid #555; color: #ddd; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
@@ -34,7 +71,12 @@
   nav button { flex: 1; border: 0; background: none; padding: 12px 1px; font-size: 12.5px; white-space: nowrap; color: var(--muted); border-bottom: 3px solid transparent; }
   nav button.ativo { color: var(--ink); border-bottom-color: var(--red); font-weight: 600; }
   nav svg, #menu-mais svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-  #btn-mais, nav svg { display: none; }
+  #btn-mais { display: none; }
+  nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px 7px; font-size: 12px; position: relative; cursor: pointer; min-width: 72px; }
+  nav button:hover { color: var(--ink); background: var(--chip); }
+  nav button svg { width: 20px; height: 20px; }
+  nav .tag { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; padding: 0 5px; font-size: 10px; line-height: 16px; background: var(--red); color: #fff; }
+  nav button.ativo svg { color: var(--red); }
   #menu-mais { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 9; }
   #menu-mais .folha { position: absolute; left: 10px; right: 10px; top: 120px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
   #menu-mais button { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; padding: 13px 12px; border-radius: 10px; text-align: left; }
@@ -45,7 +87,8 @@
     nav button span:not(.tag) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     nav button.ativo { color: var(--red); border-bottom-color: var(--red); }
     nav button.sec { display: none; }
-    #btn-mais, nav svg { display: block; }
+    nav button { min-width: 0; }
+    nav button svg { width: 22px; height: 22px; }
     #btn-mais { display: flex; }
     nav .tag { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; padding: 0 5px; font-size: 10px; line-height: 16px; background: var(--red); color: #fff; }
   }
@@ -197,8 +240,9 @@
 </head>
 <body>
 <header>
-  <h1>Ministério Cristão Somos Um<small>Cadastro de membros</small></h1>
-  <button id="sair" class="oculto">Sair</button>
+  <div class="topo-marca"><img src="img/mao-somos-um.png" alt=""><h1>Ministério Cristão Somos Um<small>Cadastro de membros</small></h1></div>
+  <div id="topo-info" class="topo-info oculto"></div>
+  <div class="topo-usuario"><div id="topo-quem" class="oculto"></div><button id="sair" class="oculto">Sair</button></div>
 </header>
 
 <section id="login" class="card oculto">
@@ -307,11 +351,12 @@
 <script src="adesao.js?v=20261220"></script>
 <script src="retrospectiva.js?v=1"></script>
 <script src="cuidado.js?v=1"></script>
-<script src="pendencias.js?v=1"></script>
+<script src="pendencias.js?v=2"></script>
 <script src="dons.js?v=1"></script>
 <script src="ajudas.js?v=1"></script>
 <script src="enquetes.js?v=1"></script>
 <script src="conversa.js?v=1"></script>
+<script src="topo.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -2811,6 +2856,7 @@ function render() {
   if (estado.aba === 'oracao') renderOracao();
   if (estado.aba === 'jornada') renderJornada();
   if (estado.aba === 'inscricoes') renderInscricoes();
+  if (typeof atualizarTopo === 'function') atualizarTopo();
 }
 document.querySelectorAll('nav button[data-aba], #menu-mais button[data-aba]').forEach((b) => (b.onclick = () => { if (!podeSair()) { $('#menu-mais').classList.add('oculto'); return; } mostrarAba(b.dataset.aba); window.scrollTo(0, 0); }));
 document.querySelectorAll('#menu-mais button[data-link]').forEach((b) => (b.onclick = () => { $('#menu-mais').classList.add('oculto'); window.open(b.dataset.link, '_blank', 'noopener'); }));
@@ -2926,6 +2972,7 @@ async function mostrarTela(logado, sessao) {
   $('#sem-acesso').classList.toggle('oculto', !logado || liberado);
   $('#app').classList.toggle('oculto', !liberado);
   $('#sair').classList.toggle('oculto', !logado);
+  if (!liberado) { $('#topo-info').classList.add('oculto'); $('#topo-quem').classList.add('oculto'); }
   if (liberado && estado.souMidia) { // Mídia: só a Agenda (o banco também só libera a agenda para ela)
     mostrarAba('agenda'); await carregarAgenda(); render(); return;
   }
