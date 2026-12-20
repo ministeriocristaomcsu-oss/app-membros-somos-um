@@ -17,7 +17,9 @@ async function minhaConversa() {
   if (data.meu) {
     caixa.innerHTML = `<div class="feito">✓ Conversa marcada com ${esc(data.meu.com_quem)}</div>
       <b class="eq-perg" style="margin-top:6px">${esc(cvQuando(data.meu.inicio))}</b>${data.meu.local ? `<div class="sub">📍 ${esc(data.meu.local)}</div>` : ''}
+      <div><button type="button" class="bt" id="cv-cal">📅 Pôr na agenda do celular</button></div>
       <button type="button" class="le-desfazer" id="cv-desmarcar">Não vou poder: desmarcar</button>`;
+    document.getElementById('cv-cal').onclick = () => abrirCalendario({ titulo: `Conversa com ${data.meu.com_quem}`, ini: new Date(data.meu.inicio), minutos: 30, local: data.meu.local, lembrarMin: 120 });
     document.getElementById('cv-desmarcar').onclick = async () => {
       if (!confirm('Desmarcar a conversa? O horário fica livre para outra pessoa.')) return;
       const { data: r } = await sb.rpc('minha_desmarcar', { p_token: id });

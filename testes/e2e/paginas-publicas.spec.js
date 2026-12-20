@@ -687,6 +687,18 @@ test.describe('Agenda pública, Pix e cartazes', () => {
     await expect(page.locator('body')).toContainText('Retiro Teste');
     await expect(page.locator('body')).not.toContainText('Reunião interna');
   });
+  test('📅 põe o evento na agenda do celular (Google Agenda no Android, .ics no iPhone)', async ({ page }) => {
+    await page.addInitScript(() => { window.__abriu = []; window.open = (u) => { window.__abriu.push(u); return null; }; });
+    await page.goto('/agenda.html');
+    const ev = page.locator('.ev', { hasText: 'Retiro Teste' }).first();
+    await ev.locator('[data-ag-cal]').click();
+    const url = await page.evaluate(() => window.__abriu[0]);
+    expect(url).toContain('calendar.google.com');
+    expect(decodeURIComponent(url)).toContain('Retiro Teste');
+    expect(url).toContain('ctz=America/Sao_Paulo');
+    const ics = await page.evaluate(() => { Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' }); return abrirCalendario({ titulo: 'Culto, Ceia; teste', ini: new Date(2026, 11, 27, 18, 0), minutos: 90, local: 'Igreja' }); });
+    expect(ics).toBe('ics');
+  });
   test('página do Pix mostra a chave e copia o código', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/pix.html');
