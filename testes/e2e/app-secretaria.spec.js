@@ -316,6 +316,25 @@ test.describe('Revisão 20/12: adesão e conferência', () => {
     const links = await abertos(page);
     expect(decodeURIComponent(links.at(-1))).toContain(ID.tokenJoao);
   });
+  test('Mutirão: WhatsApp repetido de propósito (família) é marcado e some do aviso @celular', async ({ page, banco, entrarComo }) => {
+    banco.t.membros.find((m) => m.id === ID.pedrinho).telefone = '(41) 99999-0001'; // mesmo número do pai
+    await abrirApp(page, entrarComo);
+    await aba(page, 'membros');
+    await page.selectOption('#mb-filtro', 'incompletos');
+    await expect(page.locator('#aba-membros')).toContainText('WhatsApp repetido (1)');
+    await page.click('[data-wafam]');
+    await expect(page.locator('#aba-membros')).not.toContainText('WhatsApp repetido');
+    await expect(page.locator('#aba-membros')).toContainText('1 número marcado como família');
+    await expect.poll(() => banco.t.envios.find((e) => e.id === 'wafam__5541999990001')?.data?.ids?.sort()).toEqual([ID.joao, ID.pedrinho].sort());
+    // outra pessoa entra no mesmo número: o aviso volta
+    banco.t.membros.find((m) => m.id === ID.carlos).telefone = '(41) 99999-0001';
+    await page.reload();
+    await expect(page.locator('#aba-membros, #aba-hoje').first()).toBeVisible();
+    await aba(page, 'membros');
+    await page.selectOption('#mb-filtro', 'incompletos');
+    await expect(page.locator('#aba-membros')).toContainText('WhatsApp repetido (1)');
+  });
+
   test('Mutirão: conferir um por um salva batismo, nascimento e e-mail @celular', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo);
     await aba(page, 'membros');
