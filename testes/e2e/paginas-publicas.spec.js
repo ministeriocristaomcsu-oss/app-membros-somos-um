@@ -700,3 +700,23 @@ test.describe('Agenda pública, Pix e cartazes', () => {
     });
   }
 });
+
+test.describe('Seu ano na Somos Um (20/12)', () => {
+  test('em dezembro mostra o que a pessoa viveu no ano e compartilha @celular', async ({ page, banco }) => {
+    await page.clock.setFixedTime(new Date('2026-12-20T10:00:00'));
+    banco.retroPessoa = { [ID.joao]: { servicos: 4, funcoes: ['recepcao', 'oferta'] } };
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#retro')).toContainText('Seu 2026 na Somos Um');
+    await expect(page.locator('#retro')).toContainText('serviu 4 vezes');
+    await expect(page.locator('#retro')).toContainText('Recepção');
+    await expect(page.locator('#retro a.vs-zap')).toHaveAttribute('href', /wa\.me/);
+  });
+  test('fora de dezembro/janeiro o bloco não aparece', async ({ page, banco }) => {
+    await page.clock.setFixedTime(new Date('2027-03-10T10:00:00'));
+    banco.retroPessoa = { [ID.joao]: { servicos: 4, funcoes: ['recepcao'] } };
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#versiculo')).toContainText('Versículo');
+    await expect(page.locator('#retro')).toBeEmpty();
+  });
+});

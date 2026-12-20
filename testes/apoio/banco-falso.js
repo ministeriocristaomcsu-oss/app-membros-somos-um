@@ -401,6 +401,26 @@ class BancoFalso {
         if (m && (!m.minha_visto_em || Date.now() - Date.parse(m.minha_visto_em) > 36e5)) m.minha_visto_em = agoraIso();
         return null;
       }
+      case 'retrospectiva_igreja': { // números simplificados (o banco real conta escalas, presença etc.)
+        if (!(c.autorizado && !c.midia)) return null;
+        const ano = String(a.p_ano), noAno = (d) => String(d || '').startsWith(ano);
+        const insc = (this.t.inscricoes_evento || []).filter((i) => noAno(i.criado_em));
+        return { ano: a.p_ano, cultos_escala: 0, servicos: 0, servidores: 0, ...(this.retro || {}),
+          presencas: this.t.presencas.filter((p) => noAno(p.data)).length, pessoas_presentes: new Set(this.t.presencas.filter((p) => noAno(p.data)).map((p) => p.membro_id || p.nome_informado)).size,
+          encontros: new Set(this.t.presencas.filter((p) => noAno(p.data)).map((p) => p.atividade_id + p.data)).size,
+          apresentacoes: (this.t.certificados || []).filter((x) => x.tipo === 'apresentacao' && noAno(x.data)).length,
+          eventos: new Set(insc.map((i) => i.evento)).size, inscritos: insc.reduce((t, i) => t + 1 + (i.acompanhantes || []).length, 0),
+          oracoes: 0, oracoes_respondidas: 0, capitulos: this.t.leitura_marcas.filter((l) => noAno(l.lido_em)).length, leitores: 0, testemunhos: 0 };
+      }
+      case 'minha_retrospectiva': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const ano = String(a.p_ano), noAno = (d) => String(d || '').startsWith(ano);
+        return { ano: a.p_ano, nome: m.nome.trim().split(' ')[0], servicos: 0, funcoes: [], ...((this.retroPessoa || {})[m.id] || {}),
+          presencas: this.t.presencas.filter((p) => p.membro_id === m.id && noAno(p.data)).length,
+          capitulos: this.t.leitura_marcas.filter((l) => l.membro_id === m.id && noAno(l.lido_em)).length,
+          eventos: 0, batismo: noAno(m.data_batismo), aceitou: noAno(m.aceitou_jesus), testemunhos: 0 };
+      }
       case 'adesao_sinais': {
         if (!(c.autorizado && !c.midia)) return [];
         return [...new Set((this.t.push_inscricoes || []).map((i) => i.membro_id))].map((membro_id) => ({ membro_id, avisos: true }));

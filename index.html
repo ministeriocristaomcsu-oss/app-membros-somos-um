@@ -285,6 +285,7 @@
 <script src="avisos-admin.js?v=1"></script>
 <script src="mural-admin.js?v=2"></script>
 <script src="adesao.js?v=20261220"></script>
+<script src="retrospectiva.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -2703,6 +2704,7 @@ function renderPainel() {
       ${kpi(vis.length, `visitantes em ${ano}`)}
       <a href="#" data-ir-aba="visitantes" style="text-decoration:none;color:inherit">${kpi(visitantesPendentes().length, 'visitantes para contatar hoje ›')}</a>
     </div>
+    ${typeof htmlRetrospectiva === 'function' ? htmlRetrospectiva(ano) : ''}
     ${typeof htmlAdesao === 'function' ? htmlAdesao() : ''}
 
     <h2>Crescimento</h2>

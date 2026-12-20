@@ -634,3 +634,28 @@ test.describe('Página do líder de célula', () => {
     expect(banco.t.celula_relatorios[0]).toMatchObject({ atividade_id: ID.celula, visitantes: 2, decisoes: 1 });
   });
 });
+
+test.describe('Retrospectiva do ano (20/12)', () => {
+  test('Painel abre os slides, navega e baixa a imagem; slide com zero não aparece', async ({ page, banco, entrarComo }) => {
+    banco.retro = { cultos_escala: 26, servicos: 249, servidores: 54 };
+    await abrirApp(page, entrarComo);
+    await aba(page, 'painel');
+    const ano = new Date().getFullYear();
+    await page.click(`[data-rt-abrir="${ano}"]`);
+    await expect(page.locator('#rt-slide canvas')).toBeVisible();
+    const slides = await page.evaluate(() => rt.slides.map((s) => (s.capa ? 'capa' : s.fim ? 'fim' : s.rot)));
+    expect(slides[0]).toBe('capa');
+    expect(slides.at(-1)).toBe('fim');
+    expect(slides).toContain('vezes que alguém serviu');
+    expect(slides).not.toContain('pedidos de oração'); // zero: não aparece
+    await page.click('#rt-prox');
+    await expect(page.locator('#rt-slide')).toHaveAttribute('data-n', '2');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#rt-slide')).toHaveAttribute('data-n', '1');
+    const baixou = page.waitForEvent('download');
+    await page.click('#rt-baixar');
+    expect((await baixou).suggestedFilename()).toBe(`retrospectiva-${ano}-01.png`);
+    await page.click('#rt-fechar');
+    await expect(page.locator('#rt-tela')).toHaveCount(0);
+  });
+});
