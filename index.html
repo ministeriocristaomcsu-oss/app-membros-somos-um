@@ -311,6 +311,7 @@
 <script src="dons.js?v=1"></script>
 <script src="ajudas.js?v=1"></script>
 <script src="enquetes.js?v=1"></script>
+<script src="conversa.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -2275,6 +2276,7 @@ function renderAgenda() {
     <div class="acoes" style="margin-top:4px"><button class="btn btn-sec" id="ag-novo-fixo">+ Culto ou atividade fixa</button></div>
     ${passados ? `<p class="dica" style="margin-top:14px">${passados} ${passados === 1 ? 'evento que já passou fica guardado' : 'eventos que já passaram ficam guardados'} no histórico.</p>` : ''}
     ${muHtml()}
+    ${typeof cvHtml === 'function' ? cvHtml() : ''}
     <h2>Cartazes e logos</h2>
     <p class="dica">Cartazes prontos para imprimir ou salvar em PDF, e as logos da igreja para usar nas artes.</p>
     <div class="barra" style="flex-wrap:wrap">${[['cartaz.html', 'Cadastro de membros'], ['cartaz-visitante.html', 'Visitantes'], ['cartaz-kids.html', 'Cadastro Kids'], ['cartaz-oracao.html', 'Pedido de oração'], ['cartaz-pix.html', 'Pix'], ['cartaz-eu.html', 'Domingo do App']]

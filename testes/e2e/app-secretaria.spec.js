@@ -767,3 +767,24 @@ test.describe('Enquetes no Painel (20/12)', () => {
     await expect(page.locator('#aba-painel')).toContainText('Encerrada');
   });
 });
+
+test.describe('Conversa com o pastor na Agenda (20/12)', () => {
+  test('secretaria abre horários e vê quem marcou', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await aba(page, 'agenda');
+    await page.click('#cv-novo');
+    await page.fill('#cv-horas', '14h, 25h');
+    await page.click('#cv-salvar');
+    await expect(page.locator('#toast')).toContainText('não entendi');
+    await page.fill('#cv-horas', '14h, 14h30 15h');
+    await page.fill('#cv-local', 'Sala pastoral');
+    await page.click('#cv-salvar');
+    await expect(page.locator('#toast')).toContainText('3 horários abertos');
+    expect(banco.t.conversa_horarios).toHaveLength(3);
+    banco.t.conversa_horarios[1].membro_id = ID.joao;
+    await page.evaluate(() => cvCarregar());
+    await expect(page.locator('#cv-lista')).toContainText('João');
+    await expect(page.locator('#cv-lista')).toContainText('livre');
+    await expect(page.locator('#cv-lista .btn-wa')).toHaveCount(1);
+  });
+});

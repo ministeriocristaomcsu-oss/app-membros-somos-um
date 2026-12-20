@@ -25,6 +25,7 @@ const CHAVES = {
 };
 // Valores padrão das colunas (iguais aos do banco real)
 const PADROES = {
+  conversa_horarios: () => ({ duracao_min: 30, local: '', com_quem: 'Pastor', membro_id: null, reservado_em: null, criado_por: '', criado_em: new Date().toISOString() }),
   enquetes: () => ({ so_membros: true, mostrar_resultado: true, fim: null, ativo: true, criado_por: '', criado_em: new Date().toISOString() }),
   ajudas: () => ({ membro_id: null, telefone: '', tipo: 'cesta', quantidade: 1, valor: null, forma_pagamento: null, descricao: '', entregue_em: hojeIso(), entregue_por: '', criado_em: new Date().toISOString() }),
   cuidados: () => ({ tipo: 'conversa', nota: '', feito_em: hojeIso(), feito_por: '', criado_em: new Date().toISOString() }),
@@ -444,6 +445,31 @@ class BancoFalso {
         const v = this.t.enquete_votos.find((x) => x.enquete_id === e.id && x.membro_id === m.id);
         if (v) v.opcao = a.p_opcao; else this.t.enquete_votos.push({ enquete_id: e.id, membro_id: m.id, opcao: a.p_opcao });
         return { ok: true, resultado: e.mostrar_resultado ? this.eqConta(e) : null };
+      }
+      case 'minha_horarios': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const agora = Date.now(), fut = this.t.conversa_horarios.filter((h) => new Date(h.inicio) > agora).sort((x, y) => (x.inicio < y.inicio ? -1 : 1));
+        const pub = (h) => ({ id: h.id, inicio: h.inicio, local: h.local, com_quem: h.com_quem });
+        const meu = fut.find((h) => h.membro_id === m.id);
+        return { meu: meu ? pub(meu) : null, livres: fut.filter((h) => !h.membro_id && new Date(h.inicio) > agora + 3600e3).map(pub) };
+      }
+      case 'minha_reservar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return { erro: 'link' };
+        if (this.t.conversa_horarios.some((h) => h.membro_id === m.id && new Date(h.inicio) > Date.now())) return { erro: 'ja_tem' };
+        const h = this.t.conversa_horarios.find((x) => x.id === a.p_horario && !x.membro_id && new Date(x.inicio) > Date.now() + 3600e3);
+        if (!h) return { erro: 'ocupado' };
+        Object.assign(h, { membro_id: m.id, reservado_em: agoraIso() });
+        this.t.minha_recados.push({ id: uuid(), membro_id: m.id, tipo: 'conversa', texto: 'Marcou conversa com ' + h.com_quem, criado_em: agoraIso(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
+        return { ok: true };
+      }
+      case 'minha_desmarcar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        const h = m && this.t.conversa_horarios.find((x) => x.membro_id === m.id && new Date(x.inicio) > Date.now());
+        if (!h) return { erro: 'nada' };
+        Object.assign(h, { membro_id: null, reservado_em: null });
+        return { ok: true };
       }
       case 'minha_dons': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');

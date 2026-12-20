@@ -732,6 +732,24 @@ test.describe('Enquetes na Minha Somos Um (20/12)', () => {
   });
 });
 
+test.describe('Conversa com o pastor na Minha (20/12)', () => {
+  test('membro escolhe um horário, vira recado e pode desmarcar @celular', async ({ page, banco }) => {
+    page.on('dialog', (d) => d.accept());
+    const em = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+    banco.t.conversa_horarios.push({ id: crypto.randomUUID(), inicio: em(26), duracao_min: 30, local: 'Sala pastoral', com_quem: 'Pastor', membro_id: null });
+    banco.t.conversa_horarios.push({ id: crypto.randomUUID(), inicio: em(27), duracao_min: 30, local: 'Sala pastoral', com_quem: 'Pastor', membro_id: ID.maria });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('[data-cv-marcar]')).toHaveCount(1);
+    await page.locator('[data-cv-marcar]').click();
+    await expect(page.locator('#conversa')).toContainText('Conversa marcada');
+    expect(banco.t.conversa_horarios[0].membro_id).toBe(ID.joao);
+    expect(banco.t.minha_recados.some((r) => r.membro_id === ID.joao && r.tipo === 'conversa')).toBe(true);
+    await page.click('#cv-desmarcar');
+    await expect(page.locator('[data-cv-marcar]')).toHaveCount(1);
+    expect(banco.t.conversa_horarios[0].membro_id).toBe(null);
+  });
+});
+
 test.describe('Seu ano na Somos Um (20/12)', () => {
   test('em dezembro mostra o que a pessoa viveu no ano e compartilha @celular', async ({ page, banco }) => {
     await page.clock.setFixedTime(new Date('2026-12-20T10:00:00'));
