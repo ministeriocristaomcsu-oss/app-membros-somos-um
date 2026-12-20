@@ -162,7 +162,7 @@ function renderInscricoes() {
     ${typeof ofeHtml === 'function' ? ofeHtml(ev) : ''}
     ${typeof ofe !== 'undefined' && ofe.aberta && !ofe.erro ? `<h2>📝 Inscrições (${t.inscricoes})</h2>` : ''}
     ${ins.compOk === false && temPago ? '<div class="aviso">Para receber comprovantes pela página, falta rodar uma vez o arquivo 2026-11-30-comprovantes.sql no Supabase (SQL Editor).</div>' : ''}
-    ${novos.length ? `<h2>📎 Comprovantes para conferir (${novos.length})</h2><p class="dica">Confira se o valor e a data batem com o extrato do banco, escolha a família e dê baixa.</p>${novos.map(insCompCard).join('')}<h2>Famílias inscritas</h2>` : ''}
+    ${novos.length ? `<h2 id="ins-comprovantes">📎 Comprovantes para conferir (${novos.length})</h2><p class="dica">Confira se o valor e a data batem com o extrato do banco, escolha a família e dê baixa.</p>${novos.map(insCompCard).join('')}<h2>Famílias inscritas</h2>` : ''}
     ${temPago && ins.lista.length ? `<div class="barra">${[['todos', `Todos (${t.inscricoes})`], ['faltam', `Falta pagar (${t.inscricoes - t.pagos})`], ['pagos', `Pagaram (${t.pagos})`]].map(([k, tx]) => `<button class="btn ${ins.filtroPago === k ? 'btn-pri' : 'btn-sec'}" style="flex:1;min-width:0;padding:9px 4px;font-size:13px" data-ins-filtro="${k}">${tx}</button>`).join('')}</div>` : ''}
     <div class="acoes"><button class="btn ${ins.manual ? 'btn-sec' : 'btn-pri'}" id="ins-manual" style="width:100%">${ins.manual ? 'Fechar' : '➕ Incluir inscrição manualmente'}</button></div>
     ${ins.manual ? insFormManual(cobra && temPago) : ''}
