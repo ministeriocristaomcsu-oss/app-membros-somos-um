@@ -116,6 +116,7 @@ class BancoFalso {
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
       case 'agenda': case 'mural': return aut || c.midia;
+      case 'cartas_proposito': return false; // carta lacrada: só pelas funções
       case 'enquete_votos': return false; // voto secreto: só pelas funções
       case 'atividades': return aut || (op === 'select' && linha.tipo === 'celula' && !!linha.lider_email && linha.lider_email.toLowerCase() === c.email);
       case 'presencas': case 'celula_membros': case 'celula_relatorios': return aut || c.lider(linha.atividade_id);
@@ -454,6 +455,25 @@ class BancoFalso {
         const pub = (h) => ({ id: h.id, inicio: h.inicio, local: h.local, com_quem: h.com_quem });
         const meu = fut.find((h) => h.membro_id === m.id);
         return { meu: meu ? pub(meu) : null, livres: fut.filter((h) => !h.membro_id && new Date(h.inicio) > agora + 3600e3).map(pub) };
+      }
+      case 'minha_carta': case 'minha_carta_guardar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        const dia = this.diaCarta || hoje, noPrazo = dia >= '2026-12-31' && dia <= '2027-01-31'; // os testes escolhem o dia
+        const carta = m && this.t.cartas_proposito.find((x) => x.membro_id === m.id && x.ano === 2027);
+        if (nome === 'minha_carta') {
+          if (!m || (!carta && !noPrazo)) return null;
+          if (!carta) return { situacao: 'escrever', nome: m.nome };
+          if (dia >= '2027-12-31') return { situacao: 'aberta', nome: m.nome, guardada_em: carta.guardada_em, texto: carta.texto };
+          return { situacao: 'lacrada', nome: m.nome, guardada_em: carta.guardada_em, pode_refazer: noPrazo };
+        }
+        if (!m) return { erro: 'link' };
+        if (!noPrazo) return { erro: 'prazo' };
+        const texto = String(a.p_texto || '').trim();
+        if (texto.length < 3 || texto.length > 4000) return { erro: 'texto' };
+        if (carta && !a.p_trocar) return { erro: 'ja_tem' };
+        const guardada_em = dia + 'T23:30:00-03:00';
+        if (carta) Object.assign(carta, { texto, guardada_em }); else this.t.cartas_proposito.push({ membro_id: m.id, ano: 2027, texto, guardada_em });
+        return { ok: true };
       }
       case 'minha_reservar': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');

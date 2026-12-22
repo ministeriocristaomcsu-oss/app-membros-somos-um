@@ -816,6 +816,48 @@ test.describe('Conversa com o pastor na Minha (20/12)', () => {
   });
 });
 
+test.describe('Carta do Propósito (22/12)', () => {
+  test('escreve, guarda lacrada, escreve de novo e só abre em 31/12/2027 @celular', async ({ page, banco }) => {
+    page.on('dialog', (d) => d.accept());
+    banco.diaCarta = '2026-12-31';
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#ca-abrir');
+    await expect(page.locator('#carta')).toContainText('Para o que Deus está me chamando em 2027?');
+    await page.click('#ca-guardar');
+    await expect(page.locator('#toast')).toContainText('Escreva a sua carta');
+    await page.fill('#ca-txt', 'Quero servir\n<b>com alegria</b>');
+    // o rascunho fica no aparelho, não no banco
+    await page.reload();
+    await expect(page.locator('#ca-abrir')).toHaveText('Continuar minha carta');
+    expect(banco.t.cartas_proposito).toHaveLength(0);
+    await page.click('#ca-abrir');
+    await expect(page.locator('#ca-txt')).toHaveValue('Quero servir\n<b>com alegria</b>');
+    await page.click('#ca-guardar');
+    await expect(page.locator('#carta')).toContainText('Guardada em 31/12/2026');
+    await expect(page.locator('#carta')).not.toContainText('Quero servir');
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('carta_')))).toEqual([]);
+    await page.click('#ca-refazer');
+    await expect(page.locator('#ca-txt')).toHaveValue('');
+    await page.fill('#ca-txt', 'Quero servir <b>as crianças</b>');
+    await page.click('#ca-guardar');
+    await expect(page.locator('#ca-refazer')).toBeVisible();
+    expect(banco.t.cartas_proposito.map((x) => x.texto)).toEqual(['Quero servir <b>as crianças</b>']);
+    banco.diaCarta = '2027-06-10';
+    await page.reload();
+    await expect(page.locator('#carta')).toContainText('Guardada em');
+    await expect(page.locator('#ca-refazer')).toHaveCount(0);
+    banco.diaCarta = '2027-12-31';
+    await page.reload();
+    await expect(page.locator('#carta .ca-texto')).toHaveText('Quero servir <b>as crianças</b>');
+  });
+  test('fora do prazo e sem carta, o bloco não aparece', async ({ page, banco }) => {
+    banco.diaCarta = '2026-12-30';
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#bloco-carta')).toBeHidden();
+  });
+});
+
 test.describe('Seu ano na Somos Um (20/12)', () => {
   test('em dezembro mostra o que a pessoa viveu no ano e compartilha @celular', async ({ page, banco }) => {
     await page.clock.setFixedTime(new Date('2026-12-20T10:00:00'));
