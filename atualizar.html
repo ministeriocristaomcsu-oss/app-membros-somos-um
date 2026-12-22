@@ -104,6 +104,11 @@
         </div>
       </div>
     </div>
+    <div class="card" data-c="frequenta">
+      <label for="freq-ano">Frequenta a igreja desde</label>
+      <div id="freq-campos"></div>
+      <p class="dica">Não lembra o dia? Pode colocar só o mês e o ano, ou só o ano.</p>
+    </div>
     <div class="card" data-c="endereco">
       <label for="cep">CEP *</label>
       <input id="cep" inputmode="numeric" placeholder="83400-000" autocomplete="postal-code">
@@ -161,17 +166,19 @@
 </main>
 <script src="lib/supabase-2.45.4.min.js"></script>
 <script src="foto.js?v=20261129"></script>
+<script src="frequenta.js?v=1"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);
 const casado = () => ['casado', 'uniao_estavel'].includes($('#estado_civil').value);
+$('#freq-campos').innerHTML = freqCampos('freq');
 $('#estado_civil').onchange = () => $('#casal').classList.toggle('oculto', !casado());
 // Link pessoal mandado pela secretaria: ?p=<id do cadastro>&nome=<nome>
 const params = new URLSearchParams(location.search);
 const pedidoPara = /^[0-9a-f-]{36}$/i.test(params.get('p') || '') ? params.get('p') : null;
 if (params.get('nome')) $('#nome').value = params.get('nome').slice(0, 120);
 // Link pessoal com ?f=foto,cpf...: mostra só o que falta no cadastro dessa pessoa
-const NOMES = { imagem: 'autorização de imagem', nascimento: 'data de nascimento', casamento: 'data de casamento', endereco: 'endereço', cpf: 'CPF', rg: 'RG', email: 'e-mail', foto: 'foto', lgpd: 'autorização da LGPD' };
+const NOMES = { imagem: 'autorização de imagem', nascimento: 'data de nascimento', casamento: 'data de casamento', endereco: 'endereço', cpf: 'CPF', rg: 'RG', email: 'e-mail', foto: 'foto', frequenta: 'desde quando você frequenta a igreja', lgpd: 'autorização da LGPD' };
 const campos = pedidoPara && params.get('nome') ? (params.get('f') || '').split(',').filter((c) => NOMES[c]) : [];
 const parcial = campos.length > 0;
 const pede = (c) => !parcial || campos.includes(c);
@@ -238,6 +245,10 @@ $('#enviar').onclick = async () => {
   const usaCasamento = parcial ? pede('casamento') : casado();
   if (usaCasamento && v('casamento') > hojeIso) erros.push('A data de casamento está no futuro.');
   else if (usaCasamento && v('casamento') && v('casamento') < '1930-01-01') erros.push('Confira a data de casamento: o ano parece errado.');
+  // No link pessoal que só pede isto, precisa responder; nos outros casos é opcional
+  const freq = pede('frequenta') ? freqLer('freq', v('nascimento')) : { valor: null, erro: '' };
+  if (freq.erro) erros.push(freq.erro);
+  else if (!freq.valor && parcial && campos.every((c) => c === 'frequenta' || c === 'lgpd')) erros.push('Escreva pelo menos o ano em que começou a frequentar a igreja.');
   if (pede('endereco') && v('cep').replace(/\D/g, '').length !== 8) erros.push('Confira o CEP (8 números).');
   if (pede('endereco') && (!v('endereco') || !v('numero') || !v('bairro') || !v('cidade') || v('uf').length !== 2)) erros.push('Preencha o endereço completo: rua, número, bairro, cidade e UF.');
   const cpf = v('cpf').replace(/\D/g, '');
@@ -264,14 +275,15 @@ $('#enviar').onclick = async () => {
     }
   }
   const id = crypto.randomUUID();
-  const end = pede('endereco') ? { cep: v('cep'), endereco: v('endereco'), numero: v('numero'), complemento: v('complemento'), bairro: v('bairro'),
+  const extras = pede('endereco') ? { cep: v('cep'), endereco: v('endereco'), numero: v('numero'), complemento: v('complemento'), bairro: v('bairro'),
     cidade: v('cidade'), uf: v('uf').toUpperCase() } : {};
+  if (freq.valor) extras.frequenta_desde = freq.valor;
   const { error } = await sb.from('atualizacoes_cadastrais').insert(parcial ? {
-    id, pedido_para: pedidoPara, campos: campos.join(','), ...end, nome: v('nome').replace(/\s+/g, ' '), telefone: '',
+    id, pedido_para: pedidoPara, campos: campos.join(','), ...extras, nome: v('nome').replace(/\s+/g, ' '), telefone: '',
     email: pede('email') ? v('email').toLowerCase() : '', nascimento: pede('nascimento') ? v('nascimento') : null,
     casamento: pede('casamento') ? v('casamento') : null, foto: caminhoFoto, consentimento_imagem: !!caminhoFoto && $('#consentimento_imagem').checked,
     aceita_mensagens: true, lgpd_consentimento: true, autoriza_imagem_publica: imagem ? imagem === 'sim' : null,
-  } : { id, pedido_para: pedidoPara, ...end,
+  } : { id, pedido_para: pedidoPara, ...extras,
     foto: caminhoFoto, consentimento_imagem: !!caminhoFoto && $('#consentimento_imagem').checked,
     nome: v('nome').replace(/\s+/g, ' '), telefone: v('telefone'), email: v('email').toLowerCase(),
     nascimento: v('nascimento'), sexo: v('sexo') || null, estado_civil: v('estado_civil'),

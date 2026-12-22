@@ -247,6 +247,28 @@ test.describe('Atualizar cadastro (adulto)', () => {
     await expect(page.locator('#sucesso')).toBeVisible();
     expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ pedido_para: ID.tokenJoao, campos: 'foto', telefone: '' });
   });
+  test('frequenta desde: opcional no cadastro, e o link pessoal aceita só o ano @celular', async ({ page, banco }) => {
+    await page.goto(`/atualizar.html?p=${ID.tokenJoao}&nome=Jo%C3%A3o%20Teste&f=frequenta`);
+    await expect(page.locator('#saudacao')).toContainText('Falta só: desde quando você frequenta a igreja');
+    await expect(page.locator('#cep')).toBeHidden();
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('pelo menos o ano');
+    await page.fill('#freq-ano', '2015');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toBeVisible();
+    expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ pedido_para: ID.tokenJoao, campos: 'frequenta', frequenta_desde: '2015' });
+  });
+  test('cadastro completo leva desde quando frequenta', async ({ page, banco }) => {
+    await page.goto('/atualizar.html');
+    await preencher(page);
+    await page.selectOption('#freq-mes', '03');
+    await page.click('#enviar');
+    await expect(page.locator('#erro')).toContainText('escreva o ano');
+    await page.fill('#freq-ano', '2018');
+    await page.click('#enviar');
+    await expect(page.locator('#sucesso')).toBeVisible();
+    expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ frequenta_desde: '2018-03' });
+  });
   test('foto não subiu (internet caiu): não grava o pedido sem foto', async ({ page, banco }) => {
     banco.falhas.push({ quando: (r) => r.caminho.startsWith('/storage/v1/object/fotos-membros'), status: 500, corpo: { message: 'erro' } });
     await page.goto('/atualizar.html');

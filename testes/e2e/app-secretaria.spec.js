@@ -182,6 +182,48 @@ test.describe('Pedidos de atualização', () => {
   });
 });
 
+test.describe('Frequenta a igreja desde', () => {
+  test('salva na ficha, aparece na linha do tempo e some do que falta @celular', async ({ page, banco, entrarComo }) => {
+    await abrirApp(page, entrarComo);
+    await page.evaluate((id) => abrirForm(id), ID.joao);
+    await expect(page.locator('#aba-form .card').first()).toContainText('desde quando frequenta a igreja');
+    await page.click('#f-pedir');
+    expect((await abertos(page)).at(-1)).toContain('frequenta');
+    await page.selectOption('#f-freq-mes', '03');
+    await page.fill('#f-freq-ano', '2999');
+    await page.click('#f-salvar');
+    await expect(page.locator('#f-erro')).toContainText('futuro');
+    await page.fill('#f-freq-ano', '2015');
+    await page.click('#f-salvar');
+    await expect(page.locator('#toast')).toContainText('Cadastro salvo');
+    expect(banco.t.membros.find((m) => m.id === ID.joao).frequenta_desde).toBe('2015-03');
+    await expect(page.locator('#aba-form')).toBeHidden(); // espera recarregar e sair da ficha
+    await page.evaluate((id) => abrirForm(id), ID.joao);
+    await expect(page.locator('#f-freq-ano')).toHaveValue('2015');
+    await expect(page.locator('#f-freq-mes')).toHaveValue('03');
+    await page.click('[data-cd-abrir]');
+    await expect(page.locator('#cd-lista')).toContainText('Começou a frequentar a igreja');
+    await expect(page.locator('#cd-lista')).toContainText('março de 2015');
+  });
+  test('pedido do link pessoal vai para a ficha', async ({ page, banco, entrarComo }) => {
+    Object.assign(banco.t.atualizacoes_cadastrais.find((p) => p.id === ID.pedido), { pedido_para: ID.lucas, nome: 'Lucas Teste Rocha', campos: 'frequenta', frequenta_desde: '2019' });
+    await abrirApp(page, entrarComo);
+    await aba(page, 'pedidos');
+    const card = page.locator(`[data-pedido="${ID.pedido}"]`);
+    await expect(card).toContainText('Frequenta a igreja desde 2019');
+    await card.locator('.ped-aplicar').click();
+    await expect.poll(() => banco.t.membros.find((m) => m.id === ID.lucas).frequenta_desde).toBe('2019');
+  });
+  test('sem a coluna no banco, o campo não aparece e a ficha salva normal', async ({ page, banco, entrarComo }) => {
+    banco.t.membros.forEach((m) => delete m.frequenta_desde);
+    await abrirApp(page, entrarComo);
+    await page.evaluate((id) => abrirForm(id), ID.lucas);
+    await expect(page.locator('#f-freq-ano')).toHaveCount(0);
+    await page.click('#f-salvar');
+    await expect(page.locator('#toast')).toContainText('Cadastro salvo');
+  });
+});
+
 test.describe('Visitantes', () => {
   test('primeiro contato pelo WhatsApp avança a régua @celular', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo);

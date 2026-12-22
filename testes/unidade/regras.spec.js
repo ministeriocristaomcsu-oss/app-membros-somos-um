@@ -144,6 +144,15 @@ test.describe('Escalas', () => {
   });
 });
 
+test.describe('Frequenta a igreja desde', () => {
+  test('aceita data completa, mês e ano ou só o ano, e recusa o que não existe', async ({ page }) => {
+    const r = await roda(page, () => [['12', '03', '2015'], ['', '03', '2015'], ['', '', '2015'], ['', '', ''], ['5', '', '2015'], ['5', '03', ''], ['31', '02', '2015'], ['', '', '215'], ['', '', '2999'], ['', '', '1980']]
+      .map(([d, m, a]) => { const x = freqMontar(d, m, a, '1990-06-10'); return x.erro ? 'erro' : x.valor; }));
+    expect(r).toEqual(['2015-03-12', '2015-03', '2015', null, 'erro', 'erro', 'erro', 'erro', 'erro', 'erro']);
+    expect(await roda(page, () => ['2015-03-12', '2015-03', '2015'].map(freqTexto))).toEqual(['12/03/2015', 'março de 2015', '2015']);
+  });
+});
+
 test.describe('Tesouraria', () => {
   test('troca de mês atravessa o ano', async ({ page }) => {
     expect(await roda(page, () => [tsMudaMes('2026-12', 1), tsMudaMes('2026-01', -1), tsFimMes('2026-12'), tsData('2026-03-05')])).toEqual(['2027-01', '2025-12', '2027-01-01', '05/03/2026']);

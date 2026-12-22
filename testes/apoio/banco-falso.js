@@ -58,6 +58,7 @@ const CHECKS = {
     && ((l.pedido_para && l.telefone === '') || (String(l.telefone).length >= 10 && String(l.telefone).length <= 20))
     && (!l.nascimento || (l.nascimento >= '1900-01-01' && l.nascimento <= hojeStr()))
     && (!l.casamento || (l.casamento >= '1930-01-01' && l.casamento <= hojeStr()))
+    && (!l.frequenta_desde || /^(19[5-9]\d|20\d\d)(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(l.frequenta_desde))
     && (!l.foto || /^pedidos\/[0-9a-f-]{36}\.jpg$/.test(l.foto)) && (!l.sexo || ['masculino', 'feminino'].includes(l.sexo))
     && (!l.estado_civil || ['solteiro', 'casado', 'divorciado', 'viuvo', 'uniao_estavel'].includes(l.estado_civil)) && String(l.uf || '').length <= 2,
 };
@@ -515,6 +516,7 @@ class BancoFalso {
         if (!m.foto) falta.push('foto');
         if (m.autoriza_imagem_publica == null) falta.push('imagem');
         if (!m.email) falta.push('email');
+        if (!m.frequenta_desde && (!m.nascimento || m.nascimento <= hojeIso().replace(/^\d+/, (a) => a - 12))) falta.push('frequenta');
         // Novidades de 13/12/2026 (mesma lógica da função do banco real)
         for (const e of escalas) {
           const cu = this.t.cultos.find((x) => x.data.date === e.data);

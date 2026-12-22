@@ -53,6 +53,8 @@ async function cdCarregar(id) {
 
   // Do cadastro
   add(m.criado_em, '📝', 'Cadastro no app da igreja');
+  // Pode ser só o ano ou mês e ano: completa para ordenar, mas mostra só o que a pessoa informou
+  if (m.frequenta_desde) add((m.frequenta_desde + '-01-01').slice(0, 10), '⛪', 'Começou a frequentar a igreja', { quando: freqTexto(m.frequenta_desde) });
   add(m.aceitou_jesus, '✝️', 'Aceitou Jesus');
   add(m.discipulado_inicio, '📘', 'Começou o discipulado');
   add(m.discipulado_fim, '🎓', 'Concluiu o discipulado');
@@ -106,7 +108,7 @@ function cdPintar() {
     <div class="sub" style="margin:8px 0">${ultimo ? `Último cuidado: <b>${cdData(ultimo.data)}</b> (há ${dias(ultimo.data)} dias)` : 'Nenhum cuidado registrado ainda.'}
       ${ultPres ? ` · Última presença: <b>${cdData(ultPres.data)}</b>` : ''}</div>
     ${cd.itens.length ? `<ul class="cd-linha">${cd.itens.slice(0, cd.mostrar).map((x) => `<li><span class="cd-ico">${x.ico}</span><div><div>${esc(x.texto)}</div>
-      <div class="sub">${cdData(x.data)}${x.por ? ` · ${esc(x.por.split('@')[0])}` : ''}</div>${x.nota ? `<div class="cd-nota">${esc(x.nota)}</div>` : ''}</div></li>`).join('')}</ul>
+      <div class="sub">${x.quando || cdData(x.data)}${x.por ? ` · ${esc(x.por.split('@')[0])}` : ''}</div>${x.nota ? `<div class="cd-nota">${esc(x.nota)}</div>` : ''}</div></li>`).join('')}</ul>
       ${cd.itens.length > cd.mostrar ? `<button class="btn btn-sec" data-cd-mais>Ver mais (${cd.itens.length - cd.mostrar})</button>` : ''}` : '<div class="vazio">Ainda não há nada registrado.</div>'}`;
 }
 

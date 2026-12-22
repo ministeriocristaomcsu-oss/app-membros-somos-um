@@ -361,7 +361,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FUNCOES = { abertura: 'Abertura', recepcao: 'Recepção', apoio_recepcao: 'Apoio Recepção', oferta: 'Oferta', palco: 'Apoio de Palco', geral: 'Apoio Geral',
   estac: 'Estacionamento', encerramento: 'Encerramento', leitura: 'Leitura do Texto', oracao: 'Oração Elementos', distribuicao: 'Distribuição' };
-const NOMES_FALTA = { nascimento: 'data de nascimento', casamento: 'data de casamento', endereco: 'endereço', foto: 'foto', imagem: 'autorização de imagem', email: 'e-mail' };
+const NOMES_FALTA = { nascimento: 'data de nascimento', casamento: 'data de casamento', endereco: 'endereço', foto: 'foto', imagem: 'autorização de imagem', email: 'e-mail', frequenta: 'desde quando frequenta a igreja' };
 const hoje = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
 
 // Guarda o link pessoal neste aparelho: quem salvar "minha.html" na tela inicial volta para a própria página
