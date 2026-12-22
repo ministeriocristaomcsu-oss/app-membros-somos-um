@@ -82,6 +82,7 @@ function dadosIniciais() {
     enquetes: [],
     enquete_votos: [],
     conversa_horarios: [],
+    cartas_proposito: [],
     leitura_marcas: [],
     kids_checkin: [],
     push_inscricoes: [],
