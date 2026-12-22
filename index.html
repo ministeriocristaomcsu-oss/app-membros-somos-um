@@ -361,6 +361,7 @@
 <script src="tesouraria.js?v=20261220"></script>
 <script src="escalas.js?v=20261212"></script>
 <script src="oracao.js?v=20261128"></script>
+<script src="frequenta.js?v=1"></script>
 <script src="jornada.js?v=20261212"></script>
 <script src="pix.js?v=20261207"></script>
 <script src="eventos-valores.js?v=20261214"></script>
@@ -373,7 +374,7 @@
 <script src="mural-admin.js?v=2"></script>
 <script src="adesao.js?v=20261220"></script>
 <script src="retrospectiva.js?v=1"></script>
-<script src="cuidado.js?v=1"></script>
+<script src="cuidado.js?v=2"></script>
 <script src="pendencias.js?v=3"></script>
 <script src="dons.js?v=2"></script>
 <script src="ajudas.js?v=1"></script>
@@ -984,10 +985,14 @@ function opcionaisFaltando(m) {
   const f = [];
   if (estado.souAdmin && !estado.docs[m.id]?.rg) f.push('RG');
   if (!m.email) f.push('e-mail');
+  if (faltaFrequenta(m)) f.push('desde quando frequenta a igreja');
   if (!m.lgpd_consentimento) f.push('autorização da LGPD');
   return f;
 }
-const CAMPO_DO_LINK = { 'autorização de imagem': 'imagem', 'data de nascimento': 'nascimento', 'data de casamento': 'casamento', 'endereço': 'endereco', CPF: 'cpf', RG: 'rg', 'e-mail': 'email', foto: 'foto', 'autorização da LGPD': 'lgpd' };
+// Não entra em faltando(): senão todos os cadastros virariam "incompletos" no Mutirão e nas pendências
+const freqTemColuna = () => estado.membros.some((m) => 'frequenta_desde' in m);
+const faltaFrequenta = (m) => freqTemColuna() && !m.frequenta_desde && (idade(m) ?? 99) > 11;
+const CAMPO_DO_LINK = { 'autorização de imagem': 'imagem', 'data de nascimento': 'nascimento', 'data de casamento': 'casamento', 'endereço': 'endereco', CPF: 'cpf', RG: 'rg', 'e-mail': 'email', foto: 'foto', 'desde quando frequenta a igreja': 'frequenta', 'autorização da LGPD': 'lgpd' };
 function pedirDados(m) {
   const f = [...faltando(m), ...opcionaisFaltando(m)];
   const link = `${LINK_ATUALIZACAO}?p=${m.token_link}&nome=${encodeURIComponent(m.nome)}&f=${f.map((x) => CAMPO_DO_LINK[x]).join(',')}`;
@@ -1025,12 +1030,13 @@ function abrirForm(id, novo = {}) {
   const meusFilhos = id ? filhos(m) : [];
   const opt = (obj, val) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === val ? 'selected' : ''}>${v}</option>`).join('');
   const outros = estado.membros.filter((x) => x.id !== id);
+  const falta = id ? [...faltando(m), ...(faltaFrequenta(m) ? ['desde quando frequenta a igreja'] : [])] : [];
   mostrarAba('form');
   $('#aba-form').innerHTML = `
     ${barraVoltar(id ? 'Editar cadastro' : 'Novo cadastro', formVoltar)}
-    ${id && faltando(m).length ? `<div class="card">
+    ${falta.length ? `<div class="card">
       <div class="nome">Falta no cadastro</div>
-      <div class="sub">${esc(faltando(m).join(', '))}</div>
+      <div class="sub">${esc(falta.join(', '))}</div>
       ${telefoneWa(m.telefone) ? '<div class="acoes"><button class="btn btn-wa" id="f-pedir">📲 Pedir ao membro pelo WhatsApp</button></div>' : '<p class="dica">Sem WhatsApp cadastrado para mandar o pedido.</p>'}
     </div>` : ''}
     ${id && telefoneWa(m.telefone) ? `<div class="acoes" style="margin:0 0 10px"><button class="btn btn-sec" id="f-minha">📱 Enviar o link "Minha Somos Um"</button></div>` : ''}
@@ -1085,6 +1091,8 @@ function abrirForm(id, novo = {}) {
 
     <div class="card">
       <div class="so-adulto">
+      ${freqTemColuna() ? `<label for="f-freq-ano">Frequenta a igreja desde</label>${freqCampos('f-freq', m.frequenta_desde)}
+      <p class="dica">Não lembra o dia? Pode colocar só o mês e o ano, ou só o ano.</p>` : ''}
       <label class="check"><input type="checkbox" id="f-batizado" ${m.batizado ? 'checked' : ''}> Batizado(a) nas águas</label>
       <div id="f-bloco-batismo"><label for="f-data_batismo">Data do batismo</label><input id="f-data_batismo" type="date" value="${esc(m.data_batismo)}"></div>
       ${jrTemColunas() ? `<div class="grade" style="margin-top:4px">
@@ -1209,6 +1217,10 @@ async function salvarMembro(id) {
   if (dados.categoria === 'crianca_jovem' && !dados.nascimento) erros.push('Preencha a data de nascimento para saber a faixa (Kids, Juniores, Adolescentes ou Jovens).');
   if (dados.telefone && !telefoneWa(dados.telefone)) erros.push('O WhatsApp precisa ter DDD + número (ex.: 41 99999-9999).');
   if (dados.responsavel_telefone && !telefoneWa(dados.responsavel_telefone)) erros.push('O WhatsApp do responsável precisa ter DDD + número.');
+  if ($('#f-freq-ano')) {
+    const freq = freqLer('f-freq', dados.nascimento);
+    if (freq.erro) erros.push(freq.erro); else dados.frequenta_desde = freq.valor;
+  }
   if (dados.data_batismo && new Date(dados.data_batismo) > new Date()) erros.push('A data do batismo está no futuro.');
   if (id && (dados.pai_id === id || dados.mae_id === id)) erros.push('A pessoa não pode ser pai ou mãe dela mesma.');
   if (dados.nascimento && new Date(dados.nascimento) > new Date()) erros.push('A data de nascimento está no futuro.');
@@ -1517,10 +1529,11 @@ function renderPedidos() {
     const opcoes = `<option value="">➕ Criar cadastro novo</option>` + estado.membros.map((m) => `<option value="${m.id}" ${sug && sug.id === m.id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('');
     return `<div class="card" data-pedido="${p.id}">
       <div class="linha">${avatar(p)}<div class="info"><div class="nome">${esc(p.nome)}</div>${p.foto ? '<div class="sub">📷 enviou foto</div>' : ''}</div></div>
-      ${p.campos ? `<div class="sub">🔗 Link pessoal: mandou ${esc(p.campos.split(',').map((c) => ({ nascimento: 'nascimento', casamento: 'casamento', endereco: 'endereço', cpf: 'CPF', rg: 'RG', email: 'e-mail', foto: 'foto', lgpd: 'LGPD', imagem: 'autorização de imagem' }[c] || c)).join(', '))}</div>` : ''}
+      ${p.campos ? `<div class="sub">🔗 Link pessoal: mandou ${esc(p.campos.split(',').map((c) => ({ nascimento: 'nascimento', casamento: 'casamento', endereco: 'endereço', cpf: 'CPF', rg: 'RG', email: 'e-mail', foto: 'foto', lgpd: 'LGPD', imagem: 'autorização de imagem', frequenta: 'desde quando frequenta' }[c] || c)).join(', '))}</div>` : ''}
       <div class="sub">📱 ${esc(p.telefone)}${p.email ? ' · ' + esc(p.email) : ''}</div>
       <div class="sub">🎂 ${fmtIso(p.nascimento) || '—'}${p.casamento ? ' · 💍 ' + fmtIso(p.casamento) : ''}${p.conjuge_nome ? ' com ' + esc(p.conjuge_nome) : ''} · ${esc(ESTADOS_CIVIS[p.estado_civil] || '')}</div>
       ${p.endereco ? `<div class="sub">🏠 ${esc([p.endereco, p.numero, p.complemento].filter(Boolean).join(', '))} · ${esc(p.bairro)} · ${esc(p.cidade)}-${esc(p.uf)} · ${esc(p.cep)}</div>` : ''}
+      ${p.frequenta_desde ? `<div class="sub">⛪ Frequenta a igreja desde ${esc(freqTexto(p.frequenta_desde))}</div>` : ''}
       ${estado.docs['pedido:' + p.id] ? `<div class="sub">🪪 ${[estado.docs['pedido:' + p.id].cpf && 'CPF ' + esc(estado.docs['pedido:' + p.id].cpf), estado.docs['pedido:' + p.id].rg && 'RG ' + esc(estado.docs['pedido:' + p.id].rg)].filter(Boolean).join(' · ')}</div>` : ''}
       ${p.autoriza_imagem_publica != null ? `<div class="sub">📸 ${p.autoriza_imagem_publica ? 'autoriza' : 'NÃO autoriza'} uso da imagem em fotos, vídeos e lives</div>` : ''}
       <div class="sub">Enviado em ${new Date(p.criado_em).toLocaleDateString('pt-BR')}${p.aceita_mensagens ? '' : ' · não quer receber mensagens'}</div>
@@ -1562,6 +1575,7 @@ async function aplicarPedido(ped, membroId) {
   if (ped.autoriza_imagem_publica != null) dados.autoriza_imagem_publica = ped.autoriza_imagem_publica;
   if (ped.sexo) dados.sexo = ped.sexo;
   if (ped.email) dados.email = ped.email;
+  if (ped.frequenta_desde) dados.frequenta_desde = ped.frequenta_desde;
   // Endereço enviado pela própria pessoa substitui o antigo (CPF e RG o banco move sozinho)
   if (ped.endereco) ['cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade', 'uf'].forEach((k) => (dados[k] = ped[k] || ''));
   let id = membroId;
@@ -1604,6 +1618,7 @@ async function aplicarPedidoParcial(ped, id) {
   if (c.includes('nascimento') && ped.nascimento) dados.nascimento = ped.nascimento;
   if (c.includes('casamento') && ped.casamento) dados.casamento = ped.casamento;
   if (c.includes('email') && ped.email) dados.email = ped.email;
+  if (c.includes('frequenta') && ped.frequenta_desde) dados.frequenta_desde = ped.frequenta_desde;
   if (c.includes('lgpd')) dados.lgpd_consentimento = true;
   if (ped.autoriza_imagem_publica != null) dados.autoriza_imagem_publica = ped.autoriza_imagem_publica;
   if (c.includes('endereco') && ped.endereco) ['cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade', 'uf'].forEach((k) => (dados[k] = ped[k] || ''));
