@@ -257,6 +257,20 @@ test.describe('Atualizar cadastro (adulto)', () => {
     await page.click('#enviar');
     await expect(page.locator('#sucesso')).toBeVisible();
     expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ pedido_para: ID.tokenJoao, campos: 'frequenta', frequenta_desde: '2022' });
+    // No fim, o botão leva de volta para a página da pessoa
+    await page.click('#voltar-minha');
+    await expect(page.locator('#ola')).toContainText('Olá, João');
+  });
+  test('pai que completa o cadastro do filho volta para a página dele @celular', async ({ page, banco }) => {
+    const filho = banco.t.membros.find((m) => m.id === ID.pedrinho);
+    await page.goto(`/minha?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ola')).toContainText('Olá, João');
+    await page.goto(`/atualizar.html?p=${filho.token_link}&nome=Pedrinho&f=nascimento`);
+    await page.fill('#nascimento', '2019-05-10');
+    await expect(page.locator('#voltar-minha')).toBeHidden();
+    await page.click('#enviar');
+    await page.click('#voltar-minha');
+    await expect(page.locator('#ola')).toContainText('Olá, João');
   });
   test('cadastro completo leva desde quando frequenta', async ({ page, banco }) => {
     await page.goto('/atualizar.html');
@@ -268,6 +282,7 @@ test.describe('Atualizar cadastro (adulto)', () => {
     await page.click('#enviar');
     await expect(page.locator('#sucesso')).toBeVisible();
     expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ frequenta_desde: '2023-03' });
+    await expect(page.locator('#voltar-minha')).toBeHidden(); // cadastro novo ainda não tem página pessoal
   });
   test('foto não subiu (internet caiu): não grava o pedido sem foto', async ({ page, banco }) => {
     banco.falhas.push({ quando: (r) => r.caminho.startsWith('/storage/v1/object/fotos-membros'), status: 500, corpo: { message: 'erro' } });

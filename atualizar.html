@@ -49,6 +49,7 @@
   .foto img, .foto .vazia { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 12px; background: var(--line); }
   .foto .vazia { display: flex; align-items: center; justify-content: center; font-size: 40px; }
   .btn-sec { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .voltar-minha { display: block; margin-top: 12px; border-radius: 10px; padding: 14px; font-size: 16px; font-weight: 600; text-align: center; text-decoration: none; background: var(--red); color: #fff; }
   .links-igreja { display: grid; gap: 10px; margin: 22px 0 10px; }
   .links-igreja a { display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 600; text-decoration: none; }
   .lk-agenda { color: var(--ink); border: 1px solid var(--line); background: var(--card); }
@@ -159,6 +160,7 @@
     <p><b>Obrigado! Seus dados foram enviados.</b></p>
     <p style="font-size:14px" id="sucesso-texto">A secretaria da igreja vai conferir e fazer o seu cadastro. Deus abençoe!</p>
   </div>
+  <a id="voltar-minha" class="voltar-minha oculto" href="minha.html">← Voltar para a minha página</a>
   <div class="links-igreja">
     <a href="agenda.html" class="lk-agenda">📅 Agenda de cultos e eventos</a>
     <a href="https://www.instagram.com/mcsomosum" target="_blank" rel="noopener" class="lk-insta"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg> Siga no Instagram @mcsomosum</a>
@@ -299,8 +301,16 @@ $('#enviar').onclick = async () => {
   rasc.apagar();
   $('#formulario').classList.add('oculto');
   $('#sucesso').classList.remove('oculto');
+  // Volta para a Minha Somos Um: a deste celular (o pai que completou o cadastro do filho volta para a dele) ou a do link pessoal
+  let minha = null;
+  try { minha = localStorage.getItem('minha_token'); } catch { /* sem localStorage */ }
+  if (minha || pedidoPara) {
+    $('#voltar-minha').href = `minha.html?p=${encodeURIComponent(minha || pedidoPara)}`;
+    $('#voltar-minha').classList.remove('oculto');
+  }
   window.scrollTo(0, 0);
 };
 </script>
+<script src="voltar-minha.js?v=1"></script>
 </body>
 </html>
