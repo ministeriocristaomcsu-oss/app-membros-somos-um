@@ -53,7 +53,7 @@ const CAT = { membro: 'Membro', obreiro: 'Obreiro', lider: 'Líder', pastor: 'Pa
   if (error) { res.className = 'card nao'; res.textContent = 'Não foi possível conferir agora. Tente de novo em instantes.'; return; }
   if (!data || !data.ativo) { res.className = 'card nao'; res.innerHTML = '❌<b>Carteirinha não encontrada</b>Este código não é de um cadastro ativo da igreja.'; return; }
   res.className = 'card ok';
-  res.innerHTML = `✅<b>${esc(data.nome)}</b>${esc(CAT[data.categoria] || 'Membro')} ativo(a) · na família Somos Um desde ${esc(data.desde)}`;
+  res.innerHTML = `✅<b>${esc(data.nome)}</b>${esc(CAT[data.categoria] || 'Membro')} ativo(a)${data.desde ? ` · na família Somos Um desde ${esc(data.desde)}` : ''}`;
 })();
 </script>
 </body>

@@ -1,7 +1,8 @@
 // Carteirinha digital de membro (Minha Somos Um, 18/12/2026).
 // Dados: função minha_carteirinha (pelo link pessoal). Foto: função minha-foto (endereço temporário).
 // O QR leva para carteirinha.html?c=<código>, que mostra só "Fulano S. · Membro ativo".
-// Usa do minha.html: sb, $, esc, id. Usa lib/qrcode-generator e lib/html2canvas (carregado na hora de salvar).
+// "Na família desde": o que a pessoa informou no cadastro (frequenta_desde); sem isso, o ano do batismo na igreja; se não souber, a linha não aparece.
+// Usa freqTexto (frequenta.js). Usa do minha.html: sb, $, esc, id. Usa lib/qrcode-generator e lib/html2canvas (carregado na hora de salvar).
 
 const CT_SUPA = 'https://kucctooazibqfzlmqsws.supabase.co';
 const CT_SITE = 'https://ministeriocristaosomosum.com.br';
@@ -38,7 +39,7 @@ async function minhaCarteirinha() {
         <div class="ct-dados">
           <div class="ct-nome${c.nome.length > 24 ? ' ct-longo' : ''}">${esc(c.nome)}</div>
           <div class="ct-cat">${esc(ctCategoria(c))}</div>
-          <div class="ct-info">Na família desde ${esc(c.desde)}</div>
+          ${c.desde ? `<div class="ct-info">Na família desde ${esc(c.frequenta_desde ? freqTexto(c.frequenta_desde) : c.desde)}</div>` : ''}
           ${c.batizado && c.data_batismo ? `<div class="ct-info">Batizado(a) em ${esc(ctData(c.data_batismo))}</div>` : ''}
         </div>
       </div>

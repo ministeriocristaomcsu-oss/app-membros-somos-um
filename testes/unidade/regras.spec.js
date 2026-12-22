@@ -146,10 +146,15 @@ test.describe('Escalas', () => {
 
 test.describe('Frequenta a igreja desde', () => {
   test('aceita data completa, mês e ano ou só o ano, e recusa o que não existe', async ({ page }) => {
-    const r = await roda(page, () => [['12', '03', '2015'], ['', '03', '2015'], ['', '', '2015'], ['', '', ''], ['5', '', '2015'], ['5', '03', ''], ['31', '02', '2015'], ['', '', '215'], ['', '', '2999'], ['', '', '1980']]
+    const r = await roda(page, () => [['12', '03', '2022'], ['', '03', '2022'], ['', '', '2022'], ['', '', ''], ['5', '', '2022'], ['5', '03', ''], ['31', '02', '2022'], ['', '', '2999']]
       .map(([d, m, a]) => { const x = freqMontar(d, m, a, '1990-06-10'); return x.erro ? 'erro' : x.valor; }));
-    expect(r).toEqual(['2015-03-12', '2015-03', '2015', null, 'erro', 'erro', 'erro', 'erro', 'erro', 'erro']);
-    expect(await roda(page, () => ['2015-03-12', '2015-03', '2015'].map(freqTexto))).toEqual(['12/03/2015', 'março de 2015', '2015']);
+    expect(r).toEqual(['2022-03-12', '2022-03', '2022', null, 'erro', 'erro', 'erro', 'erro']);
+    expect(await roda(page, () => ['2022-03-12', '2022-03', '2022'].map(freqTexto))).toEqual(['12/03/2022', 'março de 2022', '2022']);
+  });
+  test('não aceita antes da fundação da igreja (21/06/2021) nem antes do nascimento', async ({ page }) => {
+    const r = await roda(page, () => [['20', '06', '2021', ''], ['21', '06', '2021', ''], ['', '05', '2021', ''], ['', '06', '2021', ''], ['', '', '2021', ''], ['', '', '2015', ''], ['', '', '2022', '2023-01-01']]
+      .map(([d, m, a, n]) => { const x = freqMontar(d, m, a, n); return x.erro ? 'erro' : x.valor; }));
+    expect(r).toEqual(['erro', '2021-06-21', 'erro', '2021-06', '2021', 'erro', 'erro']);
   });
 });
 

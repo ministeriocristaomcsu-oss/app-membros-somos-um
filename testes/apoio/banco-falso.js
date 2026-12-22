@@ -385,15 +385,15 @@ class BancoFalso {
       case 'minha_carteirinha': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
         if (!m) return null;
-        return { nome: m.nome.trim(), categoria: m.categoria, batizado: !!m.batizado, data_batismo: m.data_batismo || null, desde: Number((m.data_batismo || m.criado_em || '2025').slice(0, 4)),
-          nascimento: m.nascimento || null, codigo: m.cartao_codigo, tem_foto: !!m.foto };
+        return { nome: m.nome.trim(), categoria: m.categoria, batizado: !!m.batizado, data_batismo: m.data_batismo || null, desde: Number((m.frequenta_desde || (m.data_batismo >= '2021-06-21' && m.data_batismo) || '').slice(0, 4)) || null,
+          frequenta_desde: m.frequenta_desde || null, nascimento: m.nascimento || null, codigo: m.cartao_codigo, tem_foto: !!m.foto };
       }
       case 'carteirinha_conferir': {
         const cod = String(a.p_codigo || '').trim().toUpperCase();
         const m = cod.length === 10 && this.t.membros.find((x) => x.cartao_codigo === cod);
         if (!m) return null;
         const p = m.nome.trim().split(/\s+/);
-        return { nome: p.length > 1 ? `${p[0]} ${p.at(-1)[0]}.` : p[0], categoria: m.categoria, ativo: m.situacao === 'ativo', desde: Number((m.data_batismo || m.criado_em || '2025').slice(0, 4)) };
+        return { nome: p.length > 1 ? `${p[0]} ${p.at(-1)[0]}.` : p[0], categoria: m.categoria, ativo: m.situacao === 'ativo', desde: Number((m.frequenta_desde || (m.data_batismo >= '2021-06-21' && m.data_batismo) || '').slice(0, 4)) || null };
       }
       case 'minha_push_salvar': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
