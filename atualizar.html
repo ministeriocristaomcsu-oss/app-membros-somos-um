@@ -166,7 +166,7 @@
 </main>
 <script src="lib/supabase-2.45.4.min.js"></script>
 <script src="foto.js?v=20261129"></script>
-<script src="frequenta.js?v=1"></script>
+<script src="frequenta.js?v=2"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);
@@ -248,7 +248,7 @@ $('#enviar').onclick = async () => {
   // No link pessoal que só pede isto, precisa responder; nos outros casos é opcional
   const freq = pede('frequenta') ? freqLer('freq', v('nascimento')) : { valor: null, erro: '' };
   if (freq.erro) erros.push(freq.erro);
-  else if (!freq.valor && parcial && campos.every((c) => c === 'frequenta' || c === 'lgpd')) erros.push('Escreva pelo menos o ano em que começou a frequentar a igreja.');
+  else if (!freq.valor && parcial && campos.every((c) => c === 'frequenta' || c === 'lgpd')) erros.push('Escolha pelo menos o ano em que começou a frequentar a igreja.');
   if (pede('endereco') && v('cep').replace(/\D/g, '').length !== 8) erros.push('Confira o CEP (8 números).');
   if (pede('endereco') && (!v('endereco') || !v('numero') || !v('bairro') || !v('cidade') || v('uf').length !== 2)) erros.push('Preencha o endereço completo: rua, número, bairro, cidade e UF.');
   const cpf = v('cpf').replace(/\D/g, '');

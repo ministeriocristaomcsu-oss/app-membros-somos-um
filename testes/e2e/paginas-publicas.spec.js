@@ -253,21 +253,21 @@ test.describe('Atualizar cadastro (adulto)', () => {
     await expect(page.locator('#cep')).toBeHidden();
     await page.click('#enviar');
     await expect(page.locator('#erro')).toContainText('pelo menos o ano');
-    await page.fill('#freq-ano', '2015');
+    await page.selectOption('#freq-ano', '2022');
     await page.click('#enviar');
     await expect(page.locator('#sucesso')).toBeVisible();
-    expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ pedido_para: ID.tokenJoao, campos: 'frequenta', frequenta_desde: '2015' });
+    expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ pedido_para: ID.tokenJoao, campos: 'frequenta', frequenta_desde: '2022' });
   });
   test('cadastro completo leva desde quando frequenta', async ({ page, banco }) => {
     await page.goto('/atualizar.html');
     await preencher(page);
     await page.selectOption('#freq-mes', '03');
     await page.click('#enviar');
-    await expect(page.locator('#erro')).toContainText('escreva o ano');
-    await page.fill('#freq-ano', '2018');
+    await expect(page.locator('#erro')).toContainText('escolha o ano');
+    await page.selectOption('#freq-ano', '2023');
     await page.click('#enviar');
     await expect(page.locator('#sucesso')).toBeVisible();
-    expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ frequenta_desde: '2018-03' });
+    expect(ultima(banco, 'atualizacoes_cadastrais')).toMatchObject({ frequenta_desde: '2023-03' });
   });
   test('foto não subiu (internet caiu): não grava o pedido sem foto', async ({ page, banco }) => {
     banco.falhas.push({ quando: (r) => r.caminho.startsWith('/storage/v1/object/fotos-membros'), status: 500, corpo: { message: 'erro' } });
@@ -390,6 +390,23 @@ test.describe('Entrar pelo celular (/eu)', () => {
 });
 
 test.describe('Carteirinha digital', () => {
+  test('carteirinha mostra desde quando a pessoa frequenta a igreja @celular', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    Object.assign(joao, { frequenta_desde: '2022-03', data_batismo: '2023-05-20' });
+    await page.goto(`/minha?p=${joao.token_link}`);
+    await expect(page.locator('#ct-cartao')).toContainText('Na família desde março de 2022');
+    await page.goto(`/carteirinha?c=${joao.cartao_codigo}`);
+    await expect(page.locator('#res')).toContainText('desde 2022');
+    // Quem ainda não informou continua com o ano do batismo
+    joao.frequenta_desde = null;
+    await page.goto(`/minha?p=${joao.token_link}`);
+    await expect(page.locator('#ct-cartao')).toContainText('Na família desde 2023');
+    // Batismo antes de a igreja existir (em outra igreja) não conta
+    joao.data_batismo = '2010-01-10';
+    await page.goto(`/minha?p=${joao.token_link}`);
+    await expect(page.locator('#ct-cartao')).toContainText('Batizado(a) em 10/01/2010');
+    await expect(page.locator('#ct-cartao')).not.toContainText('Na família desde');
+  });
   test('aparece na Minha Somos Um com nome, categoria e QR que confere sem expor dados @celular', async ({ page, banco }) => {
     const joao = banco.t.membros.find((m) => m.id === ID.joao);
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
