@@ -115,7 +115,7 @@ function renderPatrimonio() {
     <p class="dica">Tudo o que é da igreja: onde está, em que estado, quanto vale e quem cuida.</p>
     <div class="card" style="text-align:center"><div class="nome" style="font-size:26px">${ptReais(ptTotal(ativos))}</div><div class="sub">valor total do patrimônio${semValor ? ` · ${semValor} ${semValor === 1 ? 'item ainda sem valor' : 'itens ainda sem valor'}` : ''}</div></div>
     <div class="kpis">${kpi('ativos', ativos.length, 'itens cadastrados')}${kpi('conferir', conta('conferir'), `falta conferir em ${ptAno()}`)}${kpi('conserto', conta('conserto'), 'precisam de conserto')}${kpi('emprestados', conta('emprestados'), 'emprestados')}</div>
-    <div class="acoes" style="margin:12px 0"><button class="btn btn-pri" id="pt-novo">+ Novo item</button><button class="btn btn-sec" id="pt-colar">${pt.colar ? 'Fechar lista' : '📋 Colar lista'}</button><a class="btn btn-sec" id="pt-relatorio" href="patrimonio.html" target="_blank" style="text-align:center;text-decoration:none">🖨️ Relatório e etiquetas</a></div>
+    <div class="acoes" style="margin:12px 0"><button class="btn btn-pri" id="pt-novo">+ Novo item</button><button class="btn btn-sec" id="pt-colar">${pt.colar ? 'Fechar lista' : '📋 Colar lista'}</button><a class="btn btn-sec" id="pt-relatorio" href="patrimonio.html" target="_blank" style="text-align:center;text-decoration:none">🖨️ Relatório e etiquetas</a><button class="btn btn-sec" id="pt-termos">📝 Termos de doação</button></div>
     ${pt.colar ? ptColarHtml() : ''}
     <div class="barra"><input id="pt-busca" type="search" placeholder="Buscar por nome, número, marca ou pessoa" aria-label="Buscar item" value="${esc(pt.busca)}"></div>
     <div class="grade"><div class="inteiro"><label for="pt-filtro">Mostrar</label><select id="pt-filtro">${Object.entries(PT_FILTROS).map(([k, [t]]) => `<option value="${k}" ${k === pt.filtro ? 'selected' : ''}>${t} (${conta(k)})</option>`).join('')}</select></div>
@@ -123,6 +123,7 @@ function renderPatrimonio() {
       <div><label for="pt-local">Local</label><select id="pt-local"><option value="">Todos</option>${ptLocais().map((l) => `<option ${l === pt.local ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
     <div id="pt-lista" style="margin-top:12px">${ptListaHtml()}</div>`;
   $('#pt-novo').onclick = () => abrirBem();
+  $('#pt-termos').onclick = () => { td.lista = null; mostrarAba('termos'); window.scrollTo(0, 0); };
   $('#pt-colar').onclick = () => { pt.colar = !pt.colar; renderPatrimonio(); if (pt.colar) $('#pt-texto').focus(); };
   $('#pt-busca').oninput = (e) => { pt.busca = e.target.value; $('#pt-lista').innerHTML = ptListaHtml(); };
   for (const k of ['filtro', 'categoria', 'local']) $('#pt-' + k).onchange = (e) => { pt[k] = e.target.value; $('#pt-lista').innerHTML = ptListaHtml(); };
@@ -198,6 +199,7 @@ function abrirBem(id) {
     <div id="bm-erro" class="aviso oculto"></div>
     <div class="acoes"><button class="btn btn-pri" id="bm-salvar">Salvar</button><button class="btn btn-sec" data-voltar="patrimonio">Voltar</button></div>
     ${id ? `<div class="acoes"><a class="btn btn-sec" href="patrimonio.html?ver=etiquetas&n=${b.numero}" target="_blank" style="text-align:center;text-decoration:none">🏷️ Etiqueta deste item</a>${estado.souAdmin ? '<button class="btn btn-perigo" id="bm-excluir">Excluir</button>' : ''}</div>
+      ${ptAtivo(b) && !b.termo_id ? `<div class="acoes">${b.origem === 'doacao' ? `<button class="btn btn-sec" data-td-bem="${id}" data-tipo="recebida">📝 Termo de quem doou</button>` : ''}<button class="btn btn-sec" data-td-bem="${id}" data-tipo="entregue">📝 Doar este item (termo)</button></div>` : ''}
       <p class="dica">Se a igreja não tem mais o item, mude a situação para "Baixado": ele sai da conta, mas o histórico fica guardado.</p>` : ''}`;
 
   montarBotoesFoto('#bm-foto-botoes', { camera: 'environment', aoEscolher: (blob) => {

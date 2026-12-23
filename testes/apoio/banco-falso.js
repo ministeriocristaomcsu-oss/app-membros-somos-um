@@ -46,12 +46,20 @@ const PADROES = {
   visitantes_contatos: () => ({ etapa: 'avulso', canal: 'whatsapp', nota: '' }),
   patrimonio: () => ({ numero: proximoNumero++, categoria: 'outros', quantidade: 1, local: '', estado: 'bom', situacao: 'em_uso', marca: '', serie: '', valor: null, origem: '', origem_nome: '', forma_pagamento: null, adquirido_em: null,
     responsavel_id: null, responsavel_nome: '', emprestado_id: null, emprestado_nome: '', devolver_em: null, baixa_em: null, baixa_motivo: '', foto: '', observacoes: '', conferido_em: null, conferido_por: '', criado_por: '' }),
+  termos_doacao: () => ({ numero: proximoTermo++, token: uuid(), pessoa_id: null, pessoa_telefone: '', observacoes: '', codigo: '', pessoa_assinante: '', pessoa_documento: '', pessoa_assinatura: '', pessoa_assinou_em: null, pessoa_ip: '', pessoa_aparelho: '',
+    igreja_assinante: '', igreja_cargo: '', igreja_assinatura: '', igreja_assinou_em: null, igreja_email: '', patrimonio_em: null, cancelado_em: null, cancelado_por: '', criado_por: '' }),
 };
+let proximoTermo = 1;
+// Só estas colunas a equipe grava direto (GRANT por coluna no banco real); assinatura, só pelas funções
+const COLUNAS_TERMO = ['tipo', 'pessoa_id', 'pessoa_nome', 'pessoa_telefone', 'itens', 'data_entrega', 'observacoes', 'texto'];
+const codigoTermo = (t) => crypto.createHash('sha256').update(JSON.stringify([t.numero, t.tipo, t.pessoa_nome, t.itens, t.data_entrega, t.observacoes, t.texto])).digest('hex');
+const tracoOk = (d) => typeof d === 'string' && d.length >= 40 && d.length <= 20000 && /^M[ML0-9 ]+$/.test(d);
 
 // Regras (CHECK) do banco real nas tabelas que o público preenche: se o app deixar passar
 // um dado que o banco recusa, a pessoa veria só "Não foi possível enviar" (o teste pega isso).
 const hojeStr = () => hojeIso();
 const CHECKS = {
+  termos_doacao: (l) => ['recebida', 'entregue'].includes(l.tipo) && l.pessoa_nome?.trim().length >= 3 && Array.isArray(l.itens) && l.itens.length >= 1 && l.itens.length <= 40 && !!l.data_entrega && l.texto?.length >= 100 && l.texto.length <= 8000,
   patrimonio: (l) => l.nome?.trim().length >= 2 && l.nome.length <= 120 && l.quantidade >= 1 && l.quantidade <= 10000 && (l.valor == null || l.valor >= 0)
     && ['novo', 'bom', 'regular', 'ruim'].includes(l.estado) && ['em_uso', 'guardado', 'emprestado', 'manutencao', 'baixado'].includes(l.situacao)
     && (l.situacao !== 'baixado' || !!l.baixa_em) && (l.situacao !== 'emprestado' || l.emprestado_nome.trim().length >= 2) && (!l.foto || /^patrimonio\/[0-9a-f-]{36}-\d+\.jpg$/.test(l.foto)),
@@ -118,6 +126,8 @@ class BancoFalso {
       case 'tesouraria_lancamentos': case 'tesouraria_contas_fixas': return c.tesoureiro;
       case 'resumo_destinatarios': return c.admin;
       case 'patrimonio': return op === 'delete' ? c.admin : aut; // excluir de vez: só administrador
+      case 'termos_doacao': { const livre = !linha.pessoa_assinou_em && !linha.igreja_assinou_em; return op === 'delete' ? c.admin && livre : op === 'update' ? aut && livre && !linha.cancelado_em : aut; }
+      case 'termos_doacao_documentos': return op === 'select' && c.admin;
       case 'push_avisos': return c.admin && (op === 'select' || (op === 'insert' && linha.enviado_em == null));
       case 'minha_semeaduras': case 'tesouraria_config': return c.tesoureiro; // avisos de Pix: só tesoureiros
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
@@ -253,6 +263,7 @@ class BancoFalso {
     const umSo = (cab['accept'] || '').includes('vnd.pgrst.object');
     const devolve = prefer.includes('return=representation');
     let resultado;
+    if (tabela === 'termos_doacao' && ['POST', 'PATCH'].includes(metodo) && [corpo].flat().some((l) => Object.keys(l).some((k) => !COLUNAS_TERMO.includes(k)))) throw new ErroBanco(403, '42501', 'permission denied for table termos_doacao');
     if (metodo === 'GET' || metodo === 'HEAD') {
       const todas = this.linhas(tabela).filter((l) => this.pode(tabela, 'select', l, c));
       let r = BancoFalso.ordena(BancoFalso.filtra(todas, params), params.get('order'));
@@ -611,6 +622,53 @@ class BancoFalso {
         if (c.anon) throw new ErroBanco(401, '42501', 'permission denied for function celula_buscar_membro');
         if (!(c.lider(a.p_atividade) || c.autorizado) || String(a.p_nome || '').trim().length < 3) return [];
         return this.t.membros.filter((m) => m.situacao === 'ativo' && norm(m.nome).includes(norm(a.p_nome))).sort((x, y) => x.nome.localeCompare(y.nome)).slice(0, 15).map((m) => ({ id: m.id, nome: m.nome }));
+      }
+      case 'termo_publico': {
+        const t = this.t.termos_doacao.find((x) => x.token === a.p_token);
+        if (!t) return null;
+        if (t.cancelado_em) return { numero: t.numero, cancelado: true };
+        const { id, token, pessoa_id, pessoa_telefone, igreja_email, criado_por, criado_em, patrimonio_em, cancelado_em, cancelado_por, ...ve } = t;
+        return { ...ve, codigo: codigoTermo(t) };
+      }
+      case 'termo_assinar': {
+        const t = this.t.termos_doacao.find((x) => x.token === a.p_token);
+        if (!t || t.cancelado_em) return { ok: false, motivo: 'link' };
+        if (t.pessoa_assinou_em) return { ok: false, motivo: 'ja_assinado' };
+        if (a.p_codigo !== codigoTermo(t)) return { ok: false, motivo: 'mudou' };
+        if (!/^\S+ .+/.test(a.p_nome)) return { ok: false, motivo: 'nome' };
+        if (!/^(\d{11}|[0-9A-Z]{12}\d{2})$/.test(a.p_documento)) return { ok: false, motivo: 'documento' };
+        if (!tracoOk(a.p_assinatura)) return { ok: false, motivo: 'assinatura' };
+        const d = a.p_documento;
+        Object.assign(t, { codigo: a.p_codigo, pessoa_assinante: a.p_nome, pessoa_assinatura: a.p_assinatura, pessoa_assinou_em: agoraIso(), pessoa_ip: '203.0.113.7', pessoa_aparelho: 'Mozilla/5.0 (Linux; Android 14) Chrome/120',
+          pessoa_documento: d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : d.replace(/(..)(...)(...)(....)(..)/, '$1.$2.$3/$4-$5') });
+        this.t.termos_doacao_documentos.push({ termo_id: t.id, documento: d });
+        return { ok: true };
+      }
+      case 'termo_assinar_igreja': case 'termo_cancelar': case 'termo_patrimonio': {
+        if (!c.autorizado) throw new ErroBanco(403, '42501', 'sem acesso');
+        const t = this.t.termos_doacao.find((x) => x.id === a.p_id);
+        if (nome === 'termo_cancelar') {
+          if (t.pessoa_assinou_em && !c.admin) return { ok: false, motivo: 'admin' };
+          if (t.cancelado_em || t.patrimonio_em) return { ok: false, motivo: 'patrimonio' };
+          Object.assign(t, { cancelado_em: agoraIso(), cancelado_por: c.email }); return { ok: true };
+        }
+        if (t.cancelado_em) return { ok: false, motivo: 'link' };
+        if (nome === 'termo_assinar_igreja') {
+          if (t.igreja_assinou_em) return { ok: false, motivo: 'ja_assinado' };
+          if (!tracoOk(a.p_assinatura)) return { ok: false, motivo: 'assinatura' };
+          Object.assign(t, { codigo: codigoTermo(t), igreja_assinante: a.p_nome, igreja_cargo: a.p_cargo, igreja_assinatura: a.p_assinatura, igreja_assinou_em: agoraIso(), igreja_email: c.email }); return { ok: true };
+        }
+        if (!t.pessoa_assinou_em || t.patrimonio_em) return { ok: false, motivo: 'situacao' };
+        const doBem = (i) => this.t.patrimonio.find((b) => b.id === i.bem_id);
+        if (t.tipo === 'recebida') for (const e of a.p_itens) {
+          const i = t.itens[e.i], origem = { origem: 'doacao', origem_nome: t.pessoa_nome, adquirido_em: t.data_entrega, termo_id: t.id };
+          if (i.bem_id) Object.assign(doBem(i), origem);
+          else this.t.patrimonio.push({ ...PADROES.patrimonio(), id: uuid(), nome: i.nome, categoria: e.categoria, quantidade: i.quantidade, local: a.p_local, estado: i.estado, valor: i.valor, ...origem });
+        } else for (const i of t.itens.filter((x) => x.bem_id)) {
+          const b = doBem(i);
+          if (b.quantidade > i.quantidade) b.quantidade -= i.quantidade; else Object.assign(b, { situacao: 'baixado', baixa_em: t.data_entrega, baixa_motivo: 'Doado para ' + t.pessoa_nome, termo_id: t.id });
+        }
+        t.patrimonio_em = agoraIso(); return { ok: true };
       }
       case 'usuario_autorizado': case 'usuario_administrador': case 'usuario_lider_celula':
         if (c.anon) throw new ErroBanco(401, '42501', `permission denied for function ${nome}`);

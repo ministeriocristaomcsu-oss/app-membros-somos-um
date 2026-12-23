@@ -118,7 +118,9 @@ begin
     ('resumos_enviados',            '0', '0', 'T', 'T', 'T', '0', '0'),
     ('presencas_resumo',            '0', '0', 'T', 'T', 'T', '0', '0'),
     ('ultima_presenca',             '0', '0', 'T', 'T', 'T', '0', '0'),
-    ('patrimonio',                  '0', '0', 'T', 'T', 'T', '0', '0')
+    ('patrimonio',                  '0', '0', 'T', 'T', 'T', '0', '0'),
+    ('termos_doacao',               '0', '0', 'T', 'T', 'T', '0', '0'),
+    ('termos_doacao_documentos',    '0', '0', '0', '0', 'T', '0', '0')
   ) as x(tabela, anon, estranho, secretario, tesoureiro, admin, midia, lider)
   loop
     execute format('select count(*) from public.%I', lin.tabela) into n; -- total real (como dono do banco)
@@ -157,6 +159,8 @@ begin
     ('anon', 'negado', 'buscar membro da célula',          format($$select count(*)::text from public.celula_buscar_membro(%L, 'ana')$$, cel)),
     ('anon', 'negado', 'Minha Somos Um com link inventado',$$select public.minha_somos_um(gen_random_uuid())::text$$),
     ('anon', 'negado', 'família pela presença c/ código errado', $$select count(*)::text from public.presenca_familia('nao-existe', '41999999999')$$),
+    ('anon', 'negado', 'criar termo de doação',            $$insert into public.termos_doacao (tipo, pessoa_nome, itens, data_entrega, texto) values ('recebida', 'QA Teste', '[{"nome":"QA"}]', current_date, repeat('x', 100))$$),
+    ('anon', 'negado', 'termo com link inventado',         $$select public.termo_publico(gen_random_uuid())::text$$),
     ('anon', 'ok',     'agenda pública',                   $$select public.agenda_publica()::text$$),
     ('anon', 'negado', 'foto fora da pasta pedidos',       $$insert into storage.objects (bucket_id, name) values ('fotos-membros', 'membros/qa.jpg')$$),
     ('anon', 'ok',     'foto do pedido',                   $$insert into storage.objects (bucket_id, name) values ('fotos-membros', 'pedidos/00000000-0000-4000-8000-000000000001.jpg')$$),
@@ -168,6 +172,8 @@ begin
     ('secretario', 'ok',     'alterar membro',             format($$update public.membros set observacoes = observacoes where id = %L$$, mid)),
     ('secretario', 'ok',     'incluir item no patrimônio', $$insert into public.patrimonio (nome, local) values ('QA item', 'QA')$$),
     ('secretario', 'negado', 'excluir item do patrimônio', $$delete from public.patrimonio$$),
+    ('secretario', 'ok',     'criar termo de doação',      $$insert into public.termos_doacao (tipo, pessoa_nome, itens, data_entrega, texto) values ('recebida', 'QA Teste', '[{"nome":"QA","quantidade":1,"estado":"bom"}]', current_date, repeat('x', 100))$$),
+    ('secretario', 'negado', 'gravar assinatura direto no termo', $$insert into public.termos_doacao (tipo, pessoa_nome, itens, data_entrega, texto, pessoa_assinou_em) values ('recebida', 'QA Teste', '[{"nome":"QA"}]', current_date, repeat('x', 100), now())$$),
     ('secretario', 'negado', 'se tornar administrador',    $$update public.usuarios_autorizados set administrador = true where email = 'qa-secretario@teste.invalid'$$),
     ('secretario', 'negado', 'dar acesso a outra pessoa',  $$insert into public.usuarios_autorizados (email) values ('qa-novo@teste.invalid')$$),
     ('secretario', 'negado', 'tirar o acesso do admin',    $$delete from public.usuarios_autorizados where email = 'qa-admin@teste.invalid'$$),
