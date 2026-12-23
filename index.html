@@ -354,6 +354,8 @@
     <section id="aba-celulas" class="oculto"></section>
     <section id="aba-patrimonio" class="oculto"></section>
     <section id="aba-bem" class="oculto"></section>
+    <section id="aba-termos" class="oculto"></section>
+    <section id="aba-termo" class="oculto"></section>
   </main>
 </div>
 <div id="toast"></div>
@@ -387,7 +389,9 @@
 <script src="topo.js?v=2"></script>
 <script src="celulas.js?v=1"></script>
 <script src="patrimonio-dados.js?v=1"></script>
-<script src="patrimonio.js?v=1"></script>
+<script src="patrimonio.js?v=2"></script>
+<script src="termo-dados.js?v=1"></script>
+<script src="termos.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -2912,7 +2916,7 @@ function mostrarAba(aba) {
   telaSuja = false;
   document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('oculto', s.id !== 'aba-' + aba));
   document.querySelectorAll('nav button[data-aba], #menu-mais button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
-  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas', 'oracao', 'jornada', 'inscricoes', 'celulas', 'patrimonio', 'bem'].includes(aba));
+  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas', 'oracao', 'jornada', 'inscricoes', 'celulas', 'patrimonio', 'bem', 'termos', 'termo'].includes(aba));
   $('#menu-mais').classList.add('oculto');
   if (aba === 'celulas' && typeof clInvalidar === 'function') clInvalidar();
   if (aba !== 'form') render();
@@ -2936,6 +2940,7 @@ function render() {
   if (estado.aba === 'inscricoes') renderInscricoes();
   if (estado.aba === 'celulas' && typeof renderCelulas === 'function') renderCelulas();
   if (estado.aba === 'patrimonio' && typeof renderPatrimonio === 'function') renderPatrimonio();
+  if (estado.aba === 'termos' && typeof renderTermos === 'function') renderTermos();
   if (typeof atualizarTopo === 'function') atualizarTopo();
 }
 document.querySelectorAll('nav button[data-aba], #menu-mais button[data-aba]').forEach((b) => (b.onclick = () => { if (!podeSair()) { $('#menu-mais').classList.add('oculto'); return; } mostrarAba(b.dataset.aba); window.scrollTo(0, 0); }));

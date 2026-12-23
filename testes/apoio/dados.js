@@ -82,6 +82,8 @@ function dadosIniciais() {
       bem({ id: 'f0000000-0000-4000-8000-000000000003', numero: 3, nome: 'Projetor', categoria: 'video', local: 'Templo', situacao: 'emprestado', emprestado_id: ID.joao, emprestado_nome: 'João Teste da Silva', devolver_em: diasAtras(2), conferido_em: hoje }),
       bem({ id: 'f0000000-0000-4000-8000-000000000004', numero: 4, nome: 'Fogão velho', categoria: 'cozinha', local: 'Cozinha', situacao: 'baixado', valor: 300, baixa_em: diasAtras(30), baixa_motivo: 'Doado' }),
     ],
+    termos_doacao: [],
+    termos_doacao_documentos: [],
     minha_recados: [],
     push_avisos: [],
     mural: [],
