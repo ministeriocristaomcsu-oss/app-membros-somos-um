@@ -267,7 +267,7 @@ test.describe('Oração', () => {
     await abrirApp(page, entrarComo);
     await aba(page, 'oracao');
     await page.locator('#aba-oracao [data-ora-sit=orando]').first().click();
-    await expect.poll(() => banco.t.pedidos_oracao.filter((p) => p.situacao === 'orando').length).toBe(1);
+    await expect.poll(() => banco.t.pedidos_oracao.filter((p) => p.situacao === 'orando').length).toBe(2); // um já vem orando na base
   });
   test('pedido sigiloso não mostra o texto na lista para a intercessão', async ({ page, context, entrarComo }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -671,6 +671,15 @@ test.describe('Tesouraria', () => {
     banco.arquivos['comprovantes-semear/c0000000-0000-4000-8000-000000000002.jpg'] = true;
     const link = await page.evaluate(async () => (await sb.storage.from('comprovantes-semear').createSignedUrl('c0000000-0000-4000-8000-000000000002.jpg', 60)).data);
     expect(link).toBeNull(); // comprovante de dízimo: só tesoureiro abre
+  });
+  test('saldo acumulado conta todos os meses anteriores, mesmo com mais de 1.000 lançamentos', async ({ page, banco, entrarComo }) => {
+    const base = { ...banco.t.tesouraria_lancamentos[0], membro_id: null, data: '2020-01-10', descricao: 'antigo' };
+    for (let i = 0; i < 1200; i++) banco.t.tesouraria_lancamentos.push({ ...base, id: 'a' + i, valor: 1, forma_pagamento: i < 200 ? 'Dinheiro' : 'Pix' });
+    await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
+    await page.click('#nav-tesouraria');
+    await expect(page.locator('#aba-tesouraria')).toContainText('1.259,50'); // 1.200 antigos + 100 - 40,50 do mês
+    await expect(page.locator('#aba-tesouraria')).toContainText('200,00');
+    expect(banco.chamadas.filter((c) => c.caminho === '/rest/v1/tesouraria_lancamentos' && c.metodo === 'GET')).toHaveLength(1);
   });
   test('lança uma entrada e o saldo muda', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
