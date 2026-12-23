@@ -816,6 +816,56 @@ test.describe('Conversa com o pastor na Minha (20/12)', () => {
   });
 });
 
+test.describe('Meu propósito 2027 (23/12)', () => {
+  test('registra o alvo, acompanha por mês, muda e marca como alcançado @celular', async ({ page, banco }) => {
+    page.on('dialog', (d) => d.accept());
+    banco.diaProposito = '2027-01-18';
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#pp-comecar');
+    await page.click('#pp-salvar');
+    await expect(page.locator('#toast')).toContainText('Escolha uma área');
+    await page.click('[data-area="servir"]');
+    await page.fill('#pp-alvo', 'Servir <b>no Kids</b>');
+    await page.fill('#pp-passo', 'Falar com a líder');
+    await page.click('#pp-salvar');
+    await expect(page.locator('.pp-alvo')).toHaveText('Servir <b>no Kids</b>');
+    await expect(page.locator('#pp-ajuda')).toHaveText('Marcar meus dons');
+    await expect(page.locator('#pp-ajuda')).toBeVisible();
+    await page.click('[data-como="recomecar"]');
+    await page.fill('#pp-nota', 'Mês <i>corrido</i>');
+    await page.click('#pp-registrar');
+    await expect(page.locator('#pp-mes')).toContainText('Janeiro registrado: Quero recomeçar');
+    // o mês seguinte pergunta de novo e guarda o anterior
+    banco.diaProposito = '2027-02-10';
+    await page.reload();
+    await expect(page.locator('#pp-mes')).toContainText('Como está indo em fevereiro?');
+    await page.click('[data-como="avancei"]');
+    await page.click('#pp-registrar');
+    await page.click('.pp-hist summary');
+    await expect(page.locator('.pp-hist')).toContainText('Mês <i>corrido</i>');
+    expect(banco.t.propositos[0].meses).toEqual({ 1: { como: 'recomecar', nota: 'Mês <i>corrido</i>' }, 2: { como: 'avancei', nota: '' } });
+    await page.click('#pp-alcancei');
+    await expect(page.locator('#proposito')).toContainText('Alvo alcançado em 10/02');
+    // alvo novo começa sem o "alcançado", mas as anotações ficam
+    await page.click('#pp-mudar');
+    await page.fill('#pp-alvo', 'Liderar uma turma');
+    await page.click('#pp-salvar');
+    await expect(page.locator('.pp-alvo')).toHaveText('Liderar uma turma');
+    await expect(page.locator('#proposito')).not.toContainText('Alvo alcançado');
+    await expect(page.locator('.pp-feito')).toHaveCount(2);
+    banco.diaProposito = '2028-01-05';
+    await page.reload();
+    await expect(page.locator('.pp-alvo')).toBeVisible();
+    await expect(page.locator('#pp-mudar')).toHaveCount(0);
+  });
+  test('antes de 2027 o bloco não aparece', async ({ page, banco }) => {
+    banco.diaProposito = '2026-12-31';
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#bloco-proposito')).toBeHidden();
+  });
+});
+
 test.describe('Seu ano na Somos Um (20/12)', () => {
   test('em dezembro mostra o que a pessoa viveu no ano e compartilha @celular', async ({ page, banco }) => {
     await page.clock.setFixedTime(new Date('2026-12-20T10:00:00'));
