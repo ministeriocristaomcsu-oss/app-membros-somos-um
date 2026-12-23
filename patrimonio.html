@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inventário patrimonial</title>
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
+<style>
+  :root { --red: #c4161c; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --bg: #f6f5f3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #111; color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; }
+  header h1 small { display: block; font-size: 11px; font-weight: 600; color: #ff5a5f; text-transform: uppercase; letter-spacing: .08em; margin-top: 2px; }
+  header a { color: #ddd; border: 1px solid #555; border-radius: 8px; padding: 6px 10px; font-size: 13px; text-decoration: none; white-space: nowrap; }
+  .tela { max-width: 1200px; margin: 0 auto; padding: 16px 16px 80px; display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 860px) { .tela { grid-template-columns: minmax(0, 1fr); } }
+  .painel, .folha { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  select { width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; background: #fff; color: var(--ink); font-family: inherit; }
+  .check { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; font-size: 14px; color: var(--ink); }
+  .check input { width: 18px; height: 18px; margin: 0; }
+  .btn { border: 0; border-radius: 10px; padding: 12px 14px; font-size: 15px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 10px; font-family: inherit; }
+  .btn-pri { background: var(--red); color: #fff; }
+  .btn-sec { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .dica { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+  .aviso { background: #fbe9e9; color: var(--red); border-radius: 8px; padding: 12px; font-size: 14px; }
+  .oculto { display: none !important; }
+  .folha { padding: 18px; min-width: 0; overflow-x: auto; }
+  .cab { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid var(--red); padding-bottom: 10px; margin-bottom: 8px; }
+  .cab img { height: 52px; width: auto; max-width: 120px; object-fit: contain; }
+  .cab h3 { margin: 0; font-size: 17px; }
+  .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); border-bottom: 1px solid #bbb; padding: 6px; white-space: nowrap; }
+  td { border-bottom: 1px solid var(--line); padding: 6px; vertical-align: middle; }
+  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.cod { white-space: nowrap; color: var(--muted); }
+  td img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; display: block; }
+  tr.grupo td { background: #f3f1ee; font-weight: 700; color: var(--red); padding-top: 9px; }
+  tr.total td { font-weight: 700; border-top: 2px solid #111; border-bottom: 0; }
+  .assinaturas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 56px; text-align: center; font-size: 13px; break-inside: avoid; }
+  .assinaturas div { border-top: 1px solid #111; padding-top: 6px; }
+  .rodape { font-size: 11px; color: var(--muted); margin-top: 14px; }
+  .vazio { color: var(--muted); text-align: center; padding: 30px 10px; }
+  .etiquetas { display: grid; grid-template-columns: repeat(auto-fill, 62mm); gap: 3mm; }
+  .etiqueta { width: 62mm; height: 30mm; border: 1px dashed #999; border-radius: 2mm; padding: 2mm; display: flex; gap: 2mm; align-items: center; break-inside: avoid; overflow: hidden; }
+  .etiqueta svg { width: 25mm; height: 25mm; flex: none; }
+  .etiqueta .tx { min-width: 0; }
+  .etiqueta b { display: block; font-size: 13pt; color: var(--red); }
+  .etiqueta .n { font-size: 8.5pt; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .etiqueta small { display: block; font-size: 6.5pt; color: #444; margin-top: 1mm; }
+  @page { size: A4 portrait; margin: 10mm 9mm; }
+  @media print {
+    body { background: #fff; }
+    header, .painel { display: none !important; }
+    .tela { display: block; padding: 0; max-width: none; }
+    .folha { border: 0; border-radius: 0; padding: 0; overflow: visible; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    tr.grupo { break-after: avoid; }
+    .etiquetas { grid-template-columns: repeat(3, 62mm); }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<header><h1>Inventário patrimonial<small>Ministério Cristão Somos Um</small></h1><a href="./#patrimonio">← Voltar ao app</a></header>
+<div class="tela">
+  <section class="painel">
+    <label for="p-ver">O que imprimir</label>
+    <select id="p-ver"><option value="relatorio">Relatório do patrimônio</option><option value="etiquetas">Etiquetas com QR code</option></select>
+    <label for="p-local">Local</label><select id="p-local"><option value="">Todos</option></select>
+    <label for="p-categoria">Categoria</label><select id="p-categoria"><option value="">Todas</option></select>
+    <div class="so-rel">
+      <label for="p-grupo">Separar por</label><select id="p-grupo"><option value="local">Local</option><option value="categoria">Categoria</option></select>
+      <label class="check"><input type="checkbox" id="p-fotos"> Mostrar fotos</label>
+      <label class="check"><input type="checkbox" id="p-valores" checked> Mostrar valores</label>
+      <label class="check"><input type="checkbox" id="p-baixados"> Incluir baixados</label>
+    </div>
+    <button class="btn btn-sec oculto" id="p-todas">Mostrar todas as etiquetas</button>
+    <button class="btn btn-pri" id="p-imprimir">🖨️ Imprimir ou salvar PDF</button>
+    <button class="btn btn-sec so-rel" id="p-planilha">📊 Baixar planilha (Excel)</button>
+    <p class="dica so-rel">No celular, em "Imprimir" escolha "Salvar como PDF" para mandar o arquivo.</p>
+    <p class="dica so-eti">Cole a etiqueta no item. Ao apontar a câmera para o QR code, a ficha dele abre no app (só para quem tem acesso).</p>
+  </section>
+  <section class="folha"><div id="conteudo"><div class="vazio">Carregando…</div></div></section>
+</div>
+<script src="lib/supabase-2.45.4.min.js"></script>
+<script src="lib/qrcode-generator-1.4.4.js"></script>
+<script src="patrimonio-dados.js?v=1"></script>
+<script>
+const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const data = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+const par = new URLSearchParams(location.search);
+let soNumero = Number(par.get('n')) || null; // veio de "Etiqueta deste item"
+let bens = [], membros = [], fotos = {};
+
+const filtrados = (comBaixados) => bens.filter((b) => (comBaixados || b.situacao !== 'baixado') && (!$('#p-local').value || b.local === $('#p-local').value) && (!$('#p-categoria').value || b.categoria === $('#p-categoria').value));
+
+function relatorio() {
+  const l = filtrados($('#p-baixados').checked), porLocal = $('#p-grupo').value === 'local', comFoto = $('#p-fotos').checked, comValor = $('#p-valores').checked;
+  if (!l.length) return '<div class="vazio">Nenhum item com esses filtros.</div>';
+  const ativos = l.filter((b) => b.situacao !== 'baixado'), semValor = ativos.filter((b) => b.valor == null).length;
+  const grupos = {};
+  l.forEach((b) => { const g = porLocal ? b.local || 'Sem local' : ptSemEmoji(PT_CATEGORIAS[b.categoria]); (grupos[g] = grupos[g] || []).push(b); });
+  const cols = 6 + comFoto + comValor * 2;
+  return `<div class="cab"><img src="img/logo-somos-um.png" alt=""><div><h3>Inventário patrimonial</h3><div class="sub">${[$('#p-local').value, ptSemEmoji(PT_CATEGORIAS[$('#p-categoria').value])].filter(Boolean).map(esc).join(' · ') || 'Todos os locais'} · ${ativos.length} ${ativos.length === 1 ? 'item' : 'itens'} · ${data(ptHoje())}</div></div></div>
+    <table><thead><tr><th>Nº</th>${comFoto ? '<th>Foto</th>' : ''}<th>Item</th><th class="num">Qtd.</th><th>${porLocal ? 'Categoria' : 'Local'}</th><th>Estado</th><th>Responsável</th>${comValor ? '<th class="num">Valor un.</th><th class="num">Total</th>' : ''}</tr></thead><tbody>
+    ${Object.keys(grupos).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((g) => `<tr class="grupo"><td colspan="${cols - comValor}">${esc(g)}</td>${comValor ? `<td class="num">${ptReais(ptTotal(grupos[g].filter((b) => b.situacao !== 'baixado')))}</td>` : ''}</tr>` + grupos[g].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map((b) => {
+      const obs = [b.marca, b.serie && 'série ' + b.serie, b.situacao === 'emprestado' && `emprestado para ${ptPessoa(b.emprestado_id, b.emprestado_nome, membros)}`, b.situacao === 'manutencao' && 'no conserto', b.situacao === 'baixado' && `baixado em ${data(b.baixa_em)}: ${b.baixa_motivo}`].filter(Boolean).join(' · ');
+      return `<tr><td class="cod">${ptNumero(b.numero)}</td>${comFoto ? `<td>${fotos[b.foto] ? `<img src="${esc(fotos[b.foto])}" alt="">` : ''}</td>` : ''}<td><b>${esc(b.nome)}</b>${obs ? `<div class="sub">${esc(obs)}</div>` : ''}</td><td class="num">${b.quantidade}</td><td>${esc(porLocal ? ptSemEmoji(PT_CATEGORIAS[b.categoria]) : b.local)}</td><td>${esc(PT_ESTADOS[b.estado].split(' ')[0])}</td><td>${esc(ptPessoa(b.responsavel_id, b.responsavel_nome, membros))}</td>${comValor ? `<td class="num">${b.valor != null ? ptReais(b.valor) : '—'}</td><td class="num">${b.situacao === 'baixado' ? 'baixado' : b.valor != null ? ptReais(b.valor * b.quantidade) : '—'}</td>` : ''}</tr>`;
+    }).join('')).join('')}
+    ${comValor ? `<tr class="total"><td colspan="${cols - 1}">Valor total do patrimônio</td><td class="num">${ptReais(ptTotal(ativos))}</td></tr>` : ''}</tbody></table>
+    ${comValor && semValor ? `<p class="dica">${semValor} ${semValor === 1 ? 'item está' : 'itens estão'} sem valor anotado e não ${semValor === 1 ? 'entra' : 'entram'} no total. Os valores são os informados pela igreja.</p>` : ''}
+    <div class="assinaturas"><div>Pastor</div><div>Responsável pelo patrimônio</div></div>
+    <div class="rodape">Ministério Cristão Somos Um · Colombo-PR · uso interno da igreja</div>`;
+}
+function etiquetas() {
+  const l = filtrados(false).filter((b) => !soNumero || b.numero === soNumero).sort((a, b) => a.numero - b.numero);
+  if (!l.length) return '<div class="vazio">Nenhum item com esses filtros.</div>';
+  return `<div class="etiquetas">${l.map((b) => {
+    const q = qrcode(0, 'M'); q.addData(new URL('./?bem=' + b.numero, location.href).href); q.make();
+    return `<div class="etiqueta">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}<div class="tx"><b>${ptNumero(b.numero)}</b><div class="n">${esc(b.nome)}</div><small>Patrimônio · Ministério Cristão Somos Um</small></div></div>`;
+  }).join('')}</div>`;
+}
+function render() {
+  const eti = $('#p-ver').value === 'etiquetas';
+  document.querySelectorAll('.so-rel').forEach((x) => x.classList.toggle('oculto', eti));
+  document.querySelectorAll('.so-eti').forEach((x) => x.classList.toggle('oculto', !eti));
+  $('#p-todas').classList.toggle('oculto', !eti || !soNumero);
+  $('#conteudo').innerHTML = eti ? etiquetas() : relatorio();
+}
+// Planilha: CSV com ; e BOM, que o Excel em português abre direto com acentos
+function planilha() {
+  // Texto começando com = + - @ viraria fórmula no Excel: o apóstrofo evita
+  const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const din = (v) => (v == null ? '' : Number(v).toFixed(2).replace('.', ','));
+  const linhas = [['Número', 'Item', 'Categoria', 'Quantidade', 'Local', 'Estado', 'Situação', 'Marca e modelo', 'Série', 'Valor unitário', 'Valor total', 'Origem', 'Loja ou doador', 'Data', 'Responsável', 'Emprestado para', 'Última conferência', 'Baixa', 'Motivo da baixa', 'Observações'],
+    ...filtrados($('#p-baixados').checked).map((b) => [ptNumero(b.numero), b.nome, ptSemEmoji(PT_CATEGORIAS[b.categoria]), b.quantidade, b.local, PT_ESTADOS[b.estado], PT_SITUACOES[b.situacao], b.marca, b.serie, din(b.valor), b.valor == null ? '' : din(b.valor * b.quantidade),
+      { compra: 'Compra', doacao: 'Doação' }[b.origem] || '', b.origem_nome, data(b.adquirido_em), ptPessoa(b.responsavel_id, b.responsavel_nome, membros), ptPessoa(b.emprestado_id, b.emprestado_nome, membros), data(b.conferido_em), data(b.baixa_em), b.baixa_motivo, b.observacoes])];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + linhas.map((l) => l.map(cel).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `patrimonio-${ptHoje()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const aviso = (t) => { $('#conteudo').innerHTML = `<div class="aviso">${esc(t)}</div>`; };
+
+(async function iniciar() {
+  $('#p-categoria').innerHTML += Object.entries(PT_CATEGORIAS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
+  if (par.get('ver') === 'etiquetas') $('#p-ver').value = 'etiquetas';
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return aviso('Entre no app primeiro (com seu login) e depois toque de novo em "Relatório e etiquetas".');
+  const [b, m] = await Promise.all([sb.from('patrimonio').select('*').order('numero'), sb.from('membros').select('id, nome')]);
+  if (b.error) return aviso('Não foi possível carregar o inventário: ' + b.error.message);
+  bens = b.data || []; membros = m.data || [];
+  $('#p-local').innerHTML += [...new Set(bens.map((x) => x.local).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'pt-BR')).map((l) => `<option>${esc(l)}</option>`).join('');
+  const caminhos = bens.map((x) => x.foto).filter(Boolean);
+  if (caminhos.length) ((await sb.storage.from('fotos-membros').createSignedUrls(caminhos, 86400)).data || []).forEach((x) => { if (x.signedUrl) fotos[x.path] = x.signedUrl; });
+  document.querySelectorAll('.painel select, .painel input').forEach((el) => (el.onchange = render));
+  $('#p-imprimir').onclick = () => window.print();
+  $('#p-planilha').onclick = planilha;
+  $('#p-todas').onclick = () => { soNumero = null; render(); };
+  render();
+})();
+</script>
+</body>
+</html>

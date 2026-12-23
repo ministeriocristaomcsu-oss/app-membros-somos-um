@@ -117,7 +117,8 @@ begin
     ('ausencias_contatos',          '0', '0', 'T', 'T', 'T', '0', '0'),
     ('resumos_enviados',            '0', '0', 'T', 'T', 'T', '0', '0'),
     ('presencas_resumo',            '0', '0', 'T', 'T', 'T', '0', '0'),
-    ('ultima_presenca',             '0', '0', 'T', 'T', 'T', '0', '0')
+    ('ultima_presenca',             '0', '0', 'T', 'T', 'T', '0', '0'),
+    ('patrimonio',                  '0', '0', 'T', 'T', 'T', '0', '0')
   ) as x(tabela, anon, estranho, secretario, tesoureiro, admin, midia, lider)
   loop
     execute format('select count(*) from public.%I', lin.tabela) into n; -- total real (como dono do banco)
@@ -165,6 +166,8 @@ begin
     ('estranho', 'negado', 'ler fotos',                    $$select count(*)::text from storage.objects where bucket_id = 'fotos-membros'$$),
     -- Secretário
     ('secretario', 'ok',     'alterar membro',             format($$update public.membros set observacoes = observacoes where id = %L$$, mid)),
+    ('secretario', 'ok',     'incluir item no patrimônio', $$insert into public.patrimonio (nome, local) values ('QA item', 'QA')$$),
+    ('secretario', 'negado', 'excluir item do patrimônio', $$delete from public.patrimonio$$),
     ('secretario', 'negado', 'se tornar administrador',    $$update public.usuarios_autorizados set administrador = true where email = 'qa-secretario@teste.invalid'$$),
     ('secretario', 'negado', 'dar acesso a outra pessoa',  $$insert into public.usuarios_autorizados (email) values ('qa-novo@teste.invalid')$$),
     ('secretario', 'negado', 'tirar o acesso do admin',    $$delete from public.usuarios_autorizados where email = 'qa-admin@teste.invalid'$$),

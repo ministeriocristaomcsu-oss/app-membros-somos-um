@@ -23,6 +23,7 @@ const CHAVES = {
   atualizacoes_documentos: ['pedido_id'], resumo_destinatarios: ['email'], celula_membros: ['atividade_id', 'membro_id'],
   resumos_enviados: ['dia'], celula_relatorios: ['id'], tesouraria_config: ['chave'], membros_dons: ['membro_id'],
 };
+let proximoNumero = 100; // número da etiqueta do patrimônio (no banco real é automático)
 // Valores padrão das colunas (iguais aos do banco real)
 const PADROES = {
   conversa_horarios: () => ({ duracao_min: 30, local: '', com_quem: 'Pastor', membro_id: null, reservado_em: null, criado_por: '', criado_em: new Date().toISOString() }),
@@ -43,12 +44,17 @@ const PADROES = {
   presencas: () => ({ nome_informado: '', telefone_informado: '', origem: 'chamada', registrado_por: '', membro_id: null }),
   celula_relatorios: () => ({ visitantes: 0, decisoes: 0, oferta: 0, observacoes: '', pedidos_oracao: '', enviado_por: '' }),
   visitantes_contatos: () => ({ etapa: 'avulso', canal: 'whatsapp', nota: '' }),
+  patrimonio: () => ({ numero: proximoNumero++, categoria: 'outros', quantidade: 1, local: '', estado: 'bom', situacao: 'em_uso', marca: '', serie: '', valor: null, origem: '', origem_nome: '', forma_pagamento: null, adquirido_em: null,
+    responsavel_id: null, responsavel_nome: '', emprestado_id: null, emprestado_nome: '', devolver_em: null, baixa_em: null, baixa_motivo: '', foto: '', observacoes: '', conferido_em: null, conferido_por: '', criado_por: '' }),
 };
 
 // Regras (CHECK) do banco real nas tabelas que o público preenche: se o app deixar passar
 // um dado que o banco recusa, a pessoa veria só "Não foi possível enviar" (o teste pega isso).
 const hojeStr = () => hojeIso();
 const CHECKS = {
+  patrimonio: (l) => l.nome?.trim().length >= 2 && l.nome.length <= 120 && l.quantidade >= 1 && l.quantidade <= 10000 && (l.valor == null || l.valor >= 0)
+    && ['novo', 'bom', 'regular', 'ruim'].includes(l.estado) && ['em_uso', 'guardado', 'emprestado', 'manutencao', 'baixado'].includes(l.situacao)
+    && (l.situacao !== 'baixado' || !!l.baixa_em) && (l.situacao !== 'emprestado' || l.emprestado_nome.trim().length >= 2) && (!l.foto || /^patrimonio\/[0-9a-f-]{36}-\d+\.jpg$/.test(l.foto)),
   visitantes: (l) => l.nome?.length >= 2 && l.nome.length <= 120 && String(l.telefone).length <= 30 && String(l.bairro || '').length <= 80 && String(l.pedido_oracao || '').length <= 1000,
   pedidos_oracao: (l) => String(l.nome).length <= 120 && String(l.telefone).length <= 20 && l.pedido?.length >= 3 && l.pedido.length <= 2000,
   inscricoes_evento: (l) => l.nome?.length >= 2 && l.nome.length <= 120 && String(l.telefone).length <= 20 && Array.isArray(l.acompanhantes) && l.acompanhantes.length <= 20 && JSON.stringify(l.acompanhantes).length <= 4000,
@@ -111,6 +117,7 @@ class BancoFalso {
       case 'eventos_inscricao': return op === 'select' || aut;
       case 'tesouraria_lancamentos': case 'tesouraria_contas_fixas': return c.tesoureiro;
       case 'resumo_destinatarios': return c.admin;
+      case 'patrimonio': return op === 'delete' ? c.admin : aut; // excluir de vez: só administrador
       case 'push_avisos': return c.admin && (op === 'select' || (op === 'insert' && linha.enviado_em == null));
       case 'minha_semeaduras': case 'tesouraria_config': return c.tesoureiro; // avisos de Pix: só tesoureiros
       case 'minha_recados': return aut; // o público só manda pela função minha_recado

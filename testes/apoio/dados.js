@@ -30,6 +30,9 @@ const membro = (o) => ({ telefone: '', email: '', estado_civil: 'solteiro', cate
   autoriza_imagem_publica: true, conjuge_id: null, conjuge_nome: '', casamento: null, data_batismo: null, pai_id: null, mae_id: null, responsavel_nome: '', responsavel_telefone: '',
   frequenta_desde: null, aceitou_jesus: null, discipulado_inicio: null, discipulado_fim: null, minha_visto_em: null, token_link: crypto.randomUUID(), cartao_codigo: crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase(), sexo: 'masculino', ...o });
 
+const bem = (o) => ({ quantidade: 1, estado: 'bom', situacao: 'em_uso', marca: '', serie: '', valor: null, origem: '', origem_nome: '', forma_pagamento: null, adquirido_em: null, responsavel_id: null, responsavel_nome: '',
+  emprestado_id: null, emprestado_nome: '', devolver_em: null, baixa_em: null, baixa_motivo: '', foto: '', observacoes: '', conferido_em: null, conferido_por: '', criado_por: '', criado_em: '2026-01-01T00:00:00Z', ...o });
+
 function dadosIniciais() {
   const hoje = iso(new Date());
   const diaSemana = new Date().getDay();
@@ -72,6 +75,12 @@ function dadosIniciais() {
       { id: crypto.randomUUID(), criado_em: diasAtras(1) + 'T08:00:00Z', nome: 'Pessoa Teste', telefone: '(41) 90000-0012', pedido: 'Pela saúde da minha mãe', sigilo: false, quer_contato: true, situacao: 'novo', observacoes: '', atualizado_em: diasAtras(1) + 'T08:00:00Z' },
       { id: crypto.randomUUID(), criado_em: diasAtras(2) + 'T08:00:00Z', nome: '', telefone: '', pedido: 'Pedido particular', sigilo: true, quer_contato: false, situacao: 'novo', observacoes: '', atualizado_em: diasAtras(2) + 'T08:00:00Z' },
       { id: 'b0000000-0000-4000-8000-0000000000a1', criado_em: diasAtras(3) + 'T08:00:00Z', nome: 'João', telefone: '41999990001', pedido: 'Pelo emprego (texto que não pode aparecer na Minha Somos Um)', sigilo: true, quer_contato: false, situacao: 'orando', observacoes: '', atualizado_em: diasAtras(3) + 'T08:00:00Z' },
+    ],
+    patrimonio: [
+      bem({ id: 'f0000000-0000-4000-8000-000000000001', numero: 1, nome: 'Cadeira plástica', categoria: 'moveis', quantidade: 50, local: 'Templo', valor: 45.5, conferido_em: '2020-01-10' }),
+      bem({ id: 'f0000000-0000-4000-8000-000000000002', numero: 2, nome: 'Caixa de som <b>JBL</b>', categoria: 'som', quantidade: 2, local: 'Palco / altar', estado: 'ruim', valor: 1200, responsavel_id: ID.lucas, responsavel_nome: 'Lucas Teste Rocha', conferido_em: hoje }),
+      bem({ id: 'f0000000-0000-4000-8000-000000000003', numero: 3, nome: 'Projetor', categoria: 'video', local: 'Templo', situacao: 'emprestado', emprestado_id: ID.joao, emprestado_nome: 'João Teste da Silva', devolver_em: diasAtras(2), conferido_em: hoje }),
+      bem({ id: 'f0000000-0000-4000-8000-000000000004', numero: 4, nome: 'Fogão velho', categoria: 'cozinha', local: 'Cozinha', situacao: 'baixado', valor: 300, baixa_em: diasAtras(30), baixa_motivo: 'Doado' }),
     ],
     minha_recados: [],
     push_avisos: [],
