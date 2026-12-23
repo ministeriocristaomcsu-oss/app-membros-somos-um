@@ -2,7 +2,7 @@
 -- Duas direções: a igreja RECEBE (tipo recebida) ou a igreja DOA (tipo entregue). A equipe preenche, a pessoa assina pelo link do WhatsApp.
 -- Segurança: ninguém (nem a equipe) grava assinatura direto na tabela; só pelas funções abaixo. Depois da primeira assinatura o termo não muda mais.
 -- O CPF/CNPJ completo fica em tabela separada, só para administrador (mesma regra dos documentos dos membros). O resto da equipe vê mascarado.
--- Rodar uma vez no SQL Editor do Supabase (projeto kucctooazibqfzlmqsws). Só cria coisa nova e duas colunas na tabela patrimonio.
+-- Rodar uma vez no SQL Editor do Supabase (projeto kucctooazibqfzlmqsws). Só cria coisa nova e uma coluna (termo_id) na tabela patrimonio.
 
 create table if not exists public.termos_doacao (
   id uuid primary key default gen_random_uuid(),
