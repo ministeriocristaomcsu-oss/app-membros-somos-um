@@ -286,6 +286,19 @@
 .ki-cod b{display:block;font-size:44px;letter-spacing:10px;margin:4px 0}
 .ki-cod small{opacity:.8}
 .ki-lin input{width:22px;height:22px}
+/* Meu propósito 2027 (23/12/2026): a linha do ano que termina na mão */
+#proposito h3 { margin: 0; font-family: var(--serif, Georgia, serif); font-weight: 600; font-size: 23px; line-height: 1.25; overflow-wrap: anywhere; }
+#proposito .sub { margin: 8px 0 0; }
+.pp-area { color: var(--red); font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.pp-passo { margin: 8px 0 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.pp-linha { display: block; width: 100%; margin: 14px 0 4px; }
+.pp-linha path { fill: none; stroke-width: 2.5; stroke-linecap: round; } .pp-resto { stroke: var(--line); } .pp-andou { stroke: #CE0A0E; }
+.pp-feito { fill: #CE0A0E; stroke: #CE0A0E; stroke-width: 2; } .pp-vazio { fill: var(--card); stroke: #CE0A0E; stroke-width: 2; } .pp-vazio.pp-fut { stroke: var(--line); }
+.pp-linha text { font-size: 9.5px; text-anchor: middle; fill: var(--muted); } .pp-linha text.pp-atual { fill: var(--ink); font-weight: 700; }
+.pp-perg { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pp-hist { margin-top: 14px; } .pp-hist summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 6px 0; } .pp-hist .lin { overflow-wrap: anywhere; }
+.pp-hist b { text-transform: capitalize; } #pp-trocar { margin-left: 6px; font-family: inherit; font-size: 13px; color: var(--muted); }
+.pp-acoes { margin-top: 6px; }
 </style>
 <link rel="stylesheet" href="tema-membros.css?v=1">
 </head>
@@ -309,6 +322,7 @@
   <div id="bloco-palavra" hidden><h2>Palavra de domingo</h2><div class="card pa" id="palavra"></div></div>
   <div id="bloco-mural" hidden><h2>Mural da semana</h2><div id="mural"></div></div>
   <div id="versiculo"></div>
+  <div id="bloco-proposito" hidden><h2>Meu propósito 2027</h2><div class="card" id="proposito"></div></div>
   <div id="bloco-leitura" hidden><h2>📖 Leitura FRUTIFICAR</h2><div class="card" id="leitura"></div></div>
   <div id="semear"></div>
   <div id="bloco-escalas" hidden><h2>Minhas escalas</h2><div class="card" id="escalas"></div></div>
@@ -353,6 +367,7 @@
 <script src="dons.js?v=1"></script>
 <script src="enquetes.js?v=1"></script>
 <script src="conversa.js?v=1"></script>
+<script src="proposito.js?v=1"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="pix.js"></script>
 <script src="semear.js?v=3"></script>
@@ -404,7 +419,7 @@ async function carregarSemana() {
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
   $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
 }
-carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons(); minhaEnquetes(); minhaConversa();
+carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons(); minhaEnquetes(); minhaConversa(); meuProposito();
 </script>
 </body>
 </html>
