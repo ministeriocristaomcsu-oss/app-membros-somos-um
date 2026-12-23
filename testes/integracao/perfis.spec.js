@@ -3,7 +3,7 @@
 const { test, expect } = require('../apoio/fixtures');
 const { ID } = require('../apoio/dados');
 
-const ABAS = ['hoje', 'proximos', 'membros', 'kids', 'visitantes', 'presenca', 'painel', 'jornada', 'oracao', 'inscricoes', 'pedidos', 'agenda', 'certificados', 'escalas', 'mensagens', 'celulas'];
+const ABAS = ['hoje', 'proximos', 'membros', 'kids', 'visitantes', 'presenca', 'painel', 'jornada', 'oracao', 'inscricoes', 'pedidos', 'agenda', 'certificados', 'escalas', 'mensagens', 'celulas', 'patrimonio'];
 const abrirApp = async (page) => { await page.goto('/index.html'); await expect(page.locator('#app')).toBeVisible(); await expect(page.locator('#aba-hoje')).not.toBeEmpty(); };
 const pediu = (banco, tabela) => banco.chamadas.some((c) => c.caminho === '/rest/v1/' + tabela && c.metodo === 'GET');
 
