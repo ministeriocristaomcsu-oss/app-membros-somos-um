@@ -447,7 +447,7 @@ function semanaVazia(ag) {
   const e = expandirAgenda(ag.itens, ag.cultos, hoje(), 60)[0];
   if (!e) return '<span class="vazio">Nada marcado nesta semana.</span>';
   return `<span class="vazio">Nada marcado nos próximos 7 dias.</span>
-    <div class="ev" style="margin-top:6px"><span class="sub">Próximo:</span><br><b>${esc(agFmtData(e.data))}${e.hora ? ', ' + esc(agHora(e.hora)) : ''}</b>${esc(e.titulo)}</div>`;
+    <div style="margin-top:10px"><span class="sub">Próximo: </span><b>${esc(e.titulo)}</b><div class="sub" style="color:var(--red);font-weight:600">${esc(agFmtData(e.data))}${e.hora ? ', às ' + esc(agHora(e.hora)) : ''}</div></div>`;
 }
 
 async function carregarSemana() {
