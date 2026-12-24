@@ -385,10 +385,10 @@
 <script src="agenda.js"></script>
 <script src="culto.js"></script>
 <script src="eventos-valores.js"></script>
-<script src="versiculo.js?v=2"></script>
-<script src="instalar.js?v=1"></script>
+<script src="versiculo.js?v=3"></script>
+<script src="instalar.js?v=2"></script>
 <script src="calendario.js?v=1"></script>
-<script src="minha.js?v=3"></script>
+<script src="minha.js?v=4"></script>
 <script src="frequenta.js?v=2"></script>
 <script src="carteirinha.js?v=2"></script>
 <script src="avisos.js?v=4"></script>
@@ -426,6 +426,8 @@ async function carregarPessoa() {
   }
   // Marca que a pessoa abriu (quadro "Quem já usa o app" no Painel). Se falhar, não atrapalha nada.
   sb.rpc('minha_visto', { p_token: id }).then(() => {}, () => {});
+  minhaUso('abriu');
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) minhaUso('instalado');
   const primeiro = data.nome.split(' ')[0];
   $('#ola').textContent = `Olá, ${primeiro}! 👋`;
   document.title = `${primeiro} · Minha Somos Um`;

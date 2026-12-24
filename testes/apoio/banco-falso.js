@@ -437,6 +437,22 @@ class BancoFalso {
         this.t.push_inscricoes = (this.t.push_inscricoes || []).filter((i) => !(m && i.endpoint === a.p_endpoint && i.membro_id === m.id));
         return { ok: true };
       }
+      case 'minha_uso_marcar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m || !['abriu', 'instalado', 'versiculo', 'versiculo_texto', 'convite'].includes(a.p_tipo)) return null;
+        const u = this.t.minha_uso.find((x) => x.membro_id === m.id && x.dia === hojeIso() && x.tipo === a.p_tipo);
+        if (!u) this.t.minha_uso.push({ membro_id: m.id, dia: hojeIso(), tipo: a.p_tipo, vezes: 1 }); else if (u.vezes < 50) u.vezes++;
+        return null;
+      }
+      case 'minha_uso_relatorio': { // números simplificados: no simulado tudo conta como deste mês
+        if (!(c.autorizado && !c.midia)) return null;
+        const t = this.t.minha_uso, pessoas = [...new Set(t.map((u) => u.membro_id))], soma = (l) => l.reduce((s, u) => s + u.vezes, 0);
+        return { desde: t.map((u) => u.dia).sort()[0] || null,
+          pessoas: pessoas.map((p) => ({ membro_id: p, instalou: t.find((u) => u.membro_id === p && u.tipo === 'instalado')?.dia || null, dias: t.filter((u) => u.membro_id === p && u.tipo === 'abriu').length })),
+          compartilhou: ['versiculo', 'versiculo_texto', 'convite'].map((tipo) => { const l = t.filter((u) => u.tipo === tipo); return { tipo, total: soma(l), mes: soma(l), pessoas: l.length }; }).filter((x) => x.total),
+          versiculo_pessoas: new Set(t.filter((u) => u.tipo.startsWith('versiculo')).map((u) => u.membro_id)).size,
+          semanas: [{ ini: hojeIso(), pessoas: new Set(t.filter((u) => u.tipo === 'abriu').map((u) => u.membro_id)).size }] };
+      }
       case 'minha_visto': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token);
         if (m && (!m.minha_visto_em || Date.now() - Date.parse(m.minha_visto_em) > 36e5)) m.minha_visto_em = agoraIso();
