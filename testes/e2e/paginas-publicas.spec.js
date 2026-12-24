@@ -529,7 +529,7 @@ test.describe('Avisos no celular', () => {
   });
 });
 
-test.describe('Mensagem de Natal e Ano Novo', () => {
+test.describe('Mensagens das datas festivas', () => {
   const abrir = async (page, quando, extra = '') => {
     await page.clock.setFixedTime(new Date(quando));
     await page.goto(`/minha.html?p=${ID.tokenJoao}${extra}`);
@@ -545,11 +545,32 @@ test.describe('Mensagem de Natal e Ano Novo', () => {
       if (quando.startsWith('2028')) await expect(page.locator('#festa')).not.toContainText('Propósito');
     }
   });
+  test('datas do ano todo, com as que mudam de dia @celular', async ({ page }) => {
+    for (const [quando, titulo] of [['2027-03-25T12:00:00', null], ['2027-03-26T08:00:00', 'Foi por amor a você, João!'], ['2027-03-28T08:00:00', 'Feliz Páscoa, João!'], ['2027-03-30T08:00:00', null],
+      ['2027-05-09T08:00:00', 'Feliz Dia das Mães!'], ['2027-05-16T08:00:00', 'Feliz Pentecostes, João!'], ['2027-06-21T08:00:00', 'Somos Um faz 6 anos!'], ['2027-08-08T08:00:00', 'Feliz Dia dos Pais!'], ['2027-08-09T08:00:00', null]]) {
+      await abrir(page, quando);
+      if (titulo) await expect(page.locator('#festa h3'), quando).toHaveText(titulo);
+      else await expect(page.locator('#festa'), quando).toBeEmpty();
+    }
+    await abrir(page, '2027-08-09T08:00:00', '&festa=pascoa'); // ver antes da data
+    await expect(page.locator('#festa h3')).toHaveText('Feliz Páscoa, João!');
+  });
+  test('toda data tem desenho, texto e versículo, e a conta da Páscoa está certa', async ({ page }) => {
+    await abrir(page, '2027-02-01T08:00:00');
+    const r = await page.evaluate(() => ({
+      faltando: FESTAS.filter((f) => !FESTA_ARTE[f.id] || !f.frase || !f.verso || !f.ref).map((f) => f.id),
+      semDesenho: FESTAS.filter((f) => new DOMParser().parseFromString(FESTA_ARTE[f.id], 'image/svg+xml').querySelector('parsererror')).map((f) => f.id),
+      pascoas: [2026, 2027, 2028, 2030, 2038].map((a) => FESTAS.find((f) => f.id === 'pascoa').quando(a)).map((d) => `${d.getDate()}/${d.getMonth() + 1}`),
+      gracas: FESTAS.find((f) => f.id === 'gracas').quando(2027).getDate(),
+      avisos: ['2027-12-24', '2027-12-25', '2027-03-28', '2027-03-29'].map((d) => festaDoDia(new Date(d + 'T08:00:00')).avisar),
+    }));
+    expect(r).toEqual({ faltando: [], semDesenho: [], pascoas: ['5/4', '28/3', '16/4', '21/4', '25/4'], gracas: 25, avisos: [false, true, true, false] });
+  });
   test('envia a imagem com convite para o Instagram e sem o link pessoal @celular', async ({ page }) => {
     await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__enviado = { texto: d.text, nome: d.files[0].name, tamanho: d.files[0].size }; }; });
     await abrir(page, '2026-12-25T09:00:00');
     await page.click('#ft-enviar');
-    await expect.poll(() => page.evaluate(() => window.__enviado && window.__enviado.nome)).toBe('feliz-natal.png');
+    await expect.poll(() => page.evaluate(() => window.__enviado && window.__enviado.nome)).toBe('somos-um-natal.png');
     const d = await page.evaluate(() => window.__enviado);
     expect(d.tamanho).toBeGreaterThan(50000);
     const link = decodeURIComponent(await page.locator('.ft-texto').getAttribute('href'));
