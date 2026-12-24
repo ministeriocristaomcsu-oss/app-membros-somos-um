@@ -529,6 +529,35 @@ test.describe('Avisos no celular', () => {
   });
 });
 
+test.describe('Mensagem de Natal e Ano Novo', () => {
+  const abrir = async (page, quando, extra = '') => {
+    await page.clock.setFixedTime(new Date(quando));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}${extra}`);
+    await expect(page.locator('#ola')).toContainText('João');
+  };
+  test('aparece só nos dias certos @celular', async ({ page }) => {
+    for (const [quando, titulo] of [['2026-12-23T23:59:00', null], ['2026-12-24T00:01:00', 'Feliz Natal, João!'], ['2026-12-26T23:59:00', 'Feliz Natal, João!'], ['2026-12-27T00:01:00', null],
+      ['2026-12-31T23:59:00', null], ['2027-01-01T00:00:00', 'Feliz 2027, João!'], ['2027-01-03T23:59:00', 'Feliz 2027, João!'], ['2027-01-04T00:01:00', null], ['2028-01-01T10:00:00', 'Feliz 2028, João!']]) {
+      await abrir(page, quando);
+      if (titulo) await expect(page.locator('#festa h3'), quando).toHaveText(titulo);
+      else await expect(page.locator('#festa'), quando).toBeEmpty();
+      await expect(page.locator('#festa')).toContainText(quando.startsWith('2027-01-01') ? 'Ano do Propósito' : '');
+      if (quando.startsWith('2028')) await expect(page.locator('#festa')).not.toContainText('Propósito');
+    }
+  });
+  test('envia a imagem com convite para o Instagram e sem o link pessoal @celular', async ({ page }) => {
+    await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__enviado = { texto: d.text, nome: d.files[0].name, tamanho: d.files[0].size }; }; });
+    await abrir(page, '2026-12-25T09:00:00');
+    await page.click('#ft-enviar');
+    await expect.poll(() => page.evaluate(() => window.__enviado && window.__enviado.nome)).toBe('feliz-natal.png');
+    const d = await page.evaluate(() => window.__enviado);
+    expect(d.tamanho).toBeGreaterThan(50000);
+    const link = decodeURIComponent(await page.locator('.ft-texto').getAttribute('href'));
+    for (const t of [d.texto, link]) { expect(t).toContain('instagram.com/mcsomosum'); expect(t).not.toContain(ID.tokenJoao); }
+    await expect(page.locator('.ft-seguir')).toHaveAttribute('href', 'https://www.instagram.com/mcsomosum');
+  });
+});
+
 test.describe('Largura da Minha Somos Um', () => {
   // Quantas colunas aparecem: conta as posições (x) diferentes das partes da página
   const colunas = (page) => page.locator('main .parte').evaluateAll((ps) => new Set(ps.map((p) => Math.round(p.getBoundingClientRect().left))).size);
