@@ -214,6 +214,14 @@ function mnCheckin(d) {
   };
 }
 
+// ---------- Relatório "Uso do app" (24/12/2026) ----------
+// Marca que a pessoa abriu, instalou ou compartilhou. Sem link pessoal não conta; se falhar, não atrapalha nada.
+function minhaUso(tipo) { if (id) sb.rpc('minha_uso_marcar', { p_token: id, p_tipo: tipo }).then(() => {}, () => {}); }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('.vs-txt')) minhaUso('versiculo_texto');
+  else if (e.target.closest('#at-convite, #convite a')) minhaUso('convite');
+});
+
 // ---------- 8. Convide alguém (próximo culto da Agenda) ----------
 // O atalho "Convidar alguém" da grade abre o WhatsApp direto (com o próximo culto, quando houver)
 const mnTextoConvite = (frase) => {

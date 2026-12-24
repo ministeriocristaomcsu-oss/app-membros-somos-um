@@ -97,6 +97,7 @@ function dadosIniciais() {
     leitura_marcas: [],
     kids_checkin: [],
     push_inscricoes: [],
+    minha_uso: [],
     minha_semeaduras: [],
     tesouraria_config: [{ chave: 'minha_mostrar_pct', valor: true, atualizado_em: '2026-01-01T00:00:00Z', atualizado_por: '' }],
     config_mensagens: [],
