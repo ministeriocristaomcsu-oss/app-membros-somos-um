@@ -266,6 +266,11 @@
 </header>
 
 <section id="login" class="card oculto">
+  <div id="lg-membro" style="text-align:center;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)">
+    <p style="margin:0 0 10px"><b>Você é membro da igreja?</b><br><span class="dica">Suas escalas, a agenda e a sua carteirinha ficam aqui:</span></p>
+    <a class="btn btn-pri" href="eu.html" style="display:inline-block;text-decoration:none">🙌 Sou membro: abrir a Minha Somos Um</a>
+    <p class="dica" style="margin:14px 0 0">A parte de baixo é só para a secretaria e a liderança.</p>
+  </div>
   <h2 id="lg-titulo">Entrar</h2>
   <p class="dica" id="lg-dica">Entre com o seu e-mail e senha.</p>
   <label for="lg-email">E-mail</label>
@@ -290,6 +295,13 @@
   <p class="dica" id="sem-acesso-email"></p>
   <p class="dica">Peça para o Anderson incluir o seu e-mail em <b>Ajustes → Acessos</b>. Depois é só entrar de novo.</p>
   <div class="acoes"><button class="btn btn-sec" id="sem-acesso-sair">Sair</button></div>
+</section>
+
+<section id="sem-conexao" class="card oculto" style="max-width:min(420px, calc(100% - 20px));margin:60px auto;text-align:center">
+  <div style="font-size:40px">📶</div>
+  <p><b>Sem conexão agora.</b></p>
+  <p class="dica">Não consegui conferir o seu acesso. Veja a internet e tente de novo.</p>
+  <div class="acoes"><button class="btn btn-pri" id="sem-conexao-tentar">Tentar de novo</button></div>
 </section>
 
 <div id="app" class="oculto">
@@ -364,7 +376,7 @@
 <script src="foto.js?v=20261129"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="agenda.js?v=20261212"></script>
-<script src="tesouraria.js?v=20261220"></script>
+<script src="tesouraria.js?v=20261223"></script>
 <script src="escalas.js?v=20261212"></script>
 <script src="oracao.js?v=20261128"></script>
 <script src="frequenta.js?v=2"></script>
@@ -3002,6 +3014,7 @@ function modo(m) {
   $('#lg-email').parentElement.querySelector('label[for=lg-email]').classList.toggle('oculto', m === 'nova');
   $('#lg-email').classList.toggle('oculto', m === 'nova');
   $('#lg-senha').autocomplete = m === 'entrar' ? 'current-password' : 'new-password';
+  $('#lg-membro').classList.toggle('oculto', m !== 'entrar');
   $('#lg-links').classList.toggle('oculto', m !== 'entrar');
   $('#lg-voltar').classList.toggle('oculto', m === 'entrar' || m === 'nova');
   $('#lg-erro').classList.add('oculto'); $('#lg-ok').classList.add('oculto');
@@ -3018,7 +3031,7 @@ async function entrar() {
   }
   if (modoLogin === 'entrar') {
     const { error } = await sb.auth.signInWithPassword({ email, password: senha });
-    if (error) falha(/confirm/i.test(error.message) ? 'Falta confirmar o seu e-mail: abra a mensagem que enviamos e toque no link.' : 'Não foi possível entrar: confira o e-mail e a senha.');
+    if (error) falha(/fetch|network|load failed/i.test(error.message) ? 'Sem conexão agora. Veja a internet e tente de novo.' : /confirm/i.test(error.message) ? 'Falta confirmar o seu e-mail: abra a mensagem que enviamos e toque no link.' : 'Não foi possível entrar: confira o e-mail e a senha.');
   } else if (modoLogin === 'criar') {
     const { data, error } = await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: voltarAqui } });
     if (error) return falha(/registered|already/i.test(error.message) ? 'Esse e-mail já tem senha. Use "Entrar" ou "Esqueci a senha".' : 'Não foi possível criar: ' + error.message);
@@ -3037,12 +3050,18 @@ $('#lg-entrar').onclick = entrar;
 ['lg-senha', 'lg-senha2', 'lg-email'].forEach((id) => ($('#' + id).onkeydown = (e) => { if (e.key === 'Enter') entrar(); }));
 $('#sair').onclick = () => sb.auth.signOut();
 $('#sem-acesso-sair').onclick = () => sb.auth.signOut();
+$('#sem-conexao-tentar').onclick = () => location.reload();
 
 async function mostrarTela(logado, sessao) {
   let liberado = false;
   if (logado) {
     estado.email = (sessao?.user?.email || (await sb.auth.getUser()).data.user?.email || '').toLowerCase();
-    const { data } = await sb.from('usuarios_autorizados').select('*').eq('email', estado.email);
+    const { data, error } = await sb.from('usuarios_autorizados').select('*').eq('email', estado.email);
+    if (error) { // sem internet não dá para saber se a pessoa está liberada: não dizer que ela não tem acesso
+      ['#login', '#sem-acesso', '#app'].forEach((s) => $(s).classList.add('oculto'));
+      ['#sem-conexao', '#sair'].forEach((s) => $(s).classList.remove('oculto'));
+      return;
+    }
     liberado = !!data?.length; estado.souMidia = !!data?.[0]?.midia;
     estado.souAdmin = !estado.souMidia && !!data?.[0]?.administrador; estado.souTesoureiro = !estado.souMidia && !!data?.[0]?.tesoureiro;
     document.body.classList.toggle('modo-midia', estado.souMidia);
@@ -3053,6 +3072,7 @@ async function mostrarTela(logado, sessao) {
     ['#nav-tesouraria', '#mais-tesouraria'].forEach((b) => $(b).classList.toggle('oculto', !estado.souTesoureiro));
     $('#sem-acesso-email').textContent = estado.email;
   }
+  $('#sem-conexao').classList.add('oculto');
   $('#login').classList.toggle('oculto', logado);
   $('#sem-acesso').classList.toggle('oculto', !logado || liberado);
   $('#app').classList.toggle('oculto', !liberado);

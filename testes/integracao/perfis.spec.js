@@ -8,6 +8,12 @@ const abrirApp = async (page) => { await page.goto('/index.html'); await expect(
 const pediu = (banco, tabela) => banco.chamadas.some((c) => c.caminho === '/rest/v1/' + tabela && c.metodo === 'GET');
 
 test.describe('Tela de login', () => {
+  test('membro que cai aqui acha o caminho da Minha Somos Um @celular', async ({ page }) => {
+    await page.goto('/index.html');
+    await page.click('#lg-membro a');
+    await expect(page).toHaveURL(/\/eu(\.html)?$/);
+    await expect(page.locator('#tel')).toBeVisible();
+  });
   test('senha errada mostra aviso e não entra @celular', async ({ page }) => {
     await page.goto('/index.html');
     await page.fill('#lg-email', 'admin@teste.invalid');
@@ -160,6 +166,18 @@ test.describe('Desempenho e erros de conexão', () => {
     await abrirApp(page);
     await page.waitForTimeout(800);
     expect(banco.gravacoes('membros', 'GET').length).toBe(1);
+  });
+  test('sem internet ao conferir o acesso: não diz que a pessoa não foi liberada @celular', async ({ page, banco, entrarComo }) => {
+    test.info().annotations.push({ type: 'erros-esperados' });
+    await entrarComo('secretaria@teste.invalid');
+    banco.falhas.push({ quando: (r) => r.caminho === '/rest/v1/usuarios_autorizados', abortar: true });
+    await page.goto('/index.html');
+    await expect(page.locator('#sem-conexao')).toBeVisible();
+    await expect(page.locator('#sem-acesso')).toBeHidden();
+    banco.falhas.length = 0;
+    await page.click('#sem-conexao-tentar');
+    await expect(page.locator('#app')).toBeVisible();
+    await expect(page.locator('#sem-conexao')).toBeHidden();
   });
   test('sem internet ao abrir: mostra aviso de erro', async ({ page, banco, entrarComo }) => {
     test.info().annotations.push({ type: 'erros-esperados' });

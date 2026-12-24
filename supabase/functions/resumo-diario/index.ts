@@ -230,9 +230,12 @@ Deno.serve(async () => {
   // Pedidos de oração que chegaram nas últimas 24h (sem a tabela, o resumo segue sem esta parte)
   const po = await sb.from("pedidos_oracao").select("nome,pedido,sigilo,quer_contato,telefone").eq("situacao", "novo").gte("criado_em", new Date(Date.now() - 86400000).toISOString()).order("criado_em");
   const oracoes = po.error ? [] : po.data || [];
-  // Recados da Minha Somos Um dos últimos 3 dias ainda não resolvidos (sem a tabela, o resumo segue sem esta parte)
-  const rq = await sb.from("minha_recados").select("membro_id,tipo,texto,criado_em").eq("situacao", "novo").gte("criado_em", new Date(Date.now() - 3 * 86400000).toISOString()).order("criado_em");
+  // Todos os recados da Minha Somos Um ainda não resolvidos (sem a tabela, o resumo segue sem esta parte).
+  // Só os dos últimos 3 dias (ou a segunda-feira) disparam o e-mail sozinhos, para não repetir todo dia.
+  const rq = await sb.from("minha_recados").select("membro_id,tipo,texto,criado_em").eq("situacao", "novo").order("criado_em");
   const recados = rq.error ? [] : (rq.data || []) as { membro_id: string; tipo: string; texto: string; criado_em: string }[];
+  const diasRecado = (r: { criado_em: string }) => Math.floor((Date.now() - +new Date(r.criado_em)) / 86400000);
+  const recadosNovos = recados.filter((r) => diasRecado(r) < 3);
   // Escala de hoje e amanhã (sem as tabelas, o resumo segue sem esta parte)
   const amanhaIso = new Date(+hoje + 86400000).toISOString().slice(0, 10);
   const [ec, ev, ee] = await Promise.all([
@@ -245,7 +248,7 @@ Deno.serve(async () => {
     new Set((ee.data || []).map((x) => x.id)), membros as Membro[], dia, amanhaIso).filter((e) => e.lista.length || e.vazias.length);
   // Sumidos sozinhos só disparam o e-mail na segunda-feira (depois do culto de domingo), para não repetir todo dia
   const segunda = hoje.getUTCDay() === 1;
-  if (!deHoje.length && !visitas.length && !oracoes.length && !escala.length && !recados.length && !(segunda && sumidos.length)) return Response.json({ ok: true, enviado: false, motivo: "nada para hoje" });
+  if (!deHoje.length && !visitas.length && !oracoes.length && !escala.length && !recadosNovos.length && !(segunda && (sumidos.length || recados.length))) return Response.json({ ok: true, enviado: false, motivo: "nada para hoje" });
 
   // Trava de um e-mail por dia
   const { error: trava } = await sb.from("resumos_enviados").insert({ dia, quantidade: deHoje.length + visitas.length + sumidos.length + oracoes.length + escala.length + recados.length });
@@ -300,6 +303,7 @@ Deno.serve(async () => {
     const m = (membros as Membro[]).find((x) => x.id === r.membro_id);
     const tel = m && telefoneWa(m.telefone);
     return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee"><div style="font-weight:600">${esc(m ? m.nome : "Membro")} · ${esc(RC_TIPOS[r.tipo] || r.tipo)}</div>
+    ${diasRecado(r) >= 3 ? `<div style="color:#781414;font-size:13px">⏳ esperando resposta há ${diasRecado(r)} dias</div>` : ""}
     ${r.texto ? `<div style="color:#444;font-size:14px;white-space:pre-wrap">${esc(r.texto.length > 300 ? r.texto.slice(0, 300) + "…" : r.texto)}</div>` : ""}
     ${tel ? `<a href="https://wa.me/${tel}" style="display:inline-block;background:#1fa855;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;margin:4px 6px 0 0">WhatsApp</a>` : ""}</td></tr>`;
   };

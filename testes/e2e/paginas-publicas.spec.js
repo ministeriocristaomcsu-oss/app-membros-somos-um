@@ -385,6 +385,15 @@ test.describe('Entrar pelo celular (/eu)', () => {
     expect(banco.t.minha_recados).toHaveLength(1);
     expect(banco.t.minha_recados[0]).toMatchObject({ membro_id: ID.lucas, tipo: 'acesso', situacao: 'novo' });
   });
+  test('acabaram os e-mails do dia: oferece pedir o link para a secretaria', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    banco.semCotaEmail = true;
+    await preencher(page, '41 99999-0001', br(joao.nascimento));
+    await expect(page.locator('#caixa-pedir')).toContainText('os códigos por e-mail acabaram');
+    await page.click('#pedir');
+    await expect(page.locator('#pedido-ok')).toBeVisible();
+    expect(banco.t.minha_recados[0]).toMatchObject({ membro_id: ID.joao, tipo: 'acesso' });
+  });
   test('"Não tenho esse e-mail" também pede para a secretaria', async ({ page, banco }) => {
     const joao = banco.t.membros.find((m) => m.id === ID.joao);
     await preencher(page, '41 99999-0001', br(joao.nascimento));

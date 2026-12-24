@@ -16,6 +16,17 @@ const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { sta
 type Inscricao = { endpoint: string; membro_id: string; p256dh: string; auth: string };
 type Aviso = { titulo: string; corpo: string; link: string; tag?: string };
 
+// Trabalha em grupos: um por vez passava do limite de 150 segundos da função quando muita gente ligasse os avisos
+const GRUPO = 10;
+async function emGrupos<T>(lista: T[], fn: (x: T) => Promise<number>) {
+  let total = 0;
+  for (let i = 0; i < lista.length; i += GRUPO) {
+    const r = await Promise.allSettled(lista.slice(i, i + GRUPO).map(fn));
+    for (const x of r) if (x.status === "fulfilled") total += x.value; else console.error("grupo", x.reason);
+  }
+  return total;
+}
+
 function diaSP(desloc = 0) {
   const d = new Date(Date.now() + desloc * 864e5);
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d); // AAAA-MM-DD
@@ -71,10 +82,10 @@ async function diario(sb: SupabaseClient, chave: JsonWebKey) {
   hojeItens.sort((a, b) => String(a.hora).localeCompare(String(b.hora)));
   const vers = await versiculoDoDia(sb, hoje);
 
-  let enviados = 0;
-  for (const m of membros || []) {
+  const enviados = await emGrupos(membros || [], async (m) => {
+    let n = 0;
     const { data: d } = await sb.rpc("minha_somos_um", { p_token: m.token_link });
-    if (!d) continue;
+    if (!d) return 0;
     const primeiro = String(d.nome).split(" ")[0];
     const link = `/minha.html?p=${m.token_link}`;
     const avisos: (Aviso & { chave: string })[] = [];
@@ -92,9 +103,10 @@ async function diario(sb: SupabaseClient, chave: JsonWebKey) {
     for (const a of avisos) {
       const { error } = await sb.from("push_enviados_dia").insert({ chave: `${m.id}:${a.chave}:${hoje}` });
       if (error) continue; // já mandado hoje
-      for (const i of insc.filter((x) => x.membro_id === m.id)) if (await enviar(sb, chave, i, { ...a, tag: a.chave })) enviados++;
+      for (const i of insc.filter((x) => x.membro_id === m.id)) if (await enviar(sb, chave, i, { ...a, tag: a.chave })) n++;
     }
-  }
+    return n;
+  });
   await sb.from("push_enviados_dia").delete().lt("criado_em", new Date(Date.now() - 7 * 864e5).toISOString());
   return { enviados };
 }
@@ -117,8 +129,7 @@ Deno.serve(async (req) => {
     if (av.enviado_em) return json({ erro: "este aviso já foi enviado" }, 409);
     await sb.from("push_avisos").update({ enviado_em: new Date().toISOString() }).eq("id", av.id);
     const { data: insc } = await sb.from("push_inscricoes").select("endpoint, membro_id, p256dh, auth");
-    let enviados = 0;
-    for (const i of insc || []) if (await enviar(sb, chave, i, { titulo: av.titulo, corpo: av.corpo, link: av.link, tag: av.id })) enviados++;
+    const enviados = await emGrupos((insc || []) as Inscricao[], async (i) => (await enviar(sb, chave, i, { titulo: av.titulo, corpo: av.corpo, link: av.link, tag: av.id })) ? 1 : 0);
     await sb.from("push_avisos").update({ enviados }).eq("id", av.id);
     return json({ ok: true, enviados });
   }

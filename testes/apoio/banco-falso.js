@@ -162,6 +162,7 @@ class BancoFalso {
 
   // Imita a função entrar-codigo: em vez de mandar e-mail, guarda o código em this.emails
   entrarCodigo(corpo) {
+    if (this.semCotaEmail) return { ok: false, motivo: 'limite' };
     const r = this.entrarAchar(corpo.telefone, corpo.nascimento);
     if (!r.ok) return r;
     const m = this.t.membros.find((x) => x.id === r.membro_id);
@@ -332,6 +333,11 @@ class BancoFalso {
           .map(({ id, tipo, titulo, data, data_fim, dia_semana, semana_do_mes, hora, local, descricao, culto }) => ({ id, tipo, titulo, data, data_fim: data_fim ?? null, dia_semana: dia_semana ?? null, semana_do_mes: semana_do_mes ?? null, hora, local, descricao, culto }));
         const cultos = this.t.cultos.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.data.date || '') && x.data.date >= ontem).map((x) => ({ data: x.data.date, hora: x.data.hora, nome: x.data.nome }));
         return { itens, cultos };
+      }
+      case 'tesouraria_saldo_antes': {
+        const s = { dinheiro: 0, banco: 0 };
+        if (c.tesoureiro) for (const x of this.t.tesouraria_lancamentos) if (x.data < a.p_data) s[x.forma_pagamento === 'Dinheiro' ? 'dinheiro' : 'banco'] += (x.tipo === 'entrada' ? 1 : -1) * x.valor;
+        return s;
       }
       case 'inscricao_aberta': return this.inscricaoAberta(a.p_evento);
       case 'presenca_atividade': {
