@@ -389,7 +389,7 @@ test.describe('Revisão 20/12: adesão e conferência', () => {
     await page.click('#conf-salvar');
     await expect.poll(() => banco.t.membros.find((m) => m.id === ID.ana).batizado).toBe(true);
     expect(banco.t.membros.find((m) => m.id === ID.ana).categoria).toBe('membro');
-    expect(banco.t.envios.some((e) => e.id === 'conf__' + ID.ana)).toBe(true);
+    await expect.poll(() => banco.t.envios.some((e) => e.id === 'conf__' + ID.ana)).toBe(true); // gravado logo depois do cadastro
     await expect(page.locator('#conf-tela')).toContainText('Carlos Teste Lima');
     await page.fill('#conf-nasc', '1980-03-04');
     await page.fill('#conf-email', 'Carlos@Teste.invalid');
