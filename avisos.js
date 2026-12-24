@@ -28,7 +28,7 @@ async function minhaAvisos() {
   const atual = await reg.pushManager.getSubscription();
 
   if (atual && Notification.permission === 'granted') {
-    pinta('<b>🔔 Avisos ligados</b><div class="sub">Você vai receber aqui: versículo da manhã, aniversário, lembrete da sua escala e o que tem na igreja no dia.</div><button type="button" class="av-link" id="av-desligar">Desligar avisos</button>');
+    pinta('<b>🔔 Avisos ligados</b><div class="sub">Você vai receber aqui: versículo da manhã, aniversário, lembrete da sua escala, o que tem na igreja no dia e quando o culto estiver ao vivo.</div><button type="button" class="av-link" id="av-desligar">Desligar avisos</button>');
     // garante que o banco tem a inscrição (por exemplo, se trocou de pessoa neste aparelho)
     avSalvar(atual);
     $('#av-desligar').onclick = async () => {
@@ -43,7 +43,7 @@ async function minhaAvisos() {
     pinta('<b>🔕 Avisos bloqueados</b><div class="sub">Para receber os avisos da igreja, libere as notificações deste site nas configurações do navegador e volte aqui.</div>');
     return;
   }
-  pinta(`<div class="av-linha"><span class="av-sino">🔔</span><div><b>Receba os avisos da igreja</b><div class="sub">Versículo da manhã, lembrete da sua escala, aniversário e o que tem no dia. Sem custo e sem grupo de WhatsApp.</div></div></div>
+  pinta(`<div class="av-linha"><span class="av-sino">🔔</span><div><b>Receba os avisos da igreja</b><div class="sub">Versículo da manhã, lembrete da sua escala, aniversário, o que tem no dia e quando o culto estiver ao vivo. Sem custo e sem grupo de WhatsApp.</div></div></div>
     <button type="button" class="av-botao" id="av-ligar">Ligar avisos no celular</button>`);
   $('#av-ligar').onclick = async () => {
     const b = $('#av-ligar'); b.disabled = true; b.textContent = 'Ligando…';

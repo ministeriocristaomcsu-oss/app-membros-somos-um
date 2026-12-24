@@ -1,7 +1,8 @@
-// Avisos no celular (Web Push, grátis). Duas formas de chamar:
+// Avisos no celular (Web Push, grátis). Três formas de chamar:
 // 1) {"modo":"diario"} pelo pg_cron às 8h: versículo do dia, feliz aniversário, "amanhã você serve" e "hoje tem culto/evento".
 //    Cada aviso sai uma vez por pessoa por dia (tabela push_enviados_dia), então chamar de novo não repete.
 // 2) {"aviso_id":"..."} pelo app, com o login de um administrador: manda o aviso da tabela push_avisos para todos.
+// 3) {"transmissao_id":"..."} pelo app, com o login da secretaria ou da Mídia: avisa que o culto está ao vivo.
 // Segredo necessário (Supabase → Edge Functions → Secrets): VAPID_PRIVATE_JWK (chave privada em JSON).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
@@ -14,7 +15,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 type Inscricao = { endpoint: string; membro_id: string; p256dh: string; auth: string };
-type Aviso = { titulo: string; corpo: string; link: string; tag?: string };
+type Aviso = { titulo: string; corpo: string; link: string; tag?: string; vivo?: boolean };
 
 // Trabalha em grupos: um por vez passava do limite de 150 segundos da função quando muita gente ligasse os avisos
 const GRUPO = 10;
@@ -38,7 +39,7 @@ async function enviar(sb: SupabaseClient, chave: JsonWebKey, i: Inscricao, a: Av
     const { endpoint, headers, body } = await buildPushHTTPRequest({
       privateJWK: chave,
       subscription: { endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } },
-      message: { payload: { titulo: a.titulo, corpo: a.corpo, link: a.link, tag: a.tag || "" }, adminContact: CONTATO, options: { ttl: 12 * 3600, urgency: "normal" } },
+      message: { payload: { titulo: a.titulo, corpo: a.corpo, link: a.link, tag: a.tag || "" }, adminContact: CONTATO, options: a.vivo ? { ttl: 2 * 3600, urgency: "high" } : { ttl: 12 * 3600, urgency: "normal" } },
     });
     const r = await fetch(endpoint, { method: "POST", headers, body });
     if (r.status === 404 || r.status === 410) { await sb.from("push_inscricoes").delete().eq("endpoint", i.endpoint); return false; } // celular desligou os avisos
@@ -118,7 +119,7 @@ Deno.serve(async (req) => {
   const chave = JSON.parse(chaveTxt) as JsonWebKey;
   const url = Deno.env.get("SUPABASE_URL")!;
   const sb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  let corpo: { modo?: string; aviso_id?: string } = {};
+  let corpo: { modo?: string; aviso_id?: string; transmissao_id?: string } = {};
   try { corpo = await req.json(); } catch { /* sem corpo = diário */ }
 
   if (corpo.aviso_id) {
@@ -131,6 +132,20 @@ Deno.serve(async (req) => {
     const { data: insc } = await sb.from("push_inscricoes").select("endpoint, membro_id, p256dh, auth");
     const enviados = await emGrupos((insc || []) as Inscricao[], async (i) => (await enviar(sb, chave, i, { titulo: av.titulo, corpo: av.corpo, link: av.link, tag: av.id })) ? 1 : 0);
     await sb.from("push_avisos").update({ enviados }).eq("id", av.id);
+    return json({ ok: true, enviados });
+  }
+  if (corpo.transmissao_id) {
+    // Mesma conferência: só a secretaria e a Mídia enxergam a tabela transmissoes
+    const quem = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") || "" } } });
+    const { data: t } = await quem.from("transmissoes").select("id, titulo, fim").eq("id", corpo.transmissao_id).maybeSingle();
+    if (!t) return json({ erro: "transmissão não encontrada ou sem permissão" }, 403);
+    if (t.fim) return json({ erro: "esta transmissão já foi encerrada" }, 409);
+    // Marca antes de mandar, só se ninguém marcou: dois toques no botão não mandam duas vezes
+    const { data: marcou } = await sb.from("transmissoes").update({ avisado_em: new Date().toISOString() }).eq("id", t.id).is("avisado_em", null).select("id");
+    if (!marcou?.length) return json({ erro: "este aviso já foi enviado" }, 409);
+    const { data: insc } = await sb.from("push_inscricoes").select("endpoint, membro_id, p256dh, auth");
+    const enviados = await emGrupos((insc || []) as Inscricao[], async (i) => (await enviar(sb, chave, i, { titulo: "🔴 Estamos ao vivo!", corpo: `${t.titulo}. Toque para assistir com a gente.`, link: "/minha.html", tag: "aovivo", vivo: true })) ? 1 : 0);
+    await sb.from("transmissoes").update({ avisados: enviados }).eq("id", t.id);
     return json({ ok: true, enviados });
   }
   return json({ ok: true, ...(await diario(sb, chave)) });

@@ -8,7 +8,7 @@ const CHAVE_PUBLICA = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn'; // a mes
 const cab = { apikey: CHAVE_PUBLICA, Authorization: `Bearer ${CHAVE_PUBLICA}`, 'Content-Type': 'application/json' };
 
 const PRIVADAS = ['membros', 'membros_documentos', 'atualizacoes_cadastrais', 'atualizacoes_documentos', 'visitantes', 'visitantes_contatos', 'pedidos_oracao',
-  'tesouraria_lancamentos', 'tesouraria_contas_fixas', 'usuarios_autorizados', 'resumo_destinatarios', 'resumos_enviados', 'agenda', 'atividades', 'presencas',
+  'tesouraria_lancamentos', 'tesouraria_contas_fixas', 'usuarios_autorizados', 'resumo_destinatarios', 'resumos_enviados', 'agenda', 'transmissoes', 'atividades', 'presencas',
   'celula_membros', 'celula_relatorios', 'certificados', 'inscricoes_evento', 'comprovantes_evento', 'config_mensagens', 'mensagens_enviadas', 'cultos',
   'voluntarios', 'avisos', 'envios', 'ausencias_contatos', 'presencas_resumo', 'ultima_presenca', 'patrimonio', 'termos_doacao', 'termos_doacao_documentos'];
 

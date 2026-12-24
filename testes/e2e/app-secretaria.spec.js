@@ -523,6 +523,45 @@ test.describe('Mural, testemunho e check-in Kids (19/12)', () => {
     await page.click(`[data-mu-tirar="${aviso.id}"]`);
     await expect.poll(() => banco.t.mural.find((x) => x.id === aviso.id).ativo).toBe(false);
   });
+  test('mídia começa a transmissão, avisa os membros e encerra', async ({ page, banco, entrarComo }) => {
+    banco.t.push_inscricoes.push({ endpoint: 'https://push.teste.invalid/1', membro_id: ID.joao, p256dh: 'x'.repeat(60), auth: 'y'.repeat(20) });
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo, 'midia@teste.invalid').catch(() => {});
+    await page.click('#ao-form summary');
+    await page.fill('#ao-titulo', 'Culto da Virada');
+    await page.click('#ao-comecar');
+    await expect(page.locator('#toast')).toContainText('Cole o link do YouTube');
+    await page.fill('#ao-youtube', 'https://site-errado.com/youtube.com/');
+    await page.click('#ao-comecar');
+    await expect(page.locator('#toast')).toContainText('não parece ser do YouTube');
+    expect(banco.t.transmissoes).toHaveLength(0);
+    await page.fill('#ao-youtube', 'youtube.com/live/abc123');
+    await page.check('#ao-instagram');
+    await page.click('#ao-comecar');
+    await expect(page.locator('#ao-caixa')).toContainText('No ar: Culto da Virada');
+    await expect(page.locator('#ao-caixa')).toContainText('Notificação enviada para 1 celular');
+    expect(banco.t.transmissoes[0]).toMatchObject({ titulo: 'Culto da Virada', youtube: 'https://youtube.com/live/abc123', instagram: 'https://www.instagram.com/mcsomosum' });
+    const wa = new URL(await page.locator('#ao-caixa a.btn-wa').getAttribute('href')).searchParams.get('text');
+    expect(wa).toContain('https://youtube.com/live/abc123');
+    await page.click('#ao-encerrar');
+    await expect(page.locator('#ao-form')).toBeVisible();
+    expect(banco.t.transmissoes[0].fim).toBeTruthy();
+    await expect(page.locator('#ao-youtube')).toHaveValue('https://youtube.com/live/abc123'); // próximo culto já vem com o link
+  });
+  test('se a notificação falhar, o quadro fica no ar e dá para enviar de novo', async ({ page, banco, entrarComo }) => {
+    test.info().annotations.push({ type: 'erros-esperados' });
+    const falha = { quando: (r) => r.caminho.endsWith('/functions/v1/avisos-celular') && r.metodo === 'POST', status: 500, corpo: {} };
+    banco.falhas.push(falha);
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo, 'midia@teste.invalid').catch(() => {});
+    await page.click('#ao-form summary');
+    await page.check('#ao-instagram');
+    await page.click('#ao-comecar');
+    await expect(page.locator('#ao-caixa')).toContainText('ainda não foi enviada');
+    banco.falhas.length = 0;
+    await page.click('#ao-avisar');
+    await expect(page.locator('#ao-caixa')).toContainText('Notificação enviada para 0 celulares');
+  });
   test('mídia também publica no mural', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo, 'midia@teste.invalid').catch(() => {});
     await expect(page.locator('#aba-agenda')).toBeVisible();

@@ -240,6 +240,16 @@
   .ct-tela-dentro { width: min(560px, 100%); }
   @media (orientation: landscape) { .ct-tela-dentro { width: min(560px, 78vh * 1.586, 100%); } }
   .ct-tela .ct-qr { width: 84px; height: 84px; }
+  /* Culto ao vivo (24/12/2026) */
+  .card.vivo { border: 2px solid var(--red); text-align: center; }
+  .vivo-selo { display: inline-flex; align-items: center; gap: 7px; background: #CE0A0E; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .1em; border-radius: 999px; padding: 5px 12px; }
+  .vivo-selo i { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: vivo-pisca 1.4s ease-in-out infinite; }
+  @keyframes vivo-pisca { 50% { opacity: .25; } }
+  .vivo-tit { display: block; margin-top: 10px; font-size: 20px; }
+  .vivo-bt { display: block; margin-top: 12px; padding: 13px; border-radius: 10px; font-weight: 700; font-size: 16px; text-decoration: none; }
+  .vivo-bt.yt { background: #CE0A0E; color: #fff; }
+  .vivo-bt.ig { border: 1px solid var(--line); color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { .vivo-selo i { animation: none; } }
   /* Avisos no celular (18/12/2026) */
   .av-card b { font-size: 16px; }
   .av-linha { display: flex; gap: 12px; align-items: flex-start; }
@@ -321,6 +331,7 @@
 </header>
 <main>
   <div class="parte parte-1">
+  <div id="ao-vivo"></div>
   <div id="aniver"></div>
   <div id="cadastro"></div>
   <div id="carteirinha"></div>
@@ -380,7 +391,8 @@
 <script src="minha.js?v=3"></script>
 <script src="frequenta.js?v=2"></script>
 <script src="carteirinha.js?v=2"></script>
-<script src="avisos.js?v=2"></script>
+<script src="avisos.js?v=3"></script>
+<script src="aovivo.js?v=1"></script>
 <script src="ideias.js?v=2"></script>
 <script src="retro-minha.js?v=1"></script>
 <script src="dons.js?v=1"></script>
@@ -437,7 +449,7 @@ async function carregarSemana() {
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
   $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
 }
-carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons(); minhaEnquetes(); minhaConversa();
+minhaAoVivo(); carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons(); minhaEnquetes(); minhaConversa();
 </script>
 </body>
 </html>
