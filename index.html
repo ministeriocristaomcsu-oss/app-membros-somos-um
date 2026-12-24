@@ -390,6 +390,7 @@
 <script src="recados.js?v=20261219"></script>
 <script src="avisos-admin.js?v=1"></script>
 <script src="mural-admin.js?v=2"></script>
+<script src="aovivo-admin.js?v=1"></script>
 <script src="adesao.js?v=20261220"></script>
 <script src="retrospectiva.js?v=1"></script>
 <script src="cuidado.js?v=2"></script>
@@ -2396,6 +2397,7 @@ function renderAgenda() {
   }
   sec.innerHTML = `
     ${ed ? formAgenda(ed) : ''}
+    ${aoHtml()}
     <h2>Agenda da igreja</h2>
     <div class="barra"><button class="btn btn-pri" id="ag-novo">+ Evento</button><button class="btn btn-sec" id="ag-copiar">Copiar semana</button></div>
     <div class="barra"><a class="btn btn-sec" style="flex:1" href="agenda.html" target="_blank">Ver página dos membros</a><button class="btn btn-sec" id="ag-link">Copiar link</button></div>

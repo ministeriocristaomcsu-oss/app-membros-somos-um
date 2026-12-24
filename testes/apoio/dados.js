@@ -87,6 +87,7 @@ function dadosIniciais() {
     minha_recados: [],
     push_avisos: [],
     mural: [],
+    transmissoes: [],
     cuidados: [],
     membros_dons: [],
     ajudas: [],

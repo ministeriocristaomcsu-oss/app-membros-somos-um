@@ -30,6 +30,7 @@ const PADROES = {
   enquetes: () => ({ so_membros: true, mostrar_resultado: true, fim: null, ativo: true, criado_por: '', criado_em: new Date().toISOString() }),
   ajudas: () => ({ membro_id: null, telefone: '', tipo: 'cesta', quantidade: 1, valor: null, forma_pagamento: null, descricao: '', entregue_em: hojeIso(), entregue_por: '', criado_em: new Date().toISOString() }),
   cuidados: () => ({ tipo: 'conversa', nota: '', feito_em: hojeIso(), feito_por: '', criado_em: new Date().toISOString() }),
+  transmissoes: () => ({ youtube: '', instagram: '', inicio: agoraIso(), fim: null, criado_por: '', avisado_em: null, avisados: null }),
   mural: () => ({ tipo: 'aviso', texto: '', versiculos: '', topicos: [], imagem: '', link: '', membro_id: null, inicio: hojeIso(), fim: null, ativo: true, criado_por: '' }),
   membros: () => ({ telefone: '', email: '', estado_civil: 'solteiro', categoria: 'membro', situacao: 'ativo', batizado: false, foto: '', observacoes: '', token_link: uuid(), aceita_mensagens: true }),
   visitantes: () => ({ telefone: '', email: '', bairro: '', como_conheceu: '', convidado_por: '', primeira_vez: true, pedido_oracao: '', quer_contato_pastor: false, aceita_mensagens: true, lgpd_consentimento: false, primeira_visita: hojeIso(), ultima_visita: hojeIso(), visitas: 1, situacao: 'novo', responsavel: '', observacoes: '', origem: 'qrcode', membro_id: null, aceitou_jesus: null }),
@@ -59,6 +60,7 @@ const tracoOk = (d) => typeof d === 'string' && d.length >= 40 && d.length <= 20
 // um dado que o banco recusa, a pessoa veria só "Não foi possível enviar" (o teste pega isso).
 const hojeStr = () => hojeIso();
 const CHECKS = {
+  transmissoes: (l) => l.titulo?.length >= 3 && l.titulo.length <= 60 && !!(l.youtube || l.instagram) && (!l.youtube || /^https:\/\/((www|m)\.)?(youtube\.com|youtu\.be)\//.test(l.youtube)) && (!l.instagram || /^https:\/\/(www\.)?instagram\.com\//.test(l.instagram)),
   termos_doacao: (l) => ['recebida', 'entregue'].includes(l.tipo) && l.pessoa_nome?.trim().length >= 3 && Array.isArray(l.itens) && l.itens.length >= 1 && l.itens.length <= 40 && !!l.data_entrega && l.texto?.length >= 100 && l.texto.length <= 8000,
   patrimonio: (l) => l.nome?.trim().length >= 2 && l.nome.length <= 120 && l.quantidade >= 1 && l.quantidade <= 10000 && (l.valor == null || l.valor >= 0)
     && ['novo', 'bom', 'regular', 'ruim'].includes(l.estado) && ['em_uso', 'guardado', 'emprestado', 'manutencao', 'baixado'].includes(l.situacao)
@@ -132,7 +134,7 @@ class BancoFalso {
       case 'minha_semeaduras': case 'tesouraria_config': return c.tesoureiro; // avisos de Pix: só tesoureiros
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
-      case 'agenda': case 'mural': return aut || c.midia;
+      case 'agenda': case 'mural': case 'transmissoes': return aut || c.midia;
       case 'enquete_votos': return false; // voto secreto: só pelas funções
       case 'atividades': return aut || (op === 'select' && linha.tipo === 'celula' && !!linha.lider_email && linha.lider_email.toLowerCase() === c.email);
       case 'presencas': case 'celula_membros': case 'celula_relatorios': return aut || c.lider(linha.atividade_id);
@@ -374,6 +376,10 @@ class BancoFalso {
         if (r.ok && !this.t.minha_recados.some((x) => x.membro_id === r.membro_id && x.tipo === 'acesso' && x.situacao === 'novo'))
           this.t.minha_recados.push({ id: uuid(), membro_id: r.membro_id, tipo: 'acesso', texto: 'Pediu acesso à Minha Somos Um pelo celular', criado_em: agoraIso(), situacao: 'novo', resolvido_em: null, resolvido_por: '' });
         return { ok: true };
+      }
+      case 'ao_vivo_agora': {
+        const t = this.t.transmissoes.filter((x) => !x.fim && Date.now() - new Date(x.inicio) < 4 * 36e5).sort((x, y) => (x.inicio < y.inicio ? 1 : -1))[0];
+        return t ? { id: t.id, titulo: t.titulo, youtube: t.youtube, instagram: t.instagram, inicio: t.inicio } : null;
       }
       case 'mural_publico': {
         const hj = hoje;
@@ -804,7 +810,11 @@ class BancoFalso {
         r = this.storage(req.method(), caminho, corpo, c);
         if (r.imagem) return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
       } else if (servico === 'functions' && resto[0] === 'entrar-codigo') r = { status: 200, corpo: this.entrarCodigo(corpo || {}) };
-      else if (servico === 'functions') r = { status: 200, corpo: { ok: true, enviados: (this.t.push_inscricoes || []).length } };
+      else if (servico === 'functions' && corpo?.transmissao_id) {
+        const enviados = (this.t.push_inscricoes || []).length, t = this.t.transmissoes.find((x) => x.id === corpo.transmissao_id);
+        Object.assign(t, { avisado_em: agoraIso(), avisados: enviados });
+        r = { status: 200, corpo: { ok: true, enviados } };
+      } else if (servico === 'functions') r = { status: 200, corpo: { ok: true, enviados: (this.t.push_inscricoes || []).length } };
       else r = { status: 404, corpo: { message: 'não simulado' } };
       const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Range', 'Content-Type': 'application/json' };
       if (r.total != null) headers['Content-Range'] = `0-${Math.max(0, r.total - 1)}/${r.total}`;

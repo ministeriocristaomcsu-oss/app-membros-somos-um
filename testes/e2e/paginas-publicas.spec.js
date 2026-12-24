@@ -499,6 +499,21 @@ test.describe('Largura da Minha Somos Um', () => {
 test.describe('Ideias de 19/12 na Minha Somos Um', () => {
   const mural = (b, x) => b.t.mural.push({ id: crypto.randomUUID(), tipo: 'aviso', texto: '', versiculos: '', topicos: [], imagem: '', link: '', membro_id: null, inicio: diasAtras(1), fim: null, ativo: true, criado_por: '', ...x });
 
+  test('quadro AO VIVO aparece só durante a transmissão @celular', async ({ page, banco }) => {
+    const t = { id: crypto.randomUUID(), titulo: 'Culto da Virada', youtube: 'https://www.youtube.com/live/abc', instagram: '', inicio: new Date(Date.now() - 5 * 36e5).toISOString(), fim: null };
+    banco.t.transmissoes.push(t);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ola')).toContainText('João');
+    await expect(page.locator('#ao-vivo .vivo')).toHaveCount(0); // esqueceram de encerrar há 5 horas
+    t.inicio = new Date().toISOString();
+    await page.reload();
+    await expect(page.locator('#ao-vivo')).toContainText('Culto da Virada');
+    await expect(page.locator('#ao-vivo a')).toHaveCount(1);
+    await expect(page.locator('#ao-vivo a')).toHaveAttribute('href', 'https://www.youtube.com/live/abc');
+    t.fim = new Date().toISOString();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.locator('#ao-vivo .vivo')).toHaveCount(0);
+  });
   test('mural e Palavra de domingo com anotações guardadas no celular @celular', async ({ page, banco }) => {
     mural(banco, { titulo: 'Culto de Ano Novo dia 31', texto: 'Traga sua família!', link: 'https://ministeriocristaosomosum.com.br/agenda' });
     mural(banco, { titulo: 'Aviso vencido', fim: diasAtras(2) });
