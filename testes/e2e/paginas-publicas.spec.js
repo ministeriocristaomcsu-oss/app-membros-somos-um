@@ -460,6 +460,33 @@ test.describe('Carteirinha digital', () => {
   });
 });
 
+test.describe('Avisos no iPhone sem o ícone instalado', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+  test('o sino leva ao passo a passo, mesmo depois de "Agora não"', async ({ page }) => {
+    await page.addInitScript(() => { delete window.PushManager; });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#avisos-celular + #carteirinha')).toHaveCount(1);
+    await page.click('#inst-depois');
+    await expect(page.locator('#instalar .inst')).toHaveCount(0);
+    await page.click('#av-como');
+    await expect(page.locator('#instalar .inst')).toContainText('Adicionar à Tela de Início');
+  });
+});
+
+test.describe('Esta semana na igreja', () => {
+  const daqui = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d); };
+  test('semana vazia mostra o próximo evento; sem evento nenhum, só avisa', async ({ page, banco }) => {
+    banco.t.agenda.length = 0; banco.t.cultos.length = 0;
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#semana')).toHaveText('Nada marcado nesta semana.');
+    banco.t.agenda.push({ id: crypto.randomUUID(), tipo: 'evento', titulo: 'Culto da Virada', data: daqui(7), data_fim: null, dia_semana: null, semana_do_mes: null, hora: '22:00', local: '', descricao: '', culto: true, ativo: true, publico: true });
+    await page.reload();
+    await expect(page.locator('#semana')).toContainText('Próximo:');
+    await expect(page.locator('#semana')).toContainText('Culto da Virada');
+    await expect(page.locator('#semana')).toContainText('22h');
+  });
+});
+
 test.describe('Tema escuro na Minha Somos Um', () => {
   test.use({ colorScheme: 'dark' });
   test('nomes dos selos e botões "Posso te ajudar?" dão para ler', async ({ page }) => {
@@ -490,8 +517,11 @@ test.describe('Avisos no celular', () => {
       Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => reg, ready: Promise.resolve(reg) } });
     });
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    // Quem ainda não ligou vê o sino antes da carteirinha; depois de ligar ele desce
+    await expect(page.locator('#avisos-celular + #carteirinha')).toHaveCount(1);
     await page.click('#av-ligar');
     await expect(page.locator('#avisos-celular')).toContainText('Avisos ligados');
+    await expect(page.locator('#avisos-celular + #checkin')).toHaveCount(1);
     expect(banco.t.push_inscricoes).toHaveLength(1);
     expect(banco.t.push_inscricoes[0]).toMatchObject({ membro_id: ID.joao, endpoint: 'https://push.teste.invalid/abc' });
     await page.click('#av-desligar');

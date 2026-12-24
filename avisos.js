@@ -18,9 +18,15 @@ async function minhaAvisos() {
   const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const suporta = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const pinta = (html) => { caixa.innerHTML = `<div class="card av-card">${html}</div>`; };
+  // Quem ainda não ligou vê o sino antes da carteirinha; depois de ligar (ou bloquear) ele fica abaixo dela
+  const lugar = (topo) => { const ref = $(topo ? '#carteirinha' : '#checkin'); if (caixa.nextElementSibling !== ref) ref.before(caixa); };
 
   if (!suporta) {
-    if (ios && !instalado) pinta('<b>🔔 Avisos no celular</b><div class="sub">No iPhone, primeiro coloque esta página na tela inicial (veja o passo a passo acima). Depois abra pelo ícone e ligue os avisos aqui.</div>');
+    if (ios && !instalado) {
+      lugar(true);
+      pinta('<b>🔔 Receba os avisos da igreja</b><div class="sub">No iPhone, primeiro coloque esta página na tela inicial. Depois abra pelo ícone da mão vermelha e ligue os avisos aqui.</div><button type="button" class="av-botao" id="av-como">Ver o passo a passo</button>');
+      $('#av-como').onclick = () => $('#ver-instalar').click(); // abre o quadro "Instalar" mesmo se a pessoa tocou em "Agora não"
+    }
     return; // navegador sem suporte: não mostra nada
   }
   let reg;
@@ -28,6 +34,7 @@ async function minhaAvisos() {
   const atual = await reg.pushManager.getSubscription();
 
   if (atual && Notification.permission === 'granted') {
+    lugar(false);
     pinta('<b>🔔 Avisos ligados</b><div class="sub">Você vai receber aqui: versículo da manhã, aniversário, lembrete da sua escala, o que tem na igreja no dia e quando o culto estiver ao vivo.</div><button type="button" class="av-link" id="av-desligar">Desligar avisos</button>');
     // garante que o banco tem a inscrição (por exemplo, se trocou de pessoa neste aparelho)
     avSalvar(atual);
@@ -40,9 +47,11 @@ async function minhaAvisos() {
     return;
   }
   if (Notification.permission === 'denied') {
+    lugar(false);
     pinta('<b>🔕 Avisos bloqueados</b><div class="sub">Para receber os avisos da igreja, libere as notificações deste site nas configurações do navegador e volte aqui.</div>');
     return;
   }
+  lugar(true);
   pinta(`<div class="av-linha"><span class="av-sino">🔔</span><div><b>Receba os avisos da igreja</b><div class="sub">Versículo da manhã, lembrete da sua escala, aniversário, o que tem no dia e quando o culto estiver ao vivo. Sem custo e sem grupo de WhatsApp.</div></div></div>
     <button type="button" class="av-botao" id="av-ligar">Ligar avisos no celular</button>`);
   $('#av-ligar').onclick = async () => {
