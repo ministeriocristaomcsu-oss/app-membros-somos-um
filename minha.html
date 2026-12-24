@@ -61,14 +61,16 @@
   .alerta a { display: block; margin-top: 10px; background: var(--red); color: #fff; text-align: center; padding: 12px; border-radius: 10px; text-decoration: none; font-weight: 600; }
   .ok { background: var(--green-soft); color: var(--green); border-color: transparent; }
   .vazio { color: var(--muted); }
-  /* Lema "Resgatando Vidas": aparece como se estivesse sendo escrito, com um traço vermelho embaixo */
-  .lema { margin: 8px 0 0; }
-  .lema span { position: relative; display: inline-block; padding: 0 2px 6px; font-family: var(--serif, Georgia, serif); font-style: italic; font-weight: 500; font-size: 22px; color: var(--red);
-    animation: lema-escrever 1.8s .3s cubic-bezier(.6,.05,.3,1) both; }
-  .lema span::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: 0; height: 3px; border-radius: 3px; background: var(--red); opacity: .55; transform-origin: left; animation: lema-traco .9s 1.9s ease-out both; }
-  @keyframes lema-escrever { from { clip-path: inset(0 100% 0 0); opacity: .2; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
-  @keyframes lema-traco { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-  @media (prefers-reduced-motion: reduce) { .lema span, .lema span::after { animation: none; } }
+  /* Logo da igreja em destaque no topo: a mão "carimba" e o nome aparece como se estivesse sendo escrito.
+     Mão e texto são as duas partes da logo oficial (img/logo-somos-um.png), nas mesmas posições. */
+  body > header .logo-topo { position: relative; width: min(330px, 86vw); aspect-ratio: 704 / 258; margin: 0 auto; }
+  body > header .logo-topo img { position: absolute; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  body > header .logo-topo .lt-mao { left: 0; top: 0; width: 35.2%; animation: lt-carimbo .5s .1s cubic-bezier(.3,1.5,.5,1) both; }
+  body > header .logo-topo .lt-texto { left: 37.9%; top: 14%; width: 62.1%; filter: invert(.87); animation: lt-escrever 1.6s .5s cubic-bezier(.6,.05,.3,1) both; }
+  @keyframes lt-carimbo { from { transform: scale(1.35); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes lt-escrever { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @media (prefers-color-scheme: dark) { body > header .logo-topo .lt-texto { filter: none; } }
+  @media (prefers-reduced-motion: reduce) { body > header .logo-topo img { animation: none; } }
   .versiculo { border-left: 4px solid var(--red); }
   .vs-rotulo { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--green); margin-bottom: 8px; }
   .vs-texto { margin: 0; font-family: var(--serif, Georgia, 'Times New Roman', serif); font-style: italic; font-size: 19px; line-height: 1.45; color: var(--ink); }
@@ -251,12 +253,10 @@
   footer a { color: var(--red); }
 /* Telas largas (computador e tablet deitado): os blocos se espalham em 2 ou 3 colunas. No celular nada muda. */
 @media (min-width: 760px) {
-  body > header { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 20px; text-align: left; padding: 24px 32px 14px; }
+  body > header { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 36px; text-align: left; padding: 28px 32px 18px; }
   body > header::after { display: none; }
-  body > header img { grid-row: 1 / 4; width: 88px; height: 88px; }
-  body > header h1 { margin: 0; }
-  body > header .lema { margin-top: 4px; }
-  body > header p { margin-top: 6px; }
+  body > header .logo-topo { width: clamp(340px, 34vw, 460px); margin: 0; }
+  body > header h1 { margin: 0; padding: 22px 0 22px 36px; border-left: 1px solid var(--line); font-size: clamp(30px, 3vw, 40px); }
   body > main { max-width: 1360px; padding: 8px 32px 48px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; gap: 0 24px; align-items: start; }
   body > main > * { grid-column: 1 / -1; }
   body > main > .grade { order: -1; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 10px 0 0; }
@@ -316,10 +316,8 @@
 </head>
 <body>
 <header>
-  <img src="icone-192.png" alt="">
+  <div class="logo-topo" role="img" aria-label="Ministério Cristão Somos Um, Resgatando Vidas"><img class="lt-mao" src="img/mao-somos-um.png" alt=""><img class="lt-texto" src="img/texto-somos-um-branco.png" alt=""></div>
   <h1 id="ola">Minha Somos Um</h1>
-  <div class="lema" aria-label="Resgatando Vidas"><span>Resgatando Vidas</span></div>
-  <p>Ministério Cristão Somos Um · Colombo-PR</p>
 </header>
 <main>
   <div class="parte parte-1">
