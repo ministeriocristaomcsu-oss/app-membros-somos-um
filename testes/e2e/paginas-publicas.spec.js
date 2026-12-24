@@ -481,6 +481,21 @@ test.describe('Avisos no celular', () => {
   });
 });
 
+test.describe('Largura da Minha Somos Um', () => {
+  // Quantas colunas aparecem: conta as posições (x) diferentes das partes da página
+  const colunas = (page) => page.locator('main .parte').evaluateAll((ps) => new Set(ps.map((p) => Math.round(p.getBoundingClientRect().left))).size);
+  for (const [largura, esperado] of [[390, 1], [820, 2], [1366, 3], [1920, 3]]) {
+    test(`tela de ${largura}px mostra ${esperado} coluna(s) e não rola para o lado`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 768 });
+      await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+      await expect(page.locator('#ct-cartao')).toBeVisible();
+      await expect(page.locator('#sm-bloco')).toBeVisible();
+      expect(await colunas(page)).toBe(esperado);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
+});
+
 test.describe('Ideias de 19/12 na Minha Somos Um', () => {
   const mural = (b, x) => b.t.mural.push({ id: crypto.randomUUID(), tipo: 'aviso', texto: '', versiculos: '', topicos: [], imagem: '', link: '', membro_id: null, inicio: diasAtras(1), fim: null, ativo: true, criado_por: '', ...x });
 

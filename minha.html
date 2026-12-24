@@ -286,6 +286,31 @@
 .ki-cod b{display:block;font-size:44px;letter-spacing:10px;margin:4px 0}
 .ki-cod small{opacity:.8}
 .ki-lin input{width:22px;height:22px}
+/* Telas largas (computador e tablet deitado): os blocos se espalham em 2 ou 3 colunas. No celular nada muda. */
+@media (min-width: 760px) {
+  body > header { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 20px; text-align: left; padding: 24px 32px 14px; }
+  body > header::after { display: none; }
+  body > header img { grid-row: 1 / 4; width: 88px; height: 88px; }
+  body > header h1 { margin: 0; }
+  body > header .lema { margin-top: 4px; }
+  body > header p { margin-top: 6px; }
+  body > main { max-width: 1360px; padding: 8px 32px 48px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; gap: 0 24px; align-items: start; }
+  body > main > * { grid-column: 1 / -1; }
+  body > main > .grade { order: -1; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 10px 0 0; }
+  body > main > .grade .atalho { min-height: 0; justify-content: flex-start; padding: 14px; font-size: 16px; }
+  body > main > .parte-1 { grid-area: 2 / 1; }
+  body > main > .parte-2 { grid-area: 3 / 1; }
+  body > main > .lado { grid-area: 2 / 2 / span 2; }
+  /* blocos sem título (avisos, versículo, Semeie) com o mesmo respiro dos que têm título */
+  .parte > div > .card:first-child, .parte > div > .semear:first-child { margin-top: 28px; }
+}
+@media (min-width: 1100px) {
+  body > main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body > main > .lado { display: contents; }
+  body > main > .parte-2 { grid-area: 2 / 2 / span 2; }
+  body > main > .lado > .parte-3 { grid-area: 2 / 3 / span 2; }
+  body > main > .lado > .parte-4 { grid-area: 3 / 1; } /* completa a primeira coluna, que é a mais curta */
+}
 </style>
 <link rel="stylesheet" href="tema-membros.css?v=1">
 </head>
@@ -297,6 +322,7 @@
   <p>Ministério Cristão Somos Um · Colombo-PR</p>
 </header>
 <main>
+  <div class="parte parte-1">
   <div id="aniver"></div>
   <div id="cadastro"></div>
   <div id="carteirinha"></div>
@@ -306,11 +332,16 @@
   <div id="retro"></div>
   <div id="bloco-enquetes" hidden><h2>📊 Vote</h2><div id="enquetes"></div></div>
   <div id="bloco-kids" hidden><h2>🧸 Check-in Kids</h2><div class="card" id="kids"></div></div>
+  </div>
+  <div class="parte parte-2">
   <div id="bloco-palavra" hidden><h2>Palavra de domingo</h2><div class="card pa" id="palavra"></div></div>
   <div id="bloco-mural" hidden><h2>Mural da semana</h2><div id="mural"></div></div>
   <div id="versiculo"></div>
   <div id="bloco-leitura" hidden><h2>📖 Leitura FRUTIFICAR</h2><div class="card" id="leitura"></div></div>
   <div id="semear"></div>
+  </div>
+  <div class="lado">
+  <div class="parte parte-3">
   <div id="bloco-escalas" hidden><h2>Minhas escalas</h2><div class="card" id="escalas"></div></div>
   <div id="bloco-inscricoes" hidden><h2>Minhas inscrições</h2><div class="card" id="inscricoes"></div></div>
   <div id="bloco-caminhada" hidden><h2>Minha caminhada</h2><div class="card" id="caminhada"></div></div>
@@ -318,6 +349,8 @@
   <div id="bloco-conversa" hidden><h2>🗓️ Conversar com o pastor</h2><div class="card" id="conversa"></div></div>
   <div id="bloco-dons" hidden><h2>🎁 Meus dons</h2><div class="card" id="dons"></div></div>
   <div id="bloco-quero" hidden><h2>Posso te ajudar?</h2><div class="card" id="quero"></div></div>
+  </div>
+  <div class="parte parte-4">
   <div id="bloco-celula" hidden><h2>Minha célula</h2><div class="card" id="celula"></div></div>
   <div id="bloco-familia" hidden><h2>Minha família</h2><div class="card" id="familia"></div></div>
   <div id="bloco-oracao" hidden><h2>Meus pedidos de oração</h2><div class="card" id="oracoes"></div></div>
@@ -325,6 +358,8 @@
   <h2>Esta semana na igreja</h2>
   <div class="card" id="semana"><span class="vazio">Carregando…</span></div>
   <div id="bloco-convite" hidden><h2>Convide alguém</h2><div class="card" id="convite"></div></div>
+  </div>
+  </div>
   <div class="grade">
     <a class="atalho" href="agenda.html"><span>📅</span>Agenda completa</a>
     <a class="atalho" href="pix.html"><span>💝</span>Dízimos e ofertas</a>
