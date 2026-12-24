@@ -460,6 +460,24 @@ test.describe('Carteirinha digital', () => {
   });
 });
 
+test.describe('Tema escuro na Minha Somos Um', () => {
+  test.use({ colorScheme: 'dark' });
+  test('nomes dos selos e botões "Posso te ajudar?" dão para ler', async ({ page }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('.se.on span').first()).toBeVisible();
+    // Contraste (WCAG) entre a letra e o primeiro fundo pintado atrás dela
+    const contraste = (sel) => page.locator(sel).first().evaluate((el) => {
+      const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+      const luz = (c) => rgb(c).slice(0, 3).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+      let f = el;
+      while (f.parentElement && rgb(getComputedStyle(f).backgroundColor)[3] === 0) f = f.parentElement;
+      const [a, b] = [luz(getComputedStyle(el).color), luz(getComputedStyle(f).backgroundColor)].sort((x, y) => y - x);
+      return (a + 0.05) / (b + 0.05);
+    });
+    for (const sel of ['.se.on span', '.se:not(.on) span', '.qu-bt span']) expect(await contraste(sel), sel).toBeGreaterThan(4.5);
+  });
+});
+
 test.describe('Avisos no celular', () => {
   test('liga os avisos e guarda a inscrição do celular', async ({ page, banco }) => {
     // O navegador de teste não fala com o serviço de push: simula a inscrição
