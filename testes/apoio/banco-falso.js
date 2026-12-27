@@ -89,15 +89,24 @@ class BancoFalso {
     this.chamadas = []; // registro de tudo o que o app pediu (para conferir nos testes)
     this.falhas = []; // falhas forçadas: { quando: (req) => bool, status, corpo }
     this.emailsEnviados = [];
+    this.fatores = {}; // duas etapas: email -> [{ id, status }]
+    this.emergencia = {}; // email -> código de emergência
+    this.exigirEtapas = false; // chave geral (duas_etapas_config)
+    this.aal2 = new Set(); // sessões que já passaram pelo código do celular
   }
 
   // ---------- quem está usando ----------
   ctx(token) {
     const email = token ? (this.sessoes?.[token] || null) : null;
-    const u = email ? this.t.usuarios_autorizados.find((x) => x.email === email) : null;
-    const lider = (atividadeId) => !!email && this.t.atividades.some((a) => a.id === atividadeId && a.tipo === 'celula' && a.lider_email && a.lider_email.toLowerCase() === email);
-    return { email, anon: !email, autorizado: !!u && !u.midia, admin: !!u && u.administrador && !u.midia, tesoureiro: !!u && u.tesoureiro && !u.midia, midia: !!u && u.midia, lider };
+    const cadastro = email ? this.t.usuarios_autorizados.find((x) => x.email === email) : null;
+    const aal2 = this.aal2.has(token), ligada = !!email && this.temEtapas(email);
+    const etapaOk = aal2 || !(ligada || (this.exigirEtapas && !!cadastro?.administrador && !cadastro.midia));
+    const u = etapaOk ? cadastro : null; // sem a segunda etapa, o banco não libera nada
+    const lider = (atividadeId) => !!email && etapaOk && this.t.atividades.some((a) => a.id === atividadeId && a.tipo === 'celula' && a.lider_email && a.lider_email.toLowerCase() === email);
+    return { email, aal2, ligada, etapaOk, anon: !email, autorizado: !!u && !u.midia, admin: !!u && u.administrador && !u.midia, tesoureiro: !!u && u.tesoureiro && !u.midia, midia: !!u && u.midia, lider };
   }
+
+  temEtapas(email) { return (this.fatores[email] || []).some((f) => f.status === 'verified'); }
 
   // ---------- regras de permissão (espelho do RLS do banco real) ----------
   pode(tabela, op, linha, c) {
@@ -329,6 +338,21 @@ class BancoFalso {
     const hoje = hojeIso();
     const atividadeHoje = (cod) => this.t.atividades.find((x) => x.codigo === cod && x.ativa && (x.dia_semana == null || new Date().getDay() === x.dia_semana));
     switch (nome) {
+      case 'duas_etapas_situacao': return { ok: c.etapaOk, ligada: c.ligada, exigir: this.exigirEtapas, codigo_emergencia: !!this.emergencia[c.email] };
+      case 'duas_etapas_codigo_novo':
+        if (!c.aal2) throw new ErroBanco(403, '42501', 'falta a segunda etapa');
+        this.codigosEmitidos = (this.codigosEmitidos || 0) + 1;
+        return (this.emergencia[c.email] = 'ABCD-EFGH-JKLM-NPQ' + (this.codigosEmitidos + 1));
+      case 'duas_etapas_usar_codigo': {
+        const limpo = (x) => String(x || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+        if (!this.emergencia[c.email] || limpo(this.emergencia[c.email]) !== limpo(a.p_codigo)) return false;
+        delete this.emergencia[c.email]; delete this.fatores[c.email]; return true;
+      }
+      case 'duas_etapas_lista': return c.admin ? this.t.usuarios_autorizados.map((u) => ({ email: u.email, ligada: this.temEtapas(u.email) })) : [];
+      case 'duas_etapas_zerar':
+        if (!c.admin || !c.aal2) throw new ErroBanco(403, '42501', 'sem acesso');
+        if (a.p_email === c.email) return false;
+        delete this.emergencia[a.p_email]; delete this.fatores[a.p_email]; return true;
       case 'agenda_publica': {
         const ontem = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
         const itens = this.t.agenda.filter((x) => x.ativo && x.publico && (x.tipo === 'fixo' || (x.data_fim || x.data) >= ontem))
@@ -733,14 +757,14 @@ class BancoFalso {
   }
 
   // ---------- Auth ----------
-  sessao(email) {
+  sessao(email, aal2 = false) {
     this.sessoes = this.sessoes || {};
     const p = PESSOAS[email];
-    const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: p.id, email, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.assinatura-de-teste`;
-    this.sessoes[token] = email;
-    return { access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'refresh-' + email, user: this.usuario(email) };
+    const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: p.id, email, role: 'authenticated', aal: aal2 ? 'aal2' : 'aal1', exp: Math.floor(Date.now() / 1000) + 3600 })}.assinatura-de-teste`;
+    this.sessoes[token] = email; if (aal2) this.aal2.add(token);
+    return { access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: (aal2 ? 'refresh2-' : 'refresh-') + email, user: this.usuario(email) };
   }
-  usuario(email) { return { id: PESSOAS[email].id, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: { provider: 'email' }, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }; }
+  usuario(email) { return { id: PESSOAS[email].id, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: { provider: 'email' }, user_metadata: {}, created_at: '2026-01-01T00:00:00Z', factors: this.fatores[email] || [] }; }
   auth(metodo, caminho, params, corpo, token) {
     if (caminho === 'token') {
       const tipo = params.get('grant_type');
@@ -751,15 +775,33 @@ class BancoFalso {
         return { status: 200, corpo: this.sessao(corpo.email.toLowerCase()) };
       }
       if (tipo === 'refresh_token') {
-        const email = String(corpo.refresh_token || '').replace(/^refresh-/, '');
+        const email = String(corpo.refresh_token || '').replace(/^refresh2?-/, '');
         if (!PESSOAS[email] || this.sessaoExpirada) return { status: 400, corpo: { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' } };
-        return { status: 200, corpo: this.sessao(email) };
+        return { status: 200, corpo: this.sessao(email, String(corpo.refresh_token).startsWith('refresh2-')) };
       }
     }
     if (caminho === 'user' && metodo === 'GET') {
       const email = this.sessoes?.[token];
       return email && !this.sessaoExpirada ? { status: 200, corpo: this.usuario(email) } : { status: 401, corpo: { code: 401, error_code: 'bad_jwt', msg: 'invalid JWT' } };
     }
+    if (caminho.startsWith('factors')) { // duas etapas: o código certo nos testes é sempre 123456
+      const email = this.sessoes?.[token], aal2 = this.aal2.has(token), [, id, acao] = caminho.split('/');
+      if (!email) return { status: 401, corpo: { code: 401, error_code: 'bad_jwt', msg: 'invalid JWT' } };
+      const meus = (this.fatores[email] = this.fatores[email] || []), f = meus.find((x) => x.id === id);
+      const falta = { status: 403, corpo: { code: 403, error_code: 'insufficient_aal', msg: 'AAL2 required' } };
+      if (!id) {
+        if (this.temEtapas(email) && !aal2) return falta;
+        const novo = { id: uuid(), factor_type: 'totp', status: 'unverified', friendly_name: corpo.friendly_name, created_at: agoraIso(), updated_at: agoraIso() }; meus.push(novo);
+        return { status: 200, corpo: { id: novo.id, type: 'totp', friendly_name: novo.friendly_name, totp: { secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uri: `otpauth://totp/Somos%20Um:${email}?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Somos%20Um`,
+          qr_code: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><path fill="#000" d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0zM9 9h3v3H9zM14 14h2v2h-2zM18 17h3v2h-3zM9 2h2v4H9z"/></svg>' } } };
+      }
+      if (!f) return { status: 404, corpo: { code: 404, error_code: 'mfa_factor_not_found', msg: 'Factor not found' } };
+      if (metodo === 'DELETE') { if (f.status === 'verified' && !aal2) return falta; this.fatores[email] = meus.filter((x) => x !== f); return { status: 200, corpo: { id } }; }
+      if (acao === 'challenge') return { status: 200, corpo: { id: uuid(), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 } };
+      if (corpo.code !== '123456') return { status: 422, corpo: { code: 422, error_code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered' } };
+      f.status = 'verified'; return { status: 200, corpo: this.sessao(email, true) };
+    }
+    if (caminho === 'user' && metodo === 'PUT' && this.temEtapas(this.sessoes?.[token]) && !this.aal2.has(token)) return { status: 401, corpo: { code: 401, error_code: 'insufficient_aal', msg: 'AAL2 session is required to update email or password when MFA is enabled.' } };
     if (caminho === 'user' && metodo === 'PUT') { const email = this.sessoes?.[token]; return { status: 200, corpo: this.usuario(email) }; }
     if (caminho === 'logout') { if (this.sessoes) delete this.sessoes[token]; return { status: 204, corpo: null }; }
     if (caminho === 'signup') {

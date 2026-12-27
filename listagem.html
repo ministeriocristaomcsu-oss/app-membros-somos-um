@@ -113,6 +113,7 @@
 </div>
 
 <script src="lib/supabase-2.45.4.min.js"></script>
+<script src="duas-etapas.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -269,7 +270,7 @@ function aviso(t) { $('#aviso').textContent = t; $('#aviso').classList.remove('o
   $('#l-planilha').onclick = baixarPlanilha;
   $('#l-copiar').onclick = copiarTexto;
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { $('#tabela').innerHTML = ''; return aviso('Entre no app primeiro (com seu login) e depois toque de novo em "Listagem".'); }
+  if (!session || await etapaPendente().catch(() => '')) { $('#tabela').innerHTML = ''; return aviso('Entre no app primeiro (com seu login) e depois toque de novo em "Listagem".'); }
   const { data, error } = await sb.from('membros').select('*').order('nome');
   if (error) { $('#tabela').innerHTML = ''; return aviso('Não foi possível carregar os membros: ' + error.message); }
   membros = data || [];

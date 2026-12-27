@@ -61,6 +61,7 @@
 <main id="tela"><div class="card vazio">Carregando…</div></main>
 <div id="toast"></div>
 <script src="lib/supabase-2.45.4.min.js"></script>
+<script src="duas-etapas.js?v=1"></script>
 <script>
 // Página do líder de célula. Entra com o mesmo login do app (index.html); o banco só mostra a célula dele.
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
@@ -81,7 +82,7 @@ function ultimoDia(c) { const d = hoje(); if (c.dia_semana != null) d.setDate(d.
 const st = { email: '', celulas: [], cel: null, data: null, membros: [], presencas: [], relatorio: null, busca: [], erro: null };
 
 async function iniciar(sessao) {
-  if (!sessao) {
+  if (!sessao || await etapaPendente().catch(() => '')) { // sem login, ou falta o código do celular (a entrada pede)
     $('#tela').innerHTML = `<div class="card" style="text-align:center"><div style="font-size:40px">🏠</div><p><b>Área do líder de célula</b></p>
       <p class="sub">Entre com o seu e-mail e senha na tela de entrada do app. Primeira vez? Use "Primeiro acesso" com o e-mail que a secretaria cadastrou na sua célula.</p>
       <div class="acoes"><a class="btn btn-pri" href="index.html">Ir para a entrada</a></div></div>`;
