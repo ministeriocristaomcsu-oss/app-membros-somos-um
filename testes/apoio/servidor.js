@@ -9,6 +9,10 @@ const PORTA = Number(process.env.PORTA || 4173);
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.pdf': 'application/pdf' };
 
+// Mesmos cabeçalhos de segurança do site (bloco /* do _headers)
+const SEGURANCA = Object.fromEntries(fs.readFileSync(path.join(RAIZ, '_headers'), 'utf8').split('/*\n')[1].split('\n\n')[0].split('\n').filter((l) => /^  \S+: /.test(l)).map((l) => { const i = l.indexOf(':'); return [l.slice(2, i), l.slice(i + 2)]; }));
+delete SEGURANCA['Strict-Transport-Security'];
+
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/versiculo') {
@@ -32,6 +36,6 @@ http.createServer((req, res) => {
   if (fs.existsSync(arq) && fs.statSync(arq).isDirectory()) arq = path.join(arq, 'index.html');
   if (!fs.existsSync(arq) && fs.existsSync(arq + '.html')) arq += '.html';
   if (!fs.existsSync(arq)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('404'); }
-  res.writeHead(200, { 'Content-Type': TIPOS[path.extname(arq)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  res.writeHead(200, { 'Content-Type': TIPOS[path.extname(arq)] || 'application/octet-stream', 'Cache-Control': 'no-store', ...SEGURANCA });
   fs.createReadStream(arq).pipe(res);
 }).listen(PORTA, () => console.log(`Site de teste em http://localhost:${PORTA}`));
