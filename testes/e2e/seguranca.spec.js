@@ -1,4 +1,4 @@
-// Conferência de dados nos pedidos e cabeçalhos do site.
+// Testes de SEGURANÇA: cada um repete um abuso e confere que ele não funciona mais.
 const { test, expect } = require('../apoio/fixtures');
 const { ID } = require('../apoio/dados');
 const abrir = async (page, entrarComo) => { await entrarComo('secretaria@teste.invalid'); await page.goto('/index.html'); await expect(page.locator('#aba-hoje')).not.toBeEmpty(); };
@@ -13,6 +13,14 @@ for (const campos of ['', 'email,nascimento']) test(`pedido do link geral não t
   await expect.poll(() => banco.t.atualizacoes_cadastrais.find((p) => p.id === ID.pedido).situacao).toBe('aplicado');
   expect(aviso).toContain('invasor@teste.invalid');
   expect(m.email).toBe('joao@teste.invalid'); expect(m.nascimento).toBe(nasc);
+});
+test('trocar o link pessoal invalida o antigo', async ({ page, banco, entrarComo }) => {
+  const m = banco.t.membros.find((x) => x.id === ID.joao), antigo = m.token_link;
+  await abrir(page, entrarComo); page.on('dialog', (d) => d.accept());
+  await page.evaluate((id) => abrirForm(id), ID.joao); await page.click('#f-trocar-link');
+  await expect(page.locator('#toast')).toContainText('Link trocado');
+  expect(m.token_link).not.toBe(antigo);
+  expect(await page.evaluate((id) => estado.membros.find((x) => x.id === id).token_link, ID.joao)).toBe(m.token_link);
 });
 test('a política de conteúdo (CSP) não bloqueia nada do app', async ({ page, entrarComo }) => {
   const erros = []; page.on('console', (c) => /Content Security Policy|Permissions-Policy/i.test(c.text()) && erros.push(c.text()));

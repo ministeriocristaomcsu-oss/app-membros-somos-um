@@ -1151,7 +1151,7 @@ function abrirForm(id, novo = {}) {
     ${id && (m.categoria === 'crianca_jovem' || (idade(m) ?? 99) <= 11 || m.batizado) ? `<div class="acoes">
       ${m.categoria === 'crianca_jovem' || (idade(m) ?? 99) <= 11 ? `<a class="btn btn-sec" href="certificado.html?id=${m.id}">📜 Certificado de apresentação</a>` : ''}
       ${m.batizado ? `<a class="btn btn-sec" href="certificado.html?tipo=batismo&id=${m.id}">💧 Certificado de batismo</a>` : ''}</div>` : ''}
-    ${id ? '<div class="acoes"><button class="btn btn-perigo" id="f-excluir">Excluir cadastro</button></div>' : ''}`;
+    ${id ? '<div class="acoes"><button class="btn btn-sec" id="f-trocar-link">🔗 Trocar o link da Minha Somos Um</button><button class="btn btn-perigo" id="f-excluir">Excluir cadastro</button></div>' : ''}`;
 
   const atualizaCasal = () => document.querySelectorAll('.casal').forEach((el) => el.classList.toggle('oculto', !['casado', 'uniao_estavel'].includes($('#f-estado_civil').value)));
   $('#f-estado_civil').onchange = atualizaCasal; atualizaCasal();
@@ -1207,6 +1207,13 @@ function abrirForm(id, novo = {}) {
   };
   $('#f-salvar').onclick = () => salvarMembro(id);
   if (id) $('#f-excluir').onclick = () => excluirMembro(id);
+  if (id) $('#f-trocar-link').onclick = async () => {
+    if (!confirm('O link atual (e o dos filhos) para de abrir na hora. Use quando a pessoa perdeu o celular ou o link foi parar em outras mãos. Trocar?')) return;
+    const { data, error } = await sb.rpc('membro_trocar_link', { p_id: id });
+    if (error || !data) return toast('Não consegui trocar o link. Tente de novo.');
+    data.forEach((x) => { const mm = estado.membros.find((y) => y.id === x.id); if (mm) mm.token_link = x.token_link; });
+    toast('Link trocado. Agora mande o link novo para a pessoa.');
+  };
   if ($('#f-pedir')) $('#f-pedir').onclick = () => pedirDados(m);
   if ($('#f-minha')) $('#f-minha').onclick = () => { enviarMinha(m); toast('Link marcado como enviado.'); };
   window.scrollTo(0, 0);

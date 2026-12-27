@@ -161,5 +161,8 @@ Deno.serve(async (req) => {
     await sb.from("transmissoes").update({ avisados: enviados }).eq("id", t.id);
     return json({ ok: true, enviados });
   }
+  // Envio diário: só o agendamento do banco (pg_cron), que manda o segredo. Um login qualquer não dispara mais.
+  const { data: doCron } = await sb.rpc("cron_confere", { p: req.headers.get("x-cron-segredo") || "" });
+  if (doCron !== true) return json({ erro: "não autorizado" }, 401);
   return json({ ok: true, ...(await diario(sb, chave)) });
 });

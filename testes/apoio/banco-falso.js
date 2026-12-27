@@ -105,7 +105,7 @@ class BancoFalso {
     switch (tabela) {
       case 'membros':
         if (aut) return true;
-        return op === 'select' && this.t.celula_membros.some((cm) => cm.membro_id === linha.id && c.lider(cm.atividade_id));
+        return false; // o líder só recebe nome, WhatsApp e nascimento, pela função celula_pessoas
       case 'membros_documentos': case 'atualizacoes_documentos':
         if (tabela === 'atualizacoes_documentos' && op === 'insert') return true;
         return c.admin;
@@ -645,6 +645,16 @@ class BancoFalso {
         if (!at) return { ok: false, motivo: 'horario' };
         if (!this.t.presencas.some((p) => p.membro_id === m.id && p.atividade_id === at.id && p.data === hoje)) this.t.presencas.push({ ...PADROES.presencas(), id: uuid(), atividade_id: at.id, data: hoje, membro_id: m.id, origem: 'qrcode', registrado_por: 'Minha Somos Um', criado_em: agoraIso() });
         return { ok: true, atividade: at.nome };
+      }
+      case 'celula_pessoas': {
+        if (!(c.lider(a.p_atividade) || c.autorizado)) return [];
+        return this.t.membros.filter((m) => m.situacao === 'ativo' && this.t.celula_membros.some((x) => x.atividade_id === a.p_atividade && x.membro_id === m.id))
+          .sort((x, y) => x.nome.localeCompare(y.nome)).map(({ id, nome, telefone, nascimento }) => ({ id, nome, telefone, nascimento }));
+      }
+      case 'membro_trocar_link': {
+        if (!c.autorizado) throw new ErroBanco(403, '42501', 'sem acesso');
+        const l = this.t.membros.filter((m) => m.id === a.p_id || m.pai_id === a.p_id || m.mae_id === a.p_id);
+        l.forEach((m) => (m.token_link = uuid())); return l.map(({ id, token_link }) => ({ id, token_link }));
       }
       case 'celula_buscar_membro': {
         if (c.anon) throw new ErroBanco(401, '42501', 'permission denied for function celula_buscar_membro');

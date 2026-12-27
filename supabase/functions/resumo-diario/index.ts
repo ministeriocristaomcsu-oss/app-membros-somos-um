@@ -196,10 +196,13 @@ function escalaProxima(cultos: Culto[], vols: Vol[], envios: Set<string>, membro
   });
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
   const chave = Deno.env.get("RESEND_API_KEY");
   if (!chave) return Response.json({ ok: false, motivo: "RESEND_API_KEY não configurada" });
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Só o agendamento do banco (pg_cron), que manda o segredo guardado no cofre. Um login qualquer não dispara mais.
+  const { data: doCron } = await sb.rpc("cron_confere", { p: req.headers.get("x-cron-segredo") || "" });
+  if (doCron !== true) return Response.json({ ok: false }, { status: 401 });
   // Quem recebe: o endereço fixo (RESUMO_PARA) + a lista de Ajustes → "E-mail das 7h" (tabela resumo_destinatarios)
   const fixos = (Deno.env.get("RESUMO_PARA") || "polako.danesi@gmail.com").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   const { data: extras } = await sb.from("resumo_destinatarios").select("email").eq("ativo", true);
@@ -357,7 +360,8 @@ Deno.serve(async () => {
   });
   if (!r.ok) {
     await sb.from("resumos_enviados").delete().eq("dia", dia); // libera para tentar de novo
-    return Response.json({ ok: false, erro: await r.text() }, { status: 502 });
+    console.error("resend", r.status, await r.text()); // o detalhe fica só no log do Supabase
+    return Response.json({ ok: false }, { status: 502 });
   }
   return Response.json({ ok: true, enviado: true, aniversarios: deHoje.length, visitantes: visitas.length, sumidos: sumidos.length, oracoes: oracoes.length, escala: escala.length, recados: recados.length, destinatarios: para.length });
 });
