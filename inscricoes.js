@@ -541,7 +541,7 @@ function insImprimir(ev) {
 }
 
 function insPlanilha(ev) {
-  const cel = (s) => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+  const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const linhas = [['#', 'Nome', 'Telefone', 'Acompanhantes', 'Total de pessoas', 'Crianças', 'Valor (R$)', 'Pago', 'Forma de pagamento', 'Anotação'].map(cel).join(';'),
     ...insLinhas().map((l) => [l.num, l.nome, l.telefone, l.acomp, l.pessoas, l.criancas, l.valor ? l.valor.toFixed(2).replace('.', ',') : '', l.pago ? 'sim' : 'não', l.forma, l.obs].map(cel).join(';'))];
   const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });

@@ -242,7 +242,7 @@ function render() {
 // Planilha: CSV com ; e BOM, que o Excel em português abre direto com acentos
 function baixarPlanilha() {
   const cols = colunasMarcadas();
-  const cel = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const linhas = [['Nome', ...cols.map((k) => COLUNAS[k].rotulo)].map(cel).join(';')];
   for (const m of linhasAtuais) linhas.push([m.nome, ...cols.map((k) => COLUNAS[k].valor(m))].map(cel).join(';'));
   const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });

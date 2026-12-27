@@ -412,6 +412,8 @@
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
+// Voltou pelo link do "Primeiro acesso": a senha só é escolhida AGORA, depois de provar que o e-mail é da pessoa
+let veioDoPrimeiroAcesso = /[#&]type=(signup|magiclink|invite)(&|$)/.test(location.hash);
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const estado = { membros: [], enviados: [], modelos: {}, pedidos: [], visitantes: [], contatos: [], aba: 'hoje', docs: {}, agenda: [], cultosEscala: [] };
@@ -1594,7 +1596,22 @@ function renderPedidos() {
     card.querySelector('.ped-descartar').onclick = () => resolverPedido(ped, 'descartado', null);
   });
 }
+// O link geral é público: não prova quem mandou. E-mail e nascimento são as chaves de entrada da Minha Somos Um (/eu),
+// então só trocam depois que a secretaria confere. Pedido pelo link pessoal (pedido_para) já vem identificado.
+function trocasParaConferir(ped, m) {
+  const igual = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(), t = [];
+  if (ped.pedido_para === m.id) return t;
+  if (ped.email && !igual(ped.email, m.email)) t.push(['email', `E-mail: ${m.email || '(vazio)'} → ${ped.email}`]);
+  if (ped.nascimento && !igual(ped.nascimento, m.nascimento)) t.push(['nascimento', `Nascimento: ${fmtIso(m.nascimento) || '(vazio)'} → ${fmtIso(ped.nascimento)}`]);
+  return t;
+}
 async function aplicarPedido(ped, membroId) {
+  if (membroId) {
+    const atual = estado.membros.find((x) => x.id === membroId), trocas = trocasParaConferir(ped, atual);
+    if (trocas.length && !confirm(`⚠️ Confira com ${primeiroNome(atual.nome)}, pelo WhatsApp que já está no cadastro, antes de trocar:\n\n${trocas.map((t) => t[1]).join('\n')}\n\nOK = já conferi, pode trocar.\nCancelar = aplica o resto e mantém estes dados como estão.`)) {
+      ped = { ...ped }; trocas.forEach(([k]) => (ped[k] = atual[k] || null)); // mantém o que já estava na ficha
+    }
+  }
   if (ped.campos && membroId) return aplicarPedidoParcial(ped, membroId);
   const casado = ['casado', 'uniao_estavel'].includes(ped.estado_civil);
   const dados = { nascimento: ped.nascimento, estado_civil: ped.estado_civil || 'solteiro', casamento: casado ? ped.casamento : null,
@@ -3010,15 +3027,15 @@ document.addEventListener('click', (e) => {
 let modoLogin = 'entrar';
 const MODOS = {
   entrar: { titulo: 'Entrar', dica: 'Entre com o seu e-mail e senha.', botao: 'Entrar' },
-  criar: { titulo: 'Primeiro acesso', dica: 'Use o e-mail que o Anderson liberou para você e escolha uma senha (mínimo 6 caracteres).', botao: 'Criar minha senha' },
+  criar: { titulo: 'Primeiro acesso', dica: 'Digite o e-mail que o Anderson liberou para você. Vamos mandar um link: toque nele e escolha a sua senha.', botao: 'Enviar link' },
   esqueci: { titulo: 'Esqueci a senha', dica: 'Digite seu e-mail. Vamos mandar um link para você criar uma senha nova.', botao: 'Enviar link' },
-  nova: { titulo: 'Nova senha', dica: 'Escolha a sua nova senha (mínimo 6 caracteres).', botao: 'Salvar nova senha' },
+  nova: { titulo: 'Nova senha', dica: 'Escolha a sua nova senha (mínimo 10 caracteres).', botao: 'Salvar nova senha' },
 };
 function modo(m) {
   modoLogin = m; const c = MODOS[m];
   $('#lg-titulo').textContent = c.titulo; $('#lg-dica').textContent = c.dica; $('#lg-entrar').textContent = c.botao;
-  $('#lg-campo-senha').classList.toggle('oculto', m === 'esqueci');
-  $('#lg-campo-senha2').classList.toggle('oculto', !['criar', 'nova'].includes(m));
+  $('#lg-campo-senha').classList.toggle('oculto', ['criar', 'esqueci'].includes(m));
+  $('#lg-campo-senha2').classList.toggle('oculto', m !== 'nova');
   $('#lg-email').parentElement.querySelector('label[for=lg-email]').classList.toggle('oculto', m === 'nova');
   $('#lg-email').classList.toggle('oculto', m === 'nova');
   $('#lg-senha').autocomplete = m === 'entrar' ? 'current-password' : 'new-password';
@@ -3033,17 +3050,17 @@ async function entrar() {
   const falha = (t) => { erro.textContent = t; erro.classList.remove('oculto'); };
   const email = $('#lg-email').value.trim().toLowerCase(), senha = $('#lg-senha').value;
   const voltarAqui = location.origin + location.pathname;
-  if (['criar', 'nova'].includes(modoLogin)) {
-    if (senha.length < 6) return falha('A senha precisa ter pelo menos 6 caracteres.');
+  if (modoLogin === 'nova') {
+    if (senha.length < 10) return falha('A senha precisa ter pelo menos 10 caracteres.');
     if (senha !== $('#lg-senha2').value) return falha('As duas senhas estão diferentes.');
   }
   if (modoLogin === 'entrar') {
     const { error } = await sb.auth.signInWithPassword({ email, password: senha });
     if (error) falha(/fetch|network|load failed/i.test(error.message) ? 'Sem conexão agora. Veja a internet e tente de novo.' : /confirm/i.test(error.message) ? 'Falta confirmar o seu e-mail: abra a mensagem que enviamos e toque no link.' : 'Não foi possível entrar: confira o e-mail e a senha.');
   } else if (modoLogin === 'criar') {
-    const { data, error } = await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: voltarAqui } });
-    if (error) return falha(/registered|already/i.test(error.message) ? 'Esse e-mail já tem senha. Use "Entrar" ou "Esqueci a senha".' : 'Não foi possível criar: ' + error.message);
-    if (!data.session) { ok.textContent = 'Pronto! Enviamos um e-mail para ' + email + '. Abra e toque no link para confirmar, depois volte aqui e entre.'; ok.classList.remove('oculto'); }
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: voltarAqui } });
+    if (error) return falha('Não foi possível enviar o link agora. Espere alguns minutos e tente de novo.');
+    ok.textContent = 'Pronto! Enviamos um e-mail para ' + email + '. Abra, toque no link e escolha a sua senha.'; ok.classList.remove('oculto');
   } else if (modoLogin === 'esqueci') {
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: voltarAqui });
     if (error) return falha('Não foi possível enviar: ' + error.message);
@@ -3097,6 +3114,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 let telaMostradaPara; // id de quem está com a tela aberta (null = tela de login)
 sb.auth.onAuthStateChange((ev, sessao) => {
   if (ev === 'PASSWORD_RECOVERY') { // voltou pelo link de "Esqueci a senha"
+    modo('nova'); $('#login').classList.remove('oculto'); $('#app').classList.add('oculto'); return;
+  }
+  if (veioDoPrimeiroAcesso && sessao) {
+    veioDoPrimeiroAcesso = false; telaMostradaPara = sessao.user.id;
     modo('nova'); $('#login').classList.remove('oculto'); $('#app').classList.add('oculto'); return;
   }
   if (ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') return;

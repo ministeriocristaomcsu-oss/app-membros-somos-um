@@ -757,6 +757,7 @@ class BancoFalso {
       this.emailsEnviados.push({ tipo: 'confirmacao', para: corpo.email });
       return { status: 200, corpo: { id: uuid(), email: corpo.email, aud: 'authenticated', role: '', confirmation_sent_at: agoraIso(), identities: [{}] } };
     }
+    if (caminho === 'otp') { this.emailsEnviados.push({ tipo: 'primeiro-acesso', para: corpo.email }); return { status: 200, corpo: {} }; }
     if (caminho === 'recover') { this.emailsEnviados.push({ tipo: 'senha', para: corpo.email }); return { status: 200, corpo: {} }; }
     return { status: 404, corpo: { msg: 'não simulado: ' + caminho } };
   }
