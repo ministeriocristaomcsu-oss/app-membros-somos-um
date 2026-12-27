@@ -89,6 +89,7 @@
   <section class="folha"><div id="conteudo"><div class="vazio">Carregando…</div></div></section>
 </div>
 <script src="lib/supabase-2.45.4.min.js"></script>
+<script src="duas-etapas.js?v=1"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="patrimonio-dados.js?v=1"></script>
 <script>
@@ -155,7 +156,7 @@ const aviso = (t) => { $('#conteudo').innerHTML = `<div class="aviso">${esc(t)}<
   $('#p-categoria').innerHTML += Object.entries(PT_CATEGORIAS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
   if (par.get('ver') === 'etiquetas') $('#p-ver').value = 'etiquetas';
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) return aviso('Entre no app primeiro (com seu login) e depois toque de novo em "Relatório e etiquetas".');
+  if (!session || await etapaPendente().catch(() => '')) return aviso('Entre no app primeiro (com seu login) e depois toque de novo em "Relatório e etiquetas".');
   const [b, m] = await Promise.all([sb.from('patrimonio').select('*').order('numero'), sb.from('membros').select('id, nome')]);
   if (b.error) return aviso('Não foi possível carregar o inventário: ' + b.error.message);
   bens = b.data || []; membros = m.data || [];

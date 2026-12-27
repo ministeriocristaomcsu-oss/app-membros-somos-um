@@ -139,6 +139,13 @@
   .aviso { background: var(--red-soft); color: var(--red); border-radius: 8px; padding: 10px; font-size: 14px; margin-top: 12px; }
   .dica { font-size: 13px; color: var(--muted); }
   #login { max-width: 380px; margin: 60px auto; }
+  #duas-etapas { max-width: min(460px, calc(100% - 20px)); margin: 30px auto; }
+  #duas-etapas h3 { margin: 18px 0 4px; }
+  #duas-etapas a:not(.btn) { color: var(--red); }
+  #duas-etapas details { margin: 12px 0; }
+  .de-codigo { font-size: 26px; letter-spacing: .3em; text-align: center; }
+  .de-qr { display: block; width: 210px; max-width: 100%; margin: 10px auto; background: #fff; padding: 10px; border-radius: 10px; }
+  .de-chave { font: 600 18px/1.5 ui-monospace, Menlo, Consolas, monospace; text-align: center; padding: 12px; border: 1px dashed var(--red); border-radius: 10px; overflow-wrap: anywhere; user-select: all; }
   #pede-data { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 15; display: flex; align-items: center; justify-content: center; padding: 16px; }
   #pede-data .folha { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; width: 100%; max-width: 340px; }
   #pede-data input { width: 100%; font-size: 22px; letter-spacing: 1px; text-align: center; padding: 10px; margin: 10px 0 4px; }
@@ -289,6 +296,8 @@
   <div class="acoes oculto" id="lg-voltar"><button class="btn btn-sec" data-modo="entrar">Voltar para Entrar</button></div>
 </section>
 
+<section id="duas-etapas" class="card oculto"></section>
+
 <section id="sem-acesso" class="card oculto" style="max-width:420px;margin:60px auto;text-align:center">
   <div style="font-size:40px">🔒</div>
   <p><b>Seu e-mail ainda não foi liberado.</b></p>
@@ -409,6 +418,7 @@
 <script src="patrimonio.js?v=2"></script>
 <script src="termo-dados.js?v=1"></script>
 <script src="termos.js?v=1"></script>
+<script src="duas-etapas.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -904,6 +914,7 @@ function renderMensagens() {
       <div><label for="rd-nome">Nome</label><input id="rd-nome"></div>
       <div><label for="rd-email">E-mail</label><input id="rd-email" type="email"></div>
     </div><div class="acoes"><button class="btn btn-pri" id="rd-incluir">Incluir no e-mail das 7h</button></div></div>` : ''}
+    <div id="de-cartao"></div>
     <h2>Acessos</h2>
     <p class="dica">Quem está nesta lista pode entrar no app${estado.souAdmin ? '. Para liberar um secretário, coloque o e-mail dele aqui. Depois ele abre o app, toca em <b>Primeiro acesso</b> e cria a própria senha.' : '. Só os administradores podem mudar a lista.'}</p>
     <div id="acessos"></div>
@@ -915,7 +926,7 @@ function renderMensagens() {
       <div class="inteiro oculto" id="ac-tes-bloco"><label class="check"><input type="checkbox" id="ac-tes"> Pode ver e lançar na Tesouraria (tesoureiro)</label></div>
     </div><div class="acoes"><button class="btn btn-pri" id="ac-incluir">Liberar acesso</button></div></div>` : ''}`;
   renderAcessos();
-  if (estado.souAdmin) renderResumoDest();
+  if (estado.souAdmin) { renderResumoDest(); renderDuasEtapas(); }
   $('#msg-salvar').onclick = async () => {
     const linhas = ['aniversario', 'casamento', ...ETAPAS.map((e) => 'visitante_' + e.id), ...($('#msg-decisao_f0') ? ETAPAS_FE.map((e) => 'decisao_' + e.id) : []), ...($('#msg-ausente') ? ['ausente'] : [])].map((tipo) => ({ tipo, texto: $('#msg-' + tipo).value.trim() }));
     if (linhas.some((l) => !l.texto)) return toast('Os textos não podem ficar vazios.');
@@ -961,9 +972,10 @@ async function renderAcessos() {
   if ($('#ac-tes-bloco')) $('#ac-tes-bloco').classList.toggle('oculto', !temTes);
   if ($('#ac-midia-bloco')) $('#ac-midia-bloco').classList.toggle('oculto', !(data.length && 'midia' in data[0]));
   $('#acessos').innerHTML = data.map((u) => `<div class="card linha"><div class="info"><div class="nome">${esc(u.nome || u.email)}</div>
-    <div class="sub">${esc(u.email)}${u.administrador ? ' · administrador' : ''}${u.tesoureiro ? ' · tesoureiro' : ''}${u.midia ? ' · mídia (só agenda e cartazes)' : ''}</div></div>
+    <div class="sub">${esc(u.email)}${u.administrador ? ' · administrador' : ''}${u.tesoureiro ? ' · tesoureiro' : ''}${u.midia ? ' · mídia (só agenda e cartazes)' : ''}</div><div class="sub" data-de-email="${esc(u.email)}"></div></div>
     ${estado.souAdmin && temTes && !u.midia ? `<button class="btn btn-sec" data-tesoureiro="${esc(u.email)}" data-valor="${u.tesoureiro ? '' : '1'}">${u.tesoureiro ? 'Tirar da Tesouraria' : 'Liberar Tesouraria'}</button>` : ''}
     ${estado.souAdmin && u.email !== estado.email ? `<button class="btn btn-perigo" data-remover-acesso="${esc(u.email)}">Remover</button>` : ''}</div>`).join('');
+  deMarcarAcessos(data);
   document.querySelectorAll('[data-tesoureiro]').forEach((b) => (b.onclick = async () => {
     const sim = !!b.dataset.valor, email = b.dataset.tesoureiro;
     if (!confirm(sim ? `Liberar a Tesouraria (dízimos, ofertas e contas) para ${email}?` : `Tirar a Tesouraria de ${email}?`)) return;
@@ -3086,14 +3098,16 @@ $('#sem-conexao-tentar').onclick = () => location.reload();
 
 async function mostrarTela(logado, sessao) {
   let liberado = false;
+  $('#duas-etapas').classList.add('oculto');
   if (logado) {
     estado.email = (sessao?.user?.email || (await sb.auth.getUser()).data.user?.email || '').toLowerCase();
-    const { data, error } = await sb.from('usuarios_autorizados').select('*').eq('email', estado.email);
-    if (error) { // sem internet não dá para saber se a pessoa está liberada: não dizer que ela não tem acesso
+    const [{ data, error }, etapa] = await Promise.all([sb.from('usuarios_autorizados').select('*').eq('email', estado.email), etapaPendente().catch(() => 'erro')]);
+    if (error || etapa === 'erro') { // sem internet não dá para saber se a pessoa está liberada: não dizer que ela não tem acesso
       ['#login', '#sem-acesso', '#app'].forEach((s) => $(s).classList.add('oculto'));
       ['#sem-conexao', '#sair'].forEach((s) => $(s).classList.remove('oculto'));
       return;
     }
+    if (etapa) { const seguir = () => mostrarTela(true, sessao); return etapa === 'codigo' ? dePedirCodigo(seguir) : deLigar(seguir); }
     liberado = !!data?.length; estado.souMidia = !!data?.[0]?.midia;
     estado.souAdmin = !estado.souMidia && !!data?.[0]?.administrador; estado.souTesoureiro = !estado.souMidia && !!data?.[0]?.tesoureiro;
     document.body.classList.toggle('modo-midia', estado.souMidia);
@@ -3118,16 +3132,21 @@ async function mostrarTela(logado, sessao) {
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
+// Quem tem a proteção em duas etapas confirma o código do celular ANTES de trocar a senha (só o e-mail não basta)
+function pedirSenhaNova() {
+  const abrir = () => { modo('nova'); $('#duas-etapas').classList.add('oculto'); $('#login').classList.remove('oculto'); $('#app').classList.add('oculto'); };
+  setTimeout(async () => { (await etapaPendente().catch(() => '')) === 'codigo' ? dePedirCodigo(abrir) : abrir(); }, 0);
+}
+
 let telaMostradaPara; // id de quem está com a tela aberta (null = tela de login)
 sb.auth.onAuthStateChange((ev, sessao) => {
   if (ev === 'PASSWORD_RECOVERY') { // voltou pelo link de "Esqueci a senha"
-    modo('nova'); $('#login').classList.remove('oculto'); $('#app').classList.add('oculto'); return;
+    telaMostradaPara = sessao?.user?.id; pedirSenhaNova(); return;
   }
   if (veioDoPrimeiroAcesso && sessao) {
-    veioDoPrimeiroAcesso = false; telaMostradaPara = sessao.user.id;
-    modo('nova'); $('#login').classList.remove('oculto'); $('#app').classList.add('oculto'); return;
+    veioDoPrimeiroAcesso = false; telaMostradaPara = sessao.user.id; pedirSenhaNova(); return;
   }
-  if (ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') return;
+  if (ev === 'MFA_CHALLENGE_VERIFIED' || ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') return;
   // Ao abrir o app já logado, o supabase-js avisa duas vezes (INITIAL_SESSION e SIGNED_IN) com a mesma pessoa:
   // sem esta trava, o app carregava todos os dados duas vezes (o dobro de consultas ao banco a cada abertura).
   const quem = sessao?.user?.id || null;
