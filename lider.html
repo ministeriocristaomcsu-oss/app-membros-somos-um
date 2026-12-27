@@ -104,14 +104,12 @@ async function abrirCelula(id, data) {
   st.cel = st.celulas.find((c) => c.id === id);
   st.data = data || ultimoDia(st.cel);
   const [cm, p, r] = await Promise.all([
-    sb.from('celula_membros').select('membro_id').eq('atividade_id', id),
+    sb.rpc('celula_pessoas', { p_atividade: id }), // só nome, WhatsApp e nascimento: o resto do cadastro não chega ao líder
     sb.from('presencas').select('*').eq('atividade_id', id).eq('data', st.data),
     sb.from('celula_relatorios').select('*').eq('atividade_id', id).eq('data', st.data),
   ]);
   st.erro = cm.error || p.error || r.error;
-  const ids = (cm.data || []).map((x) => x.membro_id);
-  const m = ids.length ? await sb.from('membros').select('id,nome,telefone,nascimento,situacao').in('id', ids).order('nome') : { data: [] };
-  st.membros = (m.data || []).filter((x) => x.situacao !== 'inativo');
+  st.membros = cm.data || [];
   st.presencas = p.data || [];
   st.relatorio = (r.data || [])[0] || null;
   render();

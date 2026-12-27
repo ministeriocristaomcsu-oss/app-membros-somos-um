@@ -89,7 +89,7 @@ begin
   -- T = vê tudo, 0 = não vê nada, número = vê exatamente essa quantidade
   for lin in select * from (values
     --  tabela                      anon estranho secretario tesoureiro admin midia lider
-    ('membros',                     '0', '0', 'T', 'T', 'T', '0', '1'),
+    ('membros',                     '0', '0', 'T', 'T', 'T', '0', '0'),
     ('membros_documentos',          '0', '0', '0', '0', 'T', '0', '0'),
     ('atualizacoes_documentos',     '0', '0', '0', '0', 'T', '0', '0'),
     ('atualizacoes_cadastrais',     '0', '0', 'T', 'T', 'T', '0', '0'),
@@ -204,6 +204,9 @@ begin
     ('lider', 'ok',     'relatório da própria célula',     format($$insert into public.celula_relatorios (atividade_id, data) values (%L, current_date)$$, cel)),
     ('lider', 'negado', 'relatório de outra célula',       format($$insert into public.celula_relatorios (atividade_id, data) values (%L, current_date)$$, outra)),
     ('lider', 'negado', 'se colocar em outra célula',      format($$update public.atividades set lider_email = 'qa-lider@teste.invalid' where id = %L$$, outra)),
+    ('lider', 'ok',     'ver quem é da própria célula',    format($$select count(*)::text from public.celula_pessoas(%L)$$, cel)),
+    ('lider', 'negado', 'ver quem é de outra célula',      format($$select count(*)::text from public.celula_pessoas(%L)$$, outra)),
+    ('lider', 'negado', 'trocar o link de um membro',      format($$select count(*)::text from public.membro_trocar_link(%L)$$, mid)),
     ('lider', 'ok',     'buscar membro para a célula',     format($$select count(*)::text from public.celula_buscar_membro(%L, (select left(nome, 4) from public.membros where id = %L))$$, cel, mid)),
     ('lider', 'negado', 'buscar membro por outra célula',  format($$select count(*)::text from public.celula_buscar_membro(%L, 'ana')$$, outra))
   ) as x(perfil, esperado, nome, cmd)
