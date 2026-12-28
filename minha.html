@@ -336,6 +336,17 @@
 .ki-cod b{display:block;font-size:44px;letter-spacing:10px;margin:4px 0}
 .ki-cod small{opacity:.8}
 .ki-lin input{width:22px;height:22px}
+/* Leitura do Ano do Propósito (28/12/2026) */
+.la-tema { color: var(--red); font-weight: 700; font-size: 14px; }
+.la-rot { color: var(--muted); font-size: 14px; margin-top: 12px; }
+.la h3 { margin: 2px 0 0; font-family: var(--serif, Georgia, serif); font-weight: 600; font-size: 29px; line-height: 1.2; }
+.la-guardar { margin: 6px 0 0; font-size: 16px; line-height: 1.45; }
+.la-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.la-dias { display: flex; gap: 6px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.la-dias button { flex: 1; max-width: 52px; min-width: 0; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.la-dias .ok { background: var(--red-soft); color: var(--red); }
+.la-dias .on { border: 2px solid var(--red); }
+.la-dias button:disabled { color: var(--muted); opacity: .55; cursor: default; }
 /* Meu propósito 2027 (23/12/2026): a linha do ano que termina na mão */
 #proposito h3 { margin: 0; font-family: var(--serif, Georgia, serif); font-weight: 600; font-size: 23px; line-height: 1.25; overflow-wrap: anywhere; }
 #proposito .sub { margin: 8px 0 0; }
@@ -377,6 +388,7 @@
   <div class="parte parte-2">
   <div id="bloco-palavra" hidden><h2>Palavra de domingo</h2><div class="card pa" id="palavra"></div></div>
   <div id="bloco-mural" hidden><h2>Mural da semana</h2><div id="mural"></div></div>
+  <div id="leitura-ano"></div>
   <div id="versiculo"></div>
   <div id="bloco-proposito" hidden><h2>Meu propósito 2027</h2><div class="card" id="proposito"></div></div>
   <div id="bloco-leitura" hidden><h2 id="le-titulo">📖 Leitura FRUTIFICAR</h2><div class="card" id="leitura"></div></div>
@@ -436,6 +448,7 @@
 <script src="enquetes.js?v=1"></script>
 <script src="conversa.js?v=1"></script>
 <script src="proposito.js?v=1"></script>
+<script src="leitura-ano.js?v=1"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="pix.js"></script>
 <script src="semear.js?v=4"></script>
