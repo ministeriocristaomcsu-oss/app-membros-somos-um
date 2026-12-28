@@ -58,6 +58,7 @@
   <p>Ministério Cristão Somos Um · Colombo-PR</p>
 </header>
 <main>
+  <div id="banner"></div>
   <h2>Próximos dias</h2>
   <div id="proximos"><div class="card vazio">Carregando…</div></div>
   <button class="mais" id="ver-mais" hidden>Ver mais datas</button>
@@ -74,6 +75,7 @@
 <script src="lib/supabase-2.45.4.min.js"></script>
 <script src="agenda.js"></script>
 <script src="calendario.js?v=1"></script>
+<script src="banner.js?v=1"></script>
 <script>
 const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
 const $ = (s) => document.querySelector(s);

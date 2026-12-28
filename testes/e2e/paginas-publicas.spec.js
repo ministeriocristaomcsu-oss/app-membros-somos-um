@@ -529,6 +529,33 @@ test.describe('Avisos no celular', () => {
   });
 });
 
+test.describe('Banner do Culto da Virada', () => {
+  for (const pag of [`/minha.html?p=${ID.tokenJoao}`, '/agenda.html']) {
+    test(`aparece até a virada e some sozinho: ${pag.split('?')[0]} @celular`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2026-12-31T23:59:00'));
+      await page.goto(pag);
+      await expect(page.locator('#banner img')).toBeVisible();
+      expect(await page.locator('#banner img').evaluate((i) => i.decode().then(() => i.naturalWidth))).toBe(1024);
+      await page.clock.setFixedTime(new Date('2027-01-01T00:00:00'));
+      await page.goto(pag);
+      await expect(page.locator('#banner')).toBeEmpty();
+    });
+  }
+  test('convite leva a arte e não leva o link pessoal @celular', async ({ page }) => {
+    await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__enviado = { texto: d.text, nome: d.files[0].name, tamanho: d.files[0].size }; }; });
+    await page.clock.setFixedTime(new Date('2026-12-29T09:00:00'));
+    const arte = page.waitForResponse((r) => r.url().includes('banner-virada') && r.request().resourceType() === 'fetch');
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await (await arte).finished();
+    await page.click('#bn-enviar');
+    await expect.poll(() => page.evaluate(() => window.__enviado?.nome)).toBe('somos-um-virada-2026.jpg');
+    const env = await page.evaluate(() => window.__enviado);
+    expect(env.tamanho).toBeGreaterThan(50000);
+    expect(env.texto).toContain('às 21h');
+    expect(env.texto).not.toContain(ID.tokenJoao);
+  });
+});
+
 test.describe('Mensagens das datas festivas', () => {
   const abrir = async (page, quando, extra = '') => {
     await page.clock.setFixedTime(new Date(quando));
