@@ -43,7 +43,7 @@ function muForm(x) {
   const pal = x.tipo === 'palavra';
   $('#mu-form').innerHTML = `<div class="card" style="border-color:var(--red)">
     <h2 style="margin-top:0">${x.id ? 'Editar' : pal ? 'Nova' : 'Novo'} ${pal ? 'Palavra de domingo' : x.tipo === 'testemunho' ? 'testemunho' : 'aviso'}</h2>
-    <label for="mu-titulo">${pal ? 'Tema da pregação' : 'Título'}</label><input id="mu-titulo" maxlength="120" value="${esc(x.titulo || '')}" placeholder="${pal ? 'Ex.: Permanecer para frutificar' : 'Ex.: Culto de Ano Novo dia 31 às 22h'}">
+    <label for="mu-titulo">${pal ? 'Tema da pregação' : 'Título'}</label><input id="mu-titulo" maxlength="120" value="${esc(x.titulo || '')}" placeholder="${pal ? 'Ex.: Chamados com um propósito' : 'Ex.: Culto de Ano Novo dia 31 às 22h'}">
     ${pal ? `<label for="mu-vers">Versículos</label><input id="mu-vers" maxlength="300" value="${esc(x.versiculos || '')}" placeholder="Ex.: João 15:1-8">
       <label for="mu-top">Tópicos (um por linha)</label><textarea id="mu-top" rows="4" placeholder="Ex.:\nJesus é a videira\nPermanecer é escolha diária">${esc((x.topicos || []).join('\n'))}</textarea>` : ''}
     <label for="mu-texto">${pal ? 'Recado do pastor (opcional)' : 'Texto'}</label><textarea id="mu-texto" rows="3" maxlength="3000">${esc(x.texto || '')}</textarea>
@@ -61,7 +61,7 @@ function muFormVersiculo(x) {
   const ini = x.inicio || muHoje();
   $('#mu-form').innerHTML = `<div class="card" style="border-color:var(--red)">
     <h2 style="margin-top:0">${x.id ? 'Editar' : 'Novo'} versículo da semana</h2>
-    <p class="dica">Fica no lugar do versículo do dia na Minha Somos Um durante os dias escolhidos. Pode ser o versículo da pregação ou do tema FRUTIFICAR.</p>
+    <p class="dica">Fica no lugar do versículo do dia na Minha Somos Um durante os dias escolhidos. Pode ser o versículo da pregação ou do tema do ano.</p>
     <label for="mu-titulo">Referência</label>
     <div style="display:flex;gap:8px"><input id="mu-titulo" maxlength="60" value="${esc(x.titulo || '')}" placeholder="Ex.: João 15:5" style="flex:1"><button class="btn btn-sec" id="mu-buscar" type="button">Buscar texto</button></div>
     <label for="mu-texto">Texto do versículo</label><textarea id="mu-texto" rows="4" maxlength="900" placeholder="Toque em Buscar texto ou cole o versículo aqui">${esc(x.texto || '')}</textarea>

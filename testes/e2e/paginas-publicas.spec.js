@@ -980,6 +980,27 @@ test.describe('Conversa com o pastor na Minha (20/12)', () => {
   });
 });
 
+test.describe('Visual e tema do ano (28/12)', () => {
+  test('em 2026 fica o FRUTIFICAR; em 01/01/2027 entra o Ano do Propósito sozinho @celular', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-31T23:59:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('.sm-rot')).toHaveText('Frutificar');
+    await expect(page.locator('.ano-tema')).toHaveCount(0);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}&ano=2027`); // prévia antes da data
+    await expect(page.locator('.ano-tema')).toContainText('2027, o Ano do Propósito');
+    await page.clock.setFixedTime(new Date('2027-01-01T00:01:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('.ano-tema')).toContainText('Janeiro Profético');
+    await expect(page.locator('.sm-rot')).toHaveText('Ano do Propósito');
+    await expect(page.locator('body')).not.toContainText(/frutificar/i);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.clock.setFixedTime(new Date('2027-02-01T10:00:00'));
+    await page.goto('/agenda.html');
+    await expect(page.locator('.ano-tema')).toHaveText('2027, o Ano do Propósito');
+    expect(await page.evaluate(() => [anoTema(2026).nome, anoTema(2027).nome, anoTema(2028).nome])).toEqual(['FRUTIFICAR', 'Ano do Propósito', 'Ano do Propósito']);
+  });
+});
+
 test.describe('Seu ano na Somos Um (20/12)', () => {
   test('em dezembro mostra o que a pessoa viveu no ano e compartilha @celular', async ({ page, banco }) => {
     await page.clock.setFixedTime(new Date('2026-12-20T10:00:00'));

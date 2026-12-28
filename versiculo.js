@@ -409,7 +409,7 @@ const VERSICULOS_RESERVA = [
         <button type="button" class="vs-zap vs-img">📲 Enviar imagem no WhatsApp</button>
         <a class="vs-zap vs-txt" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Só o texto</a>
       </div>
-      ${leitura ? `<a class="vs-leitura" href="#bloco-leitura">🌱 Sua leitura FRUTIFICAR de hoje: <b>${escV(leitura)}</b> →</a>` : ''}
+      ${leitura ? `<a class="vs-leitura" href="#bloco-leitura">📖 Sua leitura de hoje: <b>${escV(leitura)}</b> →</a>` : ''}
     </div>`;
     caixa.querySelector('.vs-img').onclick = (e) => enviarImagem(v, msg, e.currentTarget);
   }
@@ -430,12 +430,13 @@ const VERSICULOS_RESERVA = [
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     // papel
-    ctx.fillStyle = '#F4ECDD'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#FFFBF3'; ctx.strokeStyle = '#E6DAC4'; ctx.lineWidth = 3;
+    const novo = typeof anoNovoVisual === 'function' && anoNovoVisual(); // cores de 2027 (tema-2027.css)
+    ctx.fillStyle = novo ? '#F4F3F2' : '#F4ECDD'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = novo ? '#FFFFFF' : '#FFFBF3'; ctx.strokeStyle = novo ? '#E2DEDC' : '#E6DAC4'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(60, 60, W - 120, H - 120, 44) : ctx.rect(60, 60, W - 120, H - 120); ctx.fill(); ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     // rótulo + data
-    ctx.fillStyle = '#1F4D3A'; ctx.font = `700 30px ${SANS}`;
+    ctx.fillStyle = novo ? '#CE0A0E' : '#1F4D3A'; ctx.font = `700 30px ${SANS}`;
     if ('letterSpacing' in ctx) ctx.letterSpacing = '7px';
     ctx.fillText(rotulo(v).toUpperCase(), W / 2, 175);
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
