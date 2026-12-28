@@ -36,7 +36,7 @@ async function tsCarregar() {
   const [l, f, a] = await Promise.all([
     sb.from('tesouraria_lancamentos').select('*').gte('data', ini).lt('data', fim).order('data', { ascending: false }).order('criado_em', { ascending: false }),
     sb.from('tesouraria_contas_fixas').select('*').eq('ativa', true).order('dia_vencimento'),
-    sb.from('tesouraria_lancamentos').select('tipo,valor,forma_pagamento').lt('data', ini),
+    sb.rpc('tesouraria_saldo_antes', { p_data: ini }), // soma no banco: a consulta comum para em 1.000 lançamentos
   ]);
   // Avisos "Já fiz o Pix" da Minha Somos Um (se o SQL de 18/12 ainda não rodou, só não aparece nada)
   const av = await sb.from('minha_semeaduras').select('*').eq('situacao', 'novo').order('criado_em');
@@ -53,9 +53,7 @@ async function tsCarregar() {
   const erro = l.error || f.error || a.error;
   if (erro) { ts.erro = erro; ts.lanc = []; return renderTesouraria(); }
   ts.erro = null; ts.lanc = l.data.map((x) => ({ ...x, valor: Number(x.valor) })); ts.fixas = f.data.map((x) => ({ ...x, valor: Number(x.valor) }));
-  const s = { dinheiro: 0, banco: 0 };
-  for (const x of a.data) s[x.forma_pagamento === 'Dinheiro' ? 'dinheiro' : 'banco'] += (x.tipo === 'entrada' ? 1 : -1) * Number(x.valor);
-  ts.saldoAnt = s;
+  ts.saldoAnt = { dinheiro: Number(a.data.dinheiro), banco: Number(a.data.banco) };
   renderTesouraria();
 }
 

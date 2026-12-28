@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Termo de doação · Somos Um</title>
+<meta name="description" content="Leia e assine pelo celular o termo de doação do Ministério Cristão Somos Um.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ministério Cristão Somos Um">
+<meta property="og:title" content="📝 Termo de doação · Somos Um">
+<meta property="og:description" content="Leia e assine pelo celular. Leva 1 minuto.">
+<meta property="og:image" content="https://ministeriocristaosomosum.com.br/img/og-termo.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<style>
+  :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121212; --card: #1d1d1d; --ink: #f1f1f1; --muted: #a3a3a3; --line: #333; --red: #ef4b50; --red-soft: #3a1c1d; --green: #5cc883; --green-soft: #17311f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #111; color: #fff; padding: 18px 16px; text-align: center; }
+  header h1 { margin: 0; font-size: 20px; } header h1 span { color: #ff5a5f; } header p { margin: 6px 0 0; color: #ccc; font-size: 14px; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 16px 60px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 18px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 4px; }
+  input:not([type=checkbox]) { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; background: var(--card); color: var(--ink); font-family: inherit; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; color: var(--ink); line-height: 1.4; margin-top: 16px; } .check input { width: 22px; height: 22px; flex: none; margin: 0; }
+  button { width: 100%; border: 0; border-radius: 10px; padding: 14px; font-size: 16px; font-weight: 600; background: #c4161c; color: #fff; cursor: pointer; font-family: inherit; margin-top: 14px; }
+  button:disabled { opacity: .6; } .sec { background: transparent; color: var(--ink); border: 1px solid var(--line); } .limpar { width: auto; padding: 8px 14px; font-size: 14px; margin-top: 8px; }
+  .dica { font-size: 13.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.45; }
+  .aviso { background: var(--red-soft); color: var(--red); border-radius: 8px; padding: 10px; font-size: 14px; margin-top: 14px; }
+  .ok { background: var(--green-soft); color: var(--green); border-radius: 12px; padding: 20px 16px; text-align: center; } .ok p { margin: 6px 0 0; }
+  .oculto { display: none !important; }
+  @page { size: A4; margin: 14mm; }
+  @media print { header, .nao-imprime { display: none !important; } body { background: #fff; } main { padding: 0; max-width: none; } .td-folha { border: 0; padding: 0; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<header><h1>Termo de doação <span>·</span> Somos Um</h1><p>Ministério Cristão Somos Um · Colombo-PR</p></header>
+<main>
+  <div id="topo" class="nao-imprime"><div class="card" style="text-align:center;color:var(--muted)">Carregando…</div></div>
+  <div id="folha"></div>
+  <div id="assinar" class="card nao-imprime oculto">
+    <h2>✍️ Assinar</h2>
+    <p class="dica">Leia o termo acima, preencha os seus dados e assine com o dedo.</p>
+    <label for="nome">Seu nome completo *</label><input id="nome" maxlength="120" autocomplete="name">
+    <label for="documento">CPF (ou CNPJ, se for empresa) *</label><input id="documento" maxlength="20" autocomplete="off" placeholder="000.000.000-00">
+    <label id="rot-pad">Sua assinatura *</label><div id="pad"></div>
+    <button type="button" class="sec limpar" id="limpar">↺ Apagar e assinar de novo</button>
+    <label class="check"><input type="checkbox" id="aceito"><span>Tenho 18 anos ou mais, li o termo, concordo com ele e aceito assinar de forma eletrônica.</span></label>
+    <p class="dica">Junto com a assinatura guardamos a data, a hora, o endereço de internet (IP) e o tipo de aparelho. O seu CPF completo só aparece para a administração da igreja.</p>
+    <div id="erro" class="aviso oculto" role="alert"></div>
+    <button type="button" id="enviar">Assinar o termo</button>
+  </div>
+  <div id="depois" class="nao-imprime oculto"><button type="button" id="pdf">📄 Baixar o PDF</button><button type="button" id="imprimir" class="sec">🖨️ Imprimir</button></div>
+</main>
+<script src="lib/supabase-2.45.4.min.js"></script>
+<script src="patrimonio-dados.js?v=1"></script>
+<script src="termo-dados.js?v=1"></script>
+<script>
+const sb = supabase.createClient('https://kucctooazibqfzlmqsws.supabase.co', 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn');
+const $ = (s) => document.querySelector(s);
+const token = new URLSearchParams(location.search).get('t') || '';
+let termo = null, docCompleto = '', pad = null;
+const recado = (h) => { $('#topo').innerHTML = h; };
+const semTermo = (titulo, texto, tentar) => {
+  recado(`<div class="card" style="text-align:center"><b>${titulo}</b><p class="dica">${texto}</p>${tentar ? '<button type="button" onclick="location.reload()">Tentar de novo</button>' : ''}</div>`);
+  $('#folha').innerHTML = ''; $('#assinar').classList.add('oculto'); $('#depois').classList.add('oculto');
+};
+
+async function carregar() {
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return semTermo('Link incompleto.', 'Peça para a igreja mandar o link de novo.');
+  const { data, error } = await sb.rpc('termo_publico', { p_token: token });
+  if (error) return semTermo('Não consegui abrir o termo.', 'Confira a internet e tente de novo.', true);
+  if (!data) return semTermo('Termo não encontrado.', 'Confira o link que você recebeu.');
+  if (data.cancelado) return semTermo('Este termo foi cancelado.', 'Se tiver dúvida, fale com a igreja.');
+  termo = data;
+  // Administrador com login aberto neste aparelho vê o CPF/CNPJ completo (o banco só entrega para ele)
+  if (termo.pessoa_assinou_em && !docCompleto) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      const { data: t } = await sb.from('termos_doacao').select('id').eq('token', token).maybeSingle();
+      const { data: d } = t ? await sb.from('termos_doacao_documentos').select('documento').eq('termo_id', t.id).maybeSingle() : {};
+      if (d) docCompleto = tdFormataDoc(d.documento);
+    }
+  }
+  mostrar();
+}
+function mostrar() {
+  const assinado = !!termo.pessoa_assinou_em;
+  $('#folha').innerHTML = tdFolhaHtml(termo, docCompleto);
+  $('#assinar').classList.toggle('oculto', assinado); $('#depois').classList.toggle('oculto', !assinado);
+  recado(assinado
+    ? `<div class="ok"><b>✅ Termo assinado</b><p>${termo.igreja_assinou_em ? 'As duas partes já assinaram.' : 'Falta só a assinatura da igreja. Este mesmo link mostra o termo completo depois.'}</p></div>`
+    : `<div class="card"><b>Paz do Senhor, ${tdEsc(termo.pessoa_nome.trim().split(/\s+/)[0])}! 🙌</b><p class="dica">${termo.tipo === 'recebida' ? 'Muito obrigado pela sua doação. ' : ''}Leia o termo abaixo e assine no fim da página.</p></div>`);
+  if (!assinado && !pad) { pad = tdCampoAssinatura($('#pad')); $('#nome').value = termo.pessoa_nome; }
+}
+const erro = (l) => { $('#erro').innerHTML = l.join('<br>'); $('#erro').classList.toggle('oculto', !l.length); };
+$('#limpar').onclick = () => pad.limpar();
+$('#enviar').onclick = async () => {
+  const nome = $('#nome').value.trim().replace(/\s+/g, ' '), doc = tdDocumento($('#documento').value), traco = pad.valor(), e = [];
+  if (nome.length < 5 || !nome.includes(' ')) e.push('Escreva o seu nome completo.');
+  if (!doc) e.push('Confira o CPF ou CNPJ: algum número não bate.');
+  if (!traco) e.push('Faça a sua assinatura no quadro.');
+  if (!$('#aceito').checked) e.push('Marque que você leu e concorda.');
+  erro(e); if (e.length) return;
+  const b = $('#enviar'); b.disabled = true; b.textContent = 'Assinando…';
+  const { data, error } = await sb.rpc('termo_assinar', { p_token: token, p_codigo: termo.codigo, p_nome: nome, p_documento: doc, p_assinatura: traco });
+  b.disabled = false; b.textContent = 'Assinar o termo';
+  if (error) return erro(['Não consegui registrar. Confira a internet e tente de novo.']);
+  if (data.ok) docCompleto = tdFormataDoc(doc);
+  else if (data.motivo === 'mudou') { await carregar(); erro(['A igreja corrigiu o termo enquanto você lia. Leia de novo, por favor, e toque em Assinar.']); return $('#folha').scrollIntoView(); }
+  else if (!['link', 'ja_assinado'].includes(data.motivo)) return erro(['Confira o nome, o documento e a assinatura.']);
+  await carregar(); window.scrollTo(0, 0);
+};
+$('#pdf').onclick = async () => {
+  const b = $('#pdf'); b.disabled = true; b.textContent = 'Preparando…';
+  try { await tdPdf(termo, docCompleto); b.textContent = '📄 Baixar o PDF'; } catch (e) { b.textContent = 'Não deu certo. Tocar para tentar de novo'; }
+  b.disabled = false;
+};
+$('#imprimir').onclick = () => window.print();
+carregar();
+</script>
+</body>
+</html>

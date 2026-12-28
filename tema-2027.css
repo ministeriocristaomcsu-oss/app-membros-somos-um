@@ -1,0 +1,61 @@
+/* Visual de 2027, o Ano do Propósito: papel branco, tinta preta e a linha vermelha que termina na mão.
+   Só vale quando o tema-ano.js põe a classe "a27" na página (a partir de 01/01/2027). Vem DEPOIS do tema-membros.css.
+   Mesmas cores da logo e da Carta do Propósito. O verde fica só para "deu certo" (pago, inscrito, registrado). */
+:root.a27 {
+  --bg: #F4F3F2; --card: #FFFFFF; --ink: #171313; --muted: #635C5C; --line: #E2DEDC;
+  --red: #CE0A0E; --red-soft: #FBE9E8; --green: #1D6B45; --green-soft: #E5F2EA; --peach: #E9A9A6;
+  --sombra: 0 1px 2px rgba(23, 19, 19, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root.a27 {
+    --bg: #121011; --card: #1D1A1B; --ink: #F5F2F1; --muted: #ABA3A2; --line: #353031;
+    --red: #EF4B50; --red-soft: #3A1A1B; --green: #7CC79B; --green-soft: #18301F; --peach: #8A3B3D;
+    --sombra: none;
+  }
+}
+.a27 body { background-image: none; }
+
+/* Topo: tema do ano */
+.a27 body > header { padding-bottom: 34px; }
+.a27 body > header::after { display: none; }
+.a27 .ano-tema { position: relative; margin-top: 10px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.a27 .ano-tema b { display: block; font-family: var(--serif); font-weight: 600; font-size: 19px; color: var(--red); }
+.a27 .ano-tema span { display: block; margin-top: 2px; }
+.a27 .ano-tema em { font-style: normal; font-weight: 600; white-space: nowrap; display: block; }
+.a27 .ano-tema i { display: inline-block; margin-top: 10px; padding: 5px 14px; border-radius: 999px; background: var(--ink); color: var(--bg); font-style: normal; font-weight: 600; font-size: 13.5px; }
+.a27 .logo-topo ~ h1 { margin-top: 52px; }
+.a27 .ano-linha { position: absolute; left: 17%; top: 97%; width: max(100vw, 700px); height: auto; overflow: visible; pointer-events: none; }
+.a27 .ano-linha path { fill: none; stroke: #CE0A0E; stroke-width: 3.6; stroke-linecap: round; }
+.a27 .ano-linha { animation: ano-linha 1.4s .5s cubic-bezier(.5,0,.2,1) both; }
+@keyframes ano-linha { from { clip-path: inset(-20px 0 -20px 100%); } to { clip-path: inset(-20px 0 -20px -20px); } }
+@media (prefers-reduced-motion: reduce) { .a27 .ano-linha { animation: none; } }
+
+/* Títulos: frase normal, em tinta, no lugar das maiúsculas verdes */
+.a27 main h2 { font-family: var(--serif); font-size: 21px; font-weight: 600; letter-spacing: -.005em; text-transform: none; color: var(--ink); margin: 34px 0 12px; }
+.a27 main h2::after { display: none; }
+.a27 .card h2 { font-size: 19px; margin: 0 0 8px; }
+.a27 .vs-rotulo { font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--red); }
+.a27 .card, .a27 .atalho { border-radius: 14px; }
+.a27 .bt:not(.r), .a27 .vs-zap, .a27 .vs-leitura { color: var(--ink); }
+.a27 .vs-acoes .vs-img { background: var(--ink); color: var(--bg); }
+.a27 #retro .card { margin-top: 18px; }
+.a27 .dt { box-shadow: none; border-radius: 10px; }
+
+/* Atalhos: o preto da logo no lugar do verde */
+.a27 .grade .atalho:first-child { background: #171313; color: #fff; border-color: transparent; }
+@media (prefers-color-scheme: dark) { .a27 .grade .atalho:first-child { background: #F5F2F1; color: #171313; } }
+
+/* Semeie na Casa: a árvore continua, sobre papel branco */
+.a27 .semear { border-radius: 14px; background: var(--card); }
+.a27 .semear::before { display: none; }
+.a27 .sm-rot { letter-spacing: 0; text-transform: none; font-size: 14px; }
+.a27 .sm-vida-t, .a27 .sm-passo { letter-spacing: 0; text-transform: none; font-size: 14px; color: var(--ink); }
+.a27 .sm-assina { letter-spacing: 0; text-transform: none; font-size: 13px; }
+
+@media (min-width: 760px) {
+  .a27 body > header { row-gap: 0; padding-bottom: 76px; }
+  .a27 body > header .logo-topo { grid-row: 1 / 3; }
+  .a27 body > header .logo-topo ~ h1 { margin: 0; padding: 10px 0 0 36px; align-self: end; }
+  .a27 body > header .logo-topo ~ .ano-tema { margin: 0; padding: 4px 0 10px 36px; border-left: 1px solid var(--line); align-self: start; }
+  .a27 .ano-linha path { stroke-width: 2.4; }
+}

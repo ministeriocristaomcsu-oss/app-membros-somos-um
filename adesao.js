@@ -47,6 +47,7 @@ function htmlAdesao() {
       ${!temColuna || adesaoSemSql ? '<p class="dica">⚠️ Falta um ajuste no banco para mostrar quem já abriu e quem ligou os avisos.</p>' : ''}
       <div class="acoes" style="margin-top:10px;flex-wrap:wrap">
         ${faltaEnviar ? `<button class="btn btn-wa" id="ad-enviar">Enviar o link (faltam ${faltaEnviar}) ▶</button>` : '<span class="sub" style="color:var(--green)">✓ Todos já receberam o link</span>'}
+        <button class="btn btn-pri" data-ir-aba="uso">📊 Relatório completo</button>
         <a class="btn btn-sec" href="cartaz-eu.html">🖨️ Cartaz "Domingo do App"</a>
       </div>
       ${temColuna && naoAbriram.length ? `<details style="margin-top:12px"><summary class="nome" style="cursor:pointer">Receberam e ainda não abriram (${naoAbriram.length})</summary>

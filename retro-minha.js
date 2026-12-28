@@ -19,7 +19,7 @@ async function minhaRetro(agora = new Date()) {
   }
   if (r.presencas) itens.push(['⛪', `Marcou presença em ${pl(r.presencas, 'encontro', 'encontros')} pelo QR code.`]);
   if (r.eventos) itens.push(['🎉', `Participou de ${pl(r.eventos, 'evento', 'eventos')} da igreja.`]);
-  if (r.capitulos) itens.push(['📖', `Leu ${pl(r.capitulos, 'capítulo', 'capítulos')} da Bíblia no plano FRUTIFICAR.`]);
+  if (r.capitulos) itens.push(['📖', `Leu ${pl(r.capitulos, 'capítulo', 'capítulos')} da Bíblia no plano de leitura.`]);
   if (r.testemunhos) itens.push(['✨', `Contou ${pl(r.testemunhos, 'testemunho', 'testemunhos')} do que Deus fez.`]);
   if (!itens.length) return;
   const caixa = $('#retro');

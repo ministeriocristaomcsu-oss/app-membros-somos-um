@@ -1,5 +1,5 @@
 // Minha Somos Um, ideias de 19/12/2026: Mural da semana, Palavra de domingo, pedidos "Quero...",
-// plano de leitura FRUTIFICAR, selos da caminhada e check-in Kids.
+// plano de leitura, selos da caminhada e check-in Kids.
 // Usa do minha.html: sb, $, esc, id. Usa do minha.js: MN, mnToast, mnRecado, mnRecadoFeito, mnIdade.
 
 const ID_SUPA = 'https://kucctooazibqfzlmqsws.supabase.co';
@@ -75,13 +75,15 @@ function idQueroForm(tipo) {
   };
 }
 
-// ---------- Plano de leitura FRUTIFICAR: 365 capítulos (Novo Testamento + Provérbios + Salmos 1 a 74) ----------
+// ---------- Plano de leitura: 365 capítulos (Novo Testamento + Provérbios + Salmos 1 a 74) ----------
 const ID_LIVROS = [['Mateus', 28], ['Marcos', 16], ['Lucas', 24], ['João', 21], ['Atos', 28], ['Romanos', 16], ['1 Coríntios', 16], ['2 Coríntios', 13],
   ['Gálatas', 6], ['Efésios', 6], ['Filipenses', 4], ['Colossenses', 4], ['1 Tessalonicenses', 5], ['2 Tessalonicenses', 3], ['1 Timóteo', 6], ['2 Timóteo', 4],
   ['Tito', 3], ['Filemom', 1], ['Hebreus', 13], ['Tiago', 5], ['1 Pedro', 5], ['2 Pedro', 3], ['1 João', 5], ['2 João', 1], ['3 João', 1], ['Judas', 1],
   ['Apocalipse', 22], ['Provérbios', 31], ['Salmos', 74]];
 const ID_PLANO = ID_LIVROS.flatMap(([l, n]) => Array.from({ length: n }, (_, i) => `${l} ${i + 1}`)); // 365
-const ID_ETAPAS = [[7, '🌱', 'Semente'], [30, '🌿', 'Broto'], [90, '🌳', 'Árvore'], [180, '🌸', 'Florindo'], [365, '🍎', 'Frutificando']];
+// Etapas do desenho de cada ano: em 2026 a planta crescia (FRUTIFICAR); em 2027 é uma caminhada (2 Timóteo 4:7). A contagem de capítulos continua.
+const ID_ETAPAS = anoNovoVisual() ? [[7, '👣', 'Primeiros passos'], [30, '🚶', 'Caminhando'], [90, '⛰️', 'Firme na subida'], [180, '🏃', 'Correndo a carreira'], [365, '🏁', 'Carreira completa']]
+  : [[7, '🌱', 'Semente'], [30, '🌿', 'Broto'], [90, '🌳', 'Árvore'], [180, '🌸', 'Florindo'], [365, '🍎', 'Frutificando']];
 const idLink = (cap) => `https://www.biblegateway.com/passage/?search=${encodeURIComponent(cap)}&version=NVI-PT`;
 
 function idSequencia(dias) {
@@ -100,20 +102,21 @@ async function minhaLeitura(acao = 'ver') {
   if (error || !l) return;
   ID.leitura = l;
   $('#bloco-leitura').hidden = false;
+  if (anoNovoVisual()) $('#le-titulo').textContent = '📖 Leitura da Palavra';
   const lidos = l.lidos, seq = idSequencia(l.dias), prox = ID_PLANO[lidos];
   if (window.versiculoLeitura) window.versiculoLeitura(prox && !l.hoje ? prox : '');
   const etapa = [...ID_ETAPAS].reverse().find((e) => lidos >= e[0]);
   const proxEtapa = ID_ETAPAS.find((e) => lidos < e[0]);
   const pct = Math.round((lidos / ID_PLANO.length) * 100);
-  $('#leitura').innerHTML = `<div class="le-topo"><div class="le-planta">${etapa ? etapa[1] : '🌰'}</div>
-      <div><b>${lidos ? `${lidos} de 365 capítulos` : 'Um capítulo por dia'}</b><div class="sub">${seq ? `🔥 ${seq} ${seq === 1 ? 'dia seguido' : 'dias seguidos'}` : 'Comece hoje e veja a sua planta crescer.'}${etapa ? ` · ${etapa[2]}` : ''}</div></div></div>
+  $('#leitura').innerHTML = `<div class="le-topo"><div class="le-planta">${etapa ? etapa[1] : anoNovoVisual() ? '📖' : '🌰'}</div>
+      <div><b>${lidos ? `${lidos} de 365 capítulos` : 'Um capítulo por dia'}</b><div class="sub">${seq ? `🔥 ${seq} ${seq === 1 ? 'dia seguido' : 'dias seguidos'}` : anoNovoVisual() ? 'Comece hoje, um passo por dia.' : 'Comece hoje e veja a sua planta crescer.'}${etapa ? ` · ${etapa[2]}` : ''}</div></div></div>
     <div class="le-barra"><span style="width:${Math.max(pct, lidos ? 2 : 0)}%"></span></div>
     ${prox ? `<div class="le-hoje">Leitura ${l.hoje ? 'de agora' : 'de hoje'}: <b>${esc(prox)}</b></div>
       <div><a class="bt" href="${esc(idLink(prox))}" target="_blank" rel="noopener">📖 Ler ${esc(prox)}</a><button type="button" class="bt r" id="le-li">✓ Já li</button></div>`
-      : '<div class="feito">🍎 Você completou o plano FRUTIFICAR! Glória a Deus!</div>'}
+      : '<div class="feito">🍎 Você leu os 365 capítulos do plano! Glória a Deus!</div>'}
     ${proxEtapa ? `<div class="sub" style="margin-top:8px">Faltam ${proxEtapa[0] - lidos} para ${proxEtapa[1]} ${proxEtapa[2]}.</div>` : ''}
     ${l.hoje ? '<button type="button" class="le-desfazer" id="le-desfazer">Marquei sem querer</button>' : ''}`;
-  if ($('#le-li')) $('#le-li').onclick = async () => { $('#le-li').disabled = true; await minhaLeitura('li'); mnToast('Glória a Deus! Mais um passo na Palavra. 🌱'); idSelos(); };
+  if ($('#le-li')) $('#le-li').onclick = async () => { $('#le-li').disabled = true; await minhaLeitura('li'); mnToast('Glória a Deus! Mais um passo na Palavra. 🙌'); idSelos(); };
   if ($('#le-desfazer')) $('#le-desfazer').onclick = () => minhaLeitura('desfazer').then(idSelos);
   idSelos();
 }

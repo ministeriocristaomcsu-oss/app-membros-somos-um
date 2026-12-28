@@ -1,4 +1,4 @@
-// "Semeie na Casa" (18/12/2026): bloco de dízimos e ofertas da Minha Somos Um, no tema FRUTIFICAR.
+// "Semeie na Casa" (18/12/2026): bloco de dízimos e ofertas da Minha Somos Um, no tema do ano (tema-ano.js).
 // - A árvore da casa: os frutos acendem conforme a porcentagem do mês já coberta (só %, nunca valores).
 // - "Semear agora": escolhe Dízimo / Oferta / Missões, valor (com calculadora dos 10%), QR e copia e cola,
 //   tudo aqui mesmo, sem sair da página.
@@ -91,7 +91,7 @@ function smRender() {
   const acesos = pct == null ? 6 : Math.min(12, Math.floor(pct / (100 / 12)));
   const verso = SM_VERSOS[Math.floor(Date.now() / 864e5) % SM_VERSOS.length];
   let frase;
-  if (pct == null) frase = `<div class="sm-frase">Cada flor espera virar fruto. A sua semente faz a casa de Deus <b>frutificar</b>. 🌸</div>`;
+  if (pct == null) frase = `<div class="sm-frase">Cada flor espera virar fruto. A sua semente ${anoNovoVisual() ? 'sustenta o <b>propósito de Deus</b> nesta casa' : 'faz a casa de Deus <b>frutificar</b>'}. 🌸</div>`;
   else if (pct >= 100) frase = `<div class="sm-pct">🎉 <b>${pct}%</b></div><div class="sm-frase">A casa de ${esc(mes)} já frutificou! O que vier a mais vira <b>ação social, missões e cuidado com a casa</b>.</div>`;
   else frase = `<div class="sm-pct"><b>${pct}%</b></div><div class="sm-frase">da casa de ${esc(mes)} já está de pé. Cada flor espera virar fruto: faltam <b>${12 - acesos}</b> para fechar o mês. 🌸</div>`;
   const pessoal = d.recebido ? `<div class="sm-obrigado">🌿 Recebemos a sua semente em ${esc(mes)}. Deus abençoe a sua fidelidade!</div>`
@@ -99,7 +99,7 @@ function smRender() {
   const destinos = (d.destinos || []).filter((x) => x.pct > 0);
   const mesD = d.mes_destinos ? SM_MESES[+d.mes_destinos.slice(5, 7) - 1] : '';
   el.innerHTML = `<section class="semear" id="sm-bloco">
-    <div class="sm-rot"><img src="img/mao-somos-um.png" alt="">Frutificar</div>
+    <div class="sm-rot"><img src="img/mao-somos-um.png" alt="">${anoNovoVisual() ? esc(anoTema().nome) : 'Frutificar'}</div>
     <h3>Semeie na Casa</h3>
     <p class="sm-chamada">${esc(SM_CHAMADAS[Math.floor(Date.now() / 864e5) % SM_CHAMADAS.length])}</p>
     ${smArvore(acesos)}
@@ -253,7 +253,7 @@ function smFesta(forma = 'pix', levouComp = false) {
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   f.innerHTML = (reduzir ? '' : Array.from({ length: 28 }, (_, i) => `<span style="left:${(i * 37) % 100}%;animation-delay:${(i % 7) * 0.12}s;animation-duration:${2.2 + (i % 5) * 0.3}s">${pecas[i % pecas.length]}</span>`).join(''))
     + `<div class="sm-festa-card" role="dialog" aria-modal="true" aria-labelledby="sm-festa-t"><img src="img/mao-somos-um.png" alt=""><b id="sm-festa-t">Obrigado por semear!</b>
-      <p>${forma === 'alimento' ? 'A sua doação vai abençoar famílias. A equipe da ação social já foi avisada.' : forma === 'pix' ? `A sua fidelidade faz a casa de Deus <b>frutificar</b>. ${levouComp ? 'O comprovante chegou na tesouraria.' : 'A tesouraria vai conferir e lançar.'}` : 'A sua fidelidade faz a casa de Deus <b>frutificar</b>. A tesouraria já sabe que você vai contribuir no culto.'}</p>
+      <p>${forma === 'alimento' ? 'A sua doação vai abençoar famílias. A equipe da ação social já foi avisada.' : forma === 'pix' ? `A sua fidelidade ${anoNovoVisual() ? 'sustenta o <b>propósito de Deus</b> nesta casa' : 'faz a casa de Deus <b>frutificar</b>'}. ${levouComp ? 'O comprovante chegou na tesouraria.' : 'A tesouraria vai conferir e lançar.'}` : `A sua fidelidade ${anoNovoVisual() ? 'sustenta o <b>propósito de Deus</b> nesta casa' : 'faz a casa de Deus <b>frutificar</b>'}. A tesouraria já sabe que você vai contribuir no culto.`}</p>
       <p class="sm-mini">"${esc(verso[0])}" ${esc(verso[1])}</p>
       <button type="button" class="sm-btn" id="sm-festa-ok">Amém! 🙏</button></div>`;
   document.body.appendChild(f);
