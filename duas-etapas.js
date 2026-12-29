@@ -167,6 +167,8 @@ async function deMarcarAcessos(usuarios) {
     if (!u || (!u.administrador && !ligada.has(u.email))) return;
     el.textContent = ligada.has(u.email) ? '🔐 Duas etapas ligada' : '⚠ Falta ligar as duas etapas';
     if (!ligada.has(u.email) || u.email === estado.email) return;
+    if (el.dataset.deBotao) return; // duas atualizações ao mesmo tempo não duplicam o botão
+    el.dataset.deBotao = '1';
     const b = document.createElement('button'); b.className = 'btn btn-sec'; b.textContent = 'Perdeu o celular';
     b.onclick = async () => {
       if (!confirm(`Só confirme se você falou com ${u.nome || u.email} e tem certeza de que é a pessoa.\n\nO celular antigo deixa de valer, ela sai de todos os aparelhos e liga a proteção de novo quando entrar.`)) return;
