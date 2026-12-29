@@ -267,7 +267,7 @@ test.describe('Oração', () => {
     await abrirApp(page, entrarComo);
     await aba(page, 'oracao');
     await page.locator('#aba-oracao [data-ora-sit=orando]').first().click();
-    await expect.poll(() => banco.t.pedidos_oracao.filter((p) => p.situacao === 'orando').length).toBe(1);
+    await expect.poll(() => banco.t.pedidos_oracao.filter((p) => p.situacao === 'orando').length).toBe(2); // um já vem orando na base
   });
   test('pedido sigiloso não mostra o texto na lista para a intercessão', async ({ page, context, entrarComo }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -389,7 +389,7 @@ test.describe('Revisão 20/12: adesão e conferência', () => {
     await page.click('#conf-salvar');
     await expect.poll(() => banco.t.membros.find((m) => m.id === ID.ana).batizado).toBe(true);
     expect(banco.t.membros.find((m) => m.id === ID.ana).categoria).toBe('membro');
-    expect(banco.t.envios.some((e) => e.id === 'conf__' + ID.ana)).toBe(true);
+    await expect.poll(() => banco.t.envios.some((e) => e.id === 'conf__' + ID.ana)).toBe(true); // gravado logo depois do cadastro
     await expect(page.locator('#conf-tela')).toContainText('Carlos Teste Lima');
     await page.fill('#conf-nasc', '1980-03-04');
     await page.fill('#conf-email', 'Carlos@Teste.invalid');
@@ -522,6 +522,45 @@ test.describe('Mural, testemunho e check-in Kids (19/12)', () => {
     expect(banco.arquivos['mural/' + aviso.imagem]).toBe(true);
     await page.click(`[data-mu-tirar="${aviso.id}"]`);
     await expect.poll(() => banco.t.mural.find((x) => x.id === aviso.id).ativo).toBe(false);
+  });
+  test('mídia começa a transmissão, avisa os membros e encerra', async ({ page, banco, entrarComo }) => {
+    banco.t.push_inscricoes.push({ endpoint: 'https://push.teste.invalid/1', membro_id: ID.joao, p256dh: 'x'.repeat(60), auth: 'y'.repeat(20) });
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo, 'midia@teste.invalid').catch(() => {});
+    await page.click('#ao-form summary');
+    await page.fill('#ao-titulo', 'Culto da Virada');
+    await page.click('#ao-comecar');
+    await expect(page.locator('#toast')).toContainText('Cole o link do YouTube');
+    await page.fill('#ao-youtube', 'https://site-errado.com/youtube.com/');
+    await page.click('#ao-comecar');
+    await expect(page.locator('#toast')).toContainText('não parece ser do YouTube');
+    expect(banco.t.transmissoes).toHaveLength(0);
+    await page.fill('#ao-youtube', 'youtube.com/live/abc123');
+    await page.check('#ao-instagram');
+    await page.click('#ao-comecar');
+    await expect(page.locator('#ao-caixa')).toContainText('No ar: Culto da Virada');
+    await expect(page.locator('#ao-caixa')).toContainText('Notificação enviada para 1 celular');
+    expect(banco.t.transmissoes[0]).toMatchObject({ titulo: 'Culto da Virada', youtube: 'https://youtube.com/live/abc123', instagram: 'https://www.instagram.com/mcsomosum' });
+    const wa = new URL(await page.locator('#ao-caixa a.btn-wa').getAttribute('href')).searchParams.get('text');
+    expect(wa).toContain('https://youtube.com/live/abc123');
+    await page.click('#ao-encerrar');
+    await expect(page.locator('#ao-form')).toBeVisible();
+    expect(banco.t.transmissoes[0].fim).toBeTruthy();
+    await expect(page.locator('#ao-youtube')).toHaveValue('https://youtube.com/live/abc123'); // próximo culto já vem com o link
+  });
+  test('se a notificação falhar, o quadro fica no ar e dá para enviar de novo', async ({ page, banco, entrarComo }) => {
+    test.info().annotations.push({ type: 'erros-esperados' });
+    const falha = { quando: (r) => r.caminho.endsWith('/functions/v1/avisos-celular') && r.metodo === 'POST', status: 500, corpo: {} };
+    banco.falhas.push(falha);
+    page.on('dialog', (d) => d.accept());
+    await abrirApp(page, entrarComo, 'midia@teste.invalid').catch(() => {});
+    await page.click('#ao-form summary');
+    await page.check('#ao-instagram');
+    await page.click('#ao-comecar');
+    await expect(page.locator('#ao-caixa')).toContainText('ainda não foi enviada');
+    banco.falhas.length = 0;
+    await page.click('#ao-avisar');
+    await expect(page.locator('#ao-caixa')).toContainText('Notificação enviada para 0 celulares');
   });
   test('mídia também publica no mural', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo, 'midia@teste.invalid').catch(() => {});
@@ -671,6 +710,15 @@ test.describe('Tesouraria', () => {
     banco.arquivos['comprovantes-semear/c0000000-0000-4000-8000-000000000002.jpg'] = true;
     const link = await page.evaluate(async () => (await sb.storage.from('comprovantes-semear').createSignedUrl('c0000000-0000-4000-8000-000000000002.jpg', 60)).data);
     expect(link).toBeNull(); // comprovante de dízimo: só tesoureiro abre
+  });
+  test('saldo acumulado conta todos os meses anteriores, mesmo com mais de 1.000 lançamentos', async ({ page, banco, entrarComo }) => {
+    const base = { ...banco.t.tesouraria_lancamentos[0], membro_id: null, data: '2020-01-10', descricao: 'antigo' };
+    for (let i = 0; i < 1200; i++) banco.t.tesouraria_lancamentos.push({ ...base, id: 'a' + i, valor: 1, forma_pagamento: i < 200 ? 'Dinheiro' : 'Pix' });
+    await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
+    await page.click('#nav-tesouraria');
+    await expect(page.locator('#aba-tesouraria')).toContainText('1.259,50'); // 1.200 antigos + 100 - 40,50 do mês
+    await expect(page.locator('#aba-tesouraria')).toContainText('200,00');
+    expect(banco.chamadas.filter((c) => c.caminho === '/rest/v1/tesouraria_lancamentos' && c.metodo === 'GET')).toHaveLength(1);
   });
   test('lança uma entrada e o saldo muda', async ({ page, banco, entrarComo }) => {
     await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');

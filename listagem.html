@@ -113,6 +113,7 @@
 </div>
 
 <script src="lib/supabase-2.45.4.min.js"></script>
+<script src="duas-etapas.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -242,7 +243,7 @@ function render() {
 // Planilha: CSV com ; e BOM, que o Excel em português abre direto com acentos
 function baixarPlanilha() {
   const cols = colunasMarcadas();
-  const cel = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const linhas = [['Nome', ...cols.map((k) => COLUNAS[k].rotulo)].map(cel).join(';')];
   for (const m of linhasAtuais) linhas.push([m.nome, ...cols.map((k) => COLUNAS[k].valor(m))].map(cel).join(';'));
   const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -269,7 +270,7 @@ function aviso(t) { $('#aviso').textContent = t; $('#aviso').classList.remove('o
   $('#l-planilha').onclick = baixarPlanilha;
   $('#l-copiar').onclick = copiarTexto;
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { $('#tabela').innerHTML = ''; return aviso('Entre no app primeiro (com seu login) e depois toque de novo em "Listagem".'); }
+  if (!session || await etapaPendente().catch(() => '')) { $('#tabela').innerHTML = ''; return aviso('Entre no app primeiro (com seu login) e depois toque de novo em "Listagem".'); }
   const { data, error } = await sb.from('membros').select('*').order('nome');
   if (error) { $('#tabela').innerHTML = ''; return aviso('Não foi possível carregar os membros: ' + error.message); }
   membros = data || [];

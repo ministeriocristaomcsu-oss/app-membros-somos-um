@@ -82,7 +82,7 @@
   }
 
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedido = e; mostrar(); });
-  window.addEventListener('appinstalled', pronto);
+  window.addEventListener('appinstalled', () => { pronto(); minhaUso('instalado'); });
   if (dica) dica.addEventListener('click', (e) => {
     e.preventDefault();
     try { localStorage.removeItem(CHAVE); } catch (er) { /* sem localStorage */ }

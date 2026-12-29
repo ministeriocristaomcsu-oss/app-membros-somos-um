@@ -72,7 +72,7 @@
   nav button.ativo { color: var(--ink); border-bottom-color: var(--red); font-weight: 600; }
   nav svg, #menu-mais svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   #btn-mais { display: none; }
-  nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px 7px; font-size: 12px; position: relative; cursor: pointer; min-width: 72px; }
+  nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 3px 7px; font-size: 12px; position: relative; cursor: pointer; min-width: 60px; }
   nav button:hover { color: var(--ink); background: var(--chip); }
   nav button svg { width: 20px; height: 20px; }
   nav .tag { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; padding: 0 5px; font-size: 10px; line-height: 16px; background: var(--red); color: #fff; }
@@ -139,6 +139,13 @@
   .aviso { background: var(--red-soft); color: var(--red); border-radius: 8px; padding: 10px; font-size: 14px; margin-top: 12px; }
   .dica { font-size: 13px; color: var(--muted); }
   #login { max-width: 380px; margin: 60px auto; }
+  #duas-etapas { max-width: min(460px, calc(100% - 20px)); margin: 30px auto; }
+  #duas-etapas h3 { margin: 18px 0 4px; }
+  #duas-etapas a:not(.btn) { color: var(--red); }
+  #duas-etapas details { margin: 12px 0; }
+  .de-codigo { font-size: 26px; letter-spacing: .3em; text-align: center; }
+  .de-qr { display: block; width: 210px; max-width: 100%; margin: 10px auto; background: #fff; padding: 10px; border-radius: 10px; }
+  .de-chave { font: 600 18px/1.5 ui-monospace, Menlo, Consolas, monospace; text-align: center; padding: 12px; border: 1px dashed var(--red); border-radius: 10px; overflow-wrap: anywhere; user-select: all; }
   #pede-data { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 15; display: flex; align-items: center; justify-content: center; padding: 16px; }
   #pede-data .folha { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; width: 100%; max-width: 340px; }
   #pede-data input { width: 100%; font-size: 22px; letter-spacing: 1px; text-align: center; padding: 10px; margin: 10px 0 4px; }
@@ -266,6 +273,11 @@
 </header>
 
 <section id="login" class="card oculto">
+  <div id="lg-membro" style="text-align:center;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)">
+    <p style="margin:0 0 10px"><b>Você é membro da igreja?</b><br><span class="dica">Suas escalas, a agenda e a sua carteirinha ficam aqui:</span></p>
+    <a class="btn btn-pri" href="eu.html" style="display:inline-block;text-decoration:none">🙌 Sou membro: abrir a Minha Somos Um</a>
+    <p class="dica" style="margin:14px 0 0">A parte de baixo é só para a secretaria e a liderança.</p>
+  </div>
   <h2 id="lg-titulo">Entrar</h2>
   <p class="dica" id="lg-dica">Entre com o seu e-mail e senha.</p>
   <label for="lg-email">E-mail</label>
@@ -284,12 +296,21 @@
   <div class="acoes oculto" id="lg-voltar"><button class="btn btn-sec" data-modo="entrar">Voltar para Entrar</button></div>
 </section>
 
+<section id="duas-etapas" class="card oculto"></section>
+
 <section id="sem-acesso" class="card oculto" style="max-width:420px;margin:60px auto;text-align:center">
   <div style="font-size:40px">🔒</div>
   <p><b>Seu e-mail ainda não foi liberado.</b></p>
   <p class="dica" id="sem-acesso-email"></p>
   <p class="dica">Peça para o Anderson incluir o seu e-mail em <b>Ajustes → Acessos</b>. Depois é só entrar de novo.</p>
   <div class="acoes"><button class="btn btn-sec" id="sem-acesso-sair">Sair</button></div>
+</section>
+
+<section id="sem-conexao" class="card oculto" style="max-width:min(420px, calc(100% - 20px));margin:60px auto;text-align:center">
+  <div style="font-size:40px">📶</div>
+  <p><b>Sem conexão agora.</b></p>
+  <p class="dica">Não consegui conferir o seu acesso. Veja a internet e tente de novo.</p>
+  <div class="acoes"><button class="btn btn-pri" id="sem-conexao-tentar">Tentar de novo</button></div>
 </section>
 
 <div id="app" class="oculto">
@@ -302,6 +323,7 @@
     <button data-aba="presenca"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 2.5v3M15 2.5v3M8.5 13l2.5 2.5 4.5-5"/></svg><span>Presença</span> <span id="badge-presenca" class="tag oculto"></span></button>
     <button data-aba="celulas" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 9.5V20h14V9.5"/><circle cx="9.5" cy="13" r="1.6"/><circle cx="14.5" cy="13" r="1.6"/><path d="M7 19c.4-2 1.3-3 2.5-3s2.1 1 2.5 3M12 19c.4-2 1.3-3 2.5-3s2.1 1 2.5 3"/></svg><span>Células</span></button>
     <button data-aba="painel" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Painel</span></button>
+    <button data-aba="uso" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 16v-3M12 16V9M14.5 16v-5"/></svg><span>Uso do app</span></button>
     <button data-aba="jornada" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 16.5 10.5 12.5M13.5 9.5l4-3"/></svg><span>Jornada</span></button>
     <button data-aba="oracao" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M12 10.5v5M9.5 13h5"/></svg><span>Oração</span> <span id="badge-oracao" class="tag oculto"></span></button>
     <button data-aba="inscricoes" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9zM8.5 11h7M8.5 15h4"/></svg><span>Inscrições</span></button>
@@ -310,6 +332,7 @@
     <button data-aba="certificados" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.3 7 21l5-2.5 5 2.5-1.5-7.7"/><path d="m10 9 1.4 1.4L14.2 7.6"/></svg><span>Certificados</span></button>
     <button data-aba="escalas" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2.5v3M16 2.5v3M7 13h4M7 17h4M14 13h3M14 17h3"/></svg><span>Escalas</span></button>
     <button data-aba="tesouraria" class="sec oculto" id="nav-tesouraria"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5h.01M18 15.5h.01M5 3.5h14"/></svg><span>Tesouraria</span></button>
+    <button data-aba="patrimonio" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9M7.7 5.3l8.6 4.6"/></svg><span>Patrimônio</span></button>
     <button data-aba="mensagens" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Ajustes</span></button>
     <button id="btn-mais"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Mais</span> <span id="badge-mais" class="tag oculto"></span></button>
   </nav>
@@ -321,10 +344,12 @@
     <button data-aba="inscricoes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9zM8.5 11h7M8.5 15h4"/></svg><span>Inscrições e confirmações de presença (eventos)</span></button>
     <button data-aba="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg><span>Pedidos de atualização</span> <span id="badge-pedidos2" class="tag oculto"></span></button>
     <button data-aba="painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Painel do pastor (gráficos)</span></button>
+    <button data-aba="uso"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 16v-3M12 16V9M14.5 16v-5"/></svg><span>Uso do app (relatório da Minha Somos Um)</span></button>
     <button data-aba="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3v3h-3z"/></svg><span>Agenda da igreja</span></button>
     <button data-aba="certificados"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.3 7 21l5-2.5 5 2.5-1.5-7.7"/><path d="m10 9 1.4 1.4L14.2 7.6"/></svg><span>Certificados (apresentação e batismo)</span></button>
     <button data-aba="escalas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2.5v3M16 2.5v3M7 13h4M7 17h4M14 13h3M14 17h3"/></svg><span>Escalas da Diaconia</span></button>
     <button data-aba="tesouraria" class="oculto" id="mais-tesouraria"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5h.01M18 15.5h.01M5 3.5h14"/></svg><span>Tesouraria (caixa)</span></button>
+    <button data-aba="patrimonio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9M7.7 5.3l8.6 4.6"/></svg><span>Patrimônio (inventário)</span></button>
     <button data-aba="mensagens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Ajustes e acessos</span></button>
     <button data-link="https://www.instagram.com/mcsomosum"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6"/></svg><span>Instagram da igreja</span></button>
   </div></div>
@@ -344,12 +369,17 @@
     <section id="aba-presenca" class="oculto"></section>
     <section id="aba-atividade" class="oculto"></section>
     <section id="aba-painel" class="oculto"></section>
+    <section id="aba-uso" class="oculto"></section>
     <section id="aba-tesouraria" class="oculto"></section>
     <section id="aba-escalas" class="oculto"></section>
     <section id="aba-oracao" class="oculto"></section>
     <section id="aba-jornada" class="oculto"></section>
     <section id="aba-inscricoes" class="oculto"></section>
     <section id="aba-celulas" class="oculto"></section>
+    <section id="aba-patrimonio" class="oculto"></section>
+    <section id="aba-bem" class="oculto"></section>
+    <section id="aba-termos" class="oculto"></section>
+    <section id="aba-termo" class="oculto"></section>
   </main>
 </div>
 <div id="toast"></div>
@@ -358,7 +388,7 @@
 <script src="foto.js?v=20261129"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="agenda.js?v=20261212"></script>
-<script src="tesouraria.js?v=20261220"></script>
+<script src="tesouraria.js?v=20261223"></script>
 <script src="escalas.js?v=20261212"></script>
 <script src="oracao.js?v=20261128"></script>
 <script src="frequenta.js?v=2"></script>
@@ -372,7 +402,9 @@
 <script src="recados.js?v=20261219"></script>
 <script src="avisos-admin.js?v=1"></script>
 <script src="mural-admin.js?v=2"></script>
-<script src="adesao.js?v=20261220"></script>
+<script src="aovivo-admin.js?v=1"></script>
+<script src="adesao.js?v=20261224"></script>
+<script src="uso.js?v=1"></script>
 <script src="retrospectiva.js?v=1"></script>
 <script src="cuidado.js?v=2"></script>
 <script src="pendencias.js?v=3"></script>
@@ -382,9 +414,16 @@
 <script src="conversa.js?v=1"></script>
 <script src="topo.js?v=2"></script>
 <script src="celulas.js?v=1"></script>
+<script src="patrimonio-dados.js?v=1"></script>
+<script src="patrimonio.js?v=2"></script>
+<script src="termo-dados.js?v=1"></script>
+<script src="termos.js?v=1"></script>
+<script src="duas-etapas.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
+// Voltou pelo link do "Primeiro acesso": a senha só é escolhida AGORA, depois de provar que o e-mail é da pessoa
+let veioDoPrimeiroAcesso = /[#&]type=(signup|magiclink|invite)(&|$)/.test(location.hash);
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const estado = { membros: [], enviados: [], modelos: {}, pedidos: [], visitantes: [], contatos: [], aba: 'hoje', docs: {}, agenda: [], cultosEscala: [] };
@@ -875,6 +914,7 @@ function renderMensagens() {
       <div><label for="rd-nome">Nome</label><input id="rd-nome"></div>
       <div><label for="rd-email">E-mail</label><input id="rd-email" type="email"></div>
     </div><div class="acoes"><button class="btn btn-pri" id="rd-incluir">Incluir no e-mail das 7h</button></div></div>` : ''}
+    <div id="de-cartao"></div>
     <h2>Acessos</h2>
     <p class="dica">Quem está nesta lista pode entrar no app${estado.souAdmin ? '. Para liberar um secretário, coloque o e-mail dele aqui. Depois ele abre o app, toca em <b>Primeiro acesso</b> e cria a própria senha.' : '. Só os administradores podem mudar a lista.'}</p>
     <div id="acessos"></div>
@@ -886,7 +926,7 @@ function renderMensagens() {
       <div class="inteiro oculto" id="ac-tes-bloco"><label class="check"><input type="checkbox" id="ac-tes"> Pode ver e lançar na Tesouraria (tesoureiro)</label></div>
     </div><div class="acoes"><button class="btn btn-pri" id="ac-incluir">Liberar acesso</button></div></div>` : ''}`;
   renderAcessos();
-  if (estado.souAdmin) renderResumoDest();
+  if (estado.souAdmin) { renderResumoDest(); renderDuasEtapas(); }
   $('#msg-salvar').onclick = async () => {
     const linhas = ['aniversario', 'casamento', ...ETAPAS.map((e) => 'visitante_' + e.id), ...($('#msg-decisao_f0') ? ETAPAS_FE.map((e) => 'decisao_' + e.id) : []), ...($('#msg-ausente') ? ['ausente'] : [])].map((tipo) => ({ tipo, texto: $('#msg-' + tipo).value.trim() }));
     if (linhas.some((l) => !l.texto)) return toast('Os textos não podem ficar vazios.');
@@ -932,9 +972,10 @@ async function renderAcessos() {
   if ($('#ac-tes-bloco')) $('#ac-tes-bloco').classList.toggle('oculto', !temTes);
   if ($('#ac-midia-bloco')) $('#ac-midia-bloco').classList.toggle('oculto', !(data.length && 'midia' in data[0]));
   $('#acessos').innerHTML = data.map((u) => `<div class="card linha"><div class="info"><div class="nome">${esc(u.nome || u.email)}</div>
-    <div class="sub">${esc(u.email)}${u.administrador ? ' · administrador' : ''}${u.tesoureiro ? ' · tesoureiro' : ''}${u.midia ? ' · mídia (só agenda e cartazes)' : ''}</div></div>
+    <div class="sub">${esc(u.email)}${u.administrador ? ' · administrador' : ''}${u.tesoureiro ? ' · tesoureiro' : ''}${u.midia ? ' · mídia (só agenda e cartazes)' : ''}</div><div class="sub" data-de-email="${esc(u.email)}"></div></div>
     ${estado.souAdmin && temTes && !u.midia ? `<button class="btn btn-sec" data-tesoureiro="${esc(u.email)}" data-valor="${u.tesoureiro ? '' : '1'}">${u.tesoureiro ? 'Tirar da Tesouraria' : 'Liberar Tesouraria'}</button>` : ''}
     ${estado.souAdmin && u.email !== estado.email ? `<button class="btn btn-perigo" data-remover-acesso="${esc(u.email)}">Remover</button>` : ''}</div>`).join('');
+  deMarcarAcessos(data);
   document.querySelectorAll('[data-tesoureiro]').forEach((b) => (b.onclick = async () => {
     const sim = !!b.dataset.valor, email = b.dataset.tesoureiro;
     if (!confirm(sim ? `Liberar a Tesouraria (dízimos, ofertas e contas) para ${email}?` : `Tirar a Tesouraria de ${email}?`)) return;
@@ -1122,7 +1163,7 @@ function abrirForm(id, novo = {}) {
     ${id && (m.categoria === 'crianca_jovem' || (idade(m) ?? 99) <= 11 || m.batizado) ? `<div class="acoes">
       ${m.categoria === 'crianca_jovem' || (idade(m) ?? 99) <= 11 ? `<a class="btn btn-sec" href="certificado.html?id=${m.id}">📜 Certificado de apresentação</a>` : ''}
       ${m.batizado ? `<a class="btn btn-sec" href="certificado.html?tipo=batismo&id=${m.id}">💧 Certificado de batismo</a>` : ''}</div>` : ''}
-    ${id ? '<div class="acoes"><button class="btn btn-perigo" id="f-excluir">Excluir cadastro</button></div>' : ''}`;
+    ${id ? '<div class="acoes"><button class="btn btn-sec" id="f-trocar-link">🔗 Trocar o link da Minha Somos Um</button><button class="btn btn-perigo" id="f-excluir">Excluir cadastro</button></div>' : ''}`;
 
   const atualizaCasal = () => document.querySelectorAll('.casal').forEach((el) => el.classList.toggle('oculto', !['casado', 'uniao_estavel'].includes($('#f-estado_civil').value)));
   $('#f-estado_civil').onchange = atualizaCasal; atualizaCasal();
@@ -1178,6 +1219,13 @@ function abrirForm(id, novo = {}) {
   };
   $('#f-salvar').onclick = () => salvarMembro(id);
   if (id) $('#f-excluir').onclick = () => excluirMembro(id);
+  if (id) $('#f-trocar-link').onclick = async () => {
+    if (!confirm('O link atual (e o dos filhos) para de abrir na hora. Use quando a pessoa perdeu o celular ou o link foi parar em outras mãos. Trocar?')) return;
+    const { data, error } = await sb.rpc('membro_trocar_link', { p_id: id });
+    if (error || !data) return toast('Não consegui trocar o link. Tente de novo.');
+    data.forEach((x) => { const mm = estado.membros.find((y) => y.id === x.id); if (mm) mm.token_link = x.token_link; });
+    toast('Link trocado. Agora mande o link novo para a pessoa.');
+  };
   if ($('#f-pedir')) $('#f-pedir').onclick = () => pedirDados(m);
   if ($('#f-minha')) $('#f-minha').onclick = () => { enviarMinha(m); toast('Link marcado como enviado.'); };
   window.scrollTo(0, 0);
@@ -1567,7 +1615,22 @@ function renderPedidos() {
     card.querySelector('.ped-descartar').onclick = () => resolverPedido(ped, 'descartado', null);
   });
 }
+// O link geral é público: não prova quem mandou. E-mail e nascimento são as chaves de entrada da Minha Somos Um (/eu),
+// então só trocam depois que a secretaria confere. Pedido pelo link pessoal (pedido_para) já vem identificado.
+function trocasParaConferir(ped, m) {
+  const igual = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(), t = [];
+  if (ped.pedido_para === m.id) return t;
+  if (ped.email && !igual(ped.email, m.email)) t.push(['email', `E-mail: ${m.email || '(vazio)'} → ${ped.email}`]);
+  if (ped.nascimento && !igual(ped.nascimento, m.nascimento)) t.push(['nascimento', `Nascimento: ${fmtIso(m.nascimento) || '(vazio)'} → ${fmtIso(ped.nascimento)}`]);
+  return t;
+}
 async function aplicarPedido(ped, membroId) {
+  if (membroId) {
+    const atual = estado.membros.find((x) => x.id === membroId), trocas = trocasParaConferir(ped, atual);
+    if (trocas.length && !confirm(`⚠️ Confira com ${primeiroNome(atual.nome)}, pelo WhatsApp que já está no cadastro, antes de trocar:\n\n${trocas.map((t) => t[1]).join('\n')}\n\nOK = já conferi, pode trocar.\nCancelar = aplica o resto e mantém estes dados como estão.`)) {
+      ped = { ...ped }; trocas.forEach(([k]) => (ped[k] = atual[k] || null)); // mantém o que já estava na ficha
+    }
+  }
   if (ped.campos && membroId) return aplicarPedidoParcial(ped, membroId);
   const casado = ['casado', 'uniao_estavel'].includes(ped.estado_civil);
   const dados = { nascimento: ped.nascimento, estado_civil: ped.estado_civil || 'solteiro', casamento: casado ? ped.casamento : null,
@@ -2374,6 +2437,7 @@ function renderAgenda() {
   }
   sec.innerHTML = `
     ${ed ? formAgenda(ed) : ''}
+    ${aoHtml()}
     <h2>Agenda da igreja</h2>
     <div class="barra"><button class="btn btn-pri" id="ag-novo">+ Evento</button><button class="btn btn-sec" id="ag-copiar">Copiar semana</button></div>
     <div class="barra"><a class="btn btn-sec" style="flex:1" href="agenda.html" target="_blank">Ver página dos membros</a><button class="btn btn-sec" id="ag-link">Copiar link</button></div>
@@ -2906,8 +2970,9 @@ function mostrarAba(aba) {
   telaSuja = false;
   document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('oculto', s.id !== 'aba-' + aba));
   document.querySelectorAll('nav button[data-aba], #menu-mais button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
-  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'tesouraria', 'escalas', 'oracao', 'jornada', 'inscricoes', 'celulas'].includes(aba));
+  $('#btn-mais').classList.toggle('ativo', ['proximos', 'pedidos', 'mensagens', 'certificados', 'agenda', 'painel', 'uso', 'tesouraria', 'escalas', 'oracao', 'jornada', 'inscricoes', 'celulas', 'patrimonio', 'bem', 'termos', 'termo'].includes(aba));
   $('#menu-mais').classList.add('oculto');
+  if (aba === 'uso') uso.dados = null; // números sempre frescos ao abrir a aba
   if (aba === 'celulas' && typeof clInvalidar === 'function') clInvalidar();
   if (aba !== 'form') render();
 }
@@ -2923,12 +2988,15 @@ function render() {
   if (estado.aba === 'agenda') renderAgenda();
   if (estado.aba === 'presenca') renderPresenca();
   if (estado.aba === 'painel') renderPainel();
+  if (estado.aba === 'uso') renderUso();
   if (estado.aba === 'tesouraria') renderTesouraria();
   if (estado.aba === 'escalas') renderEscalas();
   if (estado.aba === 'oracao') renderOracao();
   if (estado.aba === 'jornada') renderJornada();
   if (estado.aba === 'inscricoes') renderInscricoes();
   if (estado.aba === 'celulas' && typeof renderCelulas === 'function') renderCelulas();
+  if (estado.aba === 'patrimonio' && typeof renderPatrimonio === 'function') renderPatrimonio();
+  if (estado.aba === 'termos' && typeof renderTermos === 'function') renderTermos();
   if (typeof atualizarTopo === 'function') atualizarTopo();
 }
 document.querySelectorAll('nav button[data-aba], #menu-mais button[data-aba]').forEach((b) => (b.onclick = () => { if (!podeSair()) { $('#menu-mais').classList.add('oculto'); return; } mostrarAba(b.dataset.aba); window.scrollTo(0, 0); }));
@@ -2978,18 +3046,19 @@ document.addEventListener('click', (e) => {
 let modoLogin = 'entrar';
 const MODOS = {
   entrar: { titulo: 'Entrar', dica: 'Entre com o seu e-mail e senha.', botao: 'Entrar' },
-  criar: { titulo: 'Primeiro acesso', dica: 'Use o e-mail que o Anderson liberou para você e escolha uma senha (mínimo 6 caracteres).', botao: 'Criar minha senha' },
+  criar: { titulo: 'Primeiro acesso', dica: 'Digite o e-mail que o Anderson liberou para você. Vamos mandar um link: toque nele e escolha a sua senha.', botao: 'Enviar link' },
   esqueci: { titulo: 'Esqueci a senha', dica: 'Digite seu e-mail. Vamos mandar um link para você criar uma senha nova.', botao: 'Enviar link' },
-  nova: { titulo: 'Nova senha', dica: 'Escolha a sua nova senha (mínimo 6 caracteres).', botao: 'Salvar nova senha' },
+  nova: { titulo: 'Nova senha', dica: 'Escolha a sua nova senha (mínimo 10 caracteres).', botao: 'Salvar nova senha' },
 };
 function modo(m) {
   modoLogin = m; const c = MODOS[m];
   $('#lg-titulo').textContent = c.titulo; $('#lg-dica').textContent = c.dica; $('#lg-entrar').textContent = c.botao;
-  $('#lg-campo-senha').classList.toggle('oculto', m === 'esqueci');
-  $('#lg-campo-senha2').classList.toggle('oculto', !['criar', 'nova'].includes(m));
+  $('#lg-campo-senha').classList.toggle('oculto', ['criar', 'esqueci'].includes(m));
+  $('#lg-campo-senha2').classList.toggle('oculto', m !== 'nova');
   $('#lg-email').parentElement.querySelector('label[for=lg-email]').classList.toggle('oculto', m === 'nova');
   $('#lg-email').classList.toggle('oculto', m === 'nova');
   $('#lg-senha').autocomplete = m === 'entrar' ? 'current-password' : 'new-password';
+  $('#lg-membro').classList.toggle('oculto', m !== 'entrar');
   $('#lg-links').classList.toggle('oculto', m !== 'entrar');
   $('#lg-voltar').classList.toggle('oculto', m === 'entrar' || m === 'nova');
   $('#lg-erro').classList.add('oculto'); $('#lg-ok').classList.add('oculto');
@@ -3000,17 +3069,17 @@ async function entrar() {
   const falha = (t) => { erro.textContent = t; erro.classList.remove('oculto'); };
   const email = $('#lg-email').value.trim().toLowerCase(), senha = $('#lg-senha').value;
   const voltarAqui = location.origin + location.pathname;
-  if (['criar', 'nova'].includes(modoLogin)) {
-    if (senha.length < 6) return falha('A senha precisa ter pelo menos 6 caracteres.');
+  if (modoLogin === 'nova') {
+    if (senha.length < 10) return falha('A senha precisa ter pelo menos 10 caracteres.');
     if (senha !== $('#lg-senha2').value) return falha('As duas senhas estão diferentes.');
   }
   if (modoLogin === 'entrar') {
     const { error } = await sb.auth.signInWithPassword({ email, password: senha });
-    if (error) falha(/confirm/i.test(error.message) ? 'Falta confirmar o seu e-mail: abra a mensagem que enviamos e toque no link.' : 'Não foi possível entrar: confira o e-mail e a senha.');
+    if (error) falha(/fetch|network|load failed/i.test(error.message) ? 'Sem conexão agora. Veja a internet e tente de novo.' : /confirm/i.test(error.message) ? 'Falta confirmar o seu e-mail: abra a mensagem que enviamos e toque no link.' : 'Não foi possível entrar: confira o e-mail e a senha.');
   } else if (modoLogin === 'criar') {
-    const { data, error } = await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: voltarAqui } });
-    if (error) return falha(/registered|already/i.test(error.message) ? 'Esse e-mail já tem senha. Use "Entrar" ou "Esqueci a senha".' : 'Não foi possível criar: ' + error.message);
-    if (!data.session) { ok.textContent = 'Pronto! Enviamos um e-mail para ' + email + '. Abra e toque no link para confirmar, depois volte aqui e entre.'; ok.classList.remove('oculto'); }
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: voltarAqui } });
+    if (error) return falha('Não foi possível enviar o link agora. Espere alguns minutos e tente de novo.');
+    ok.textContent = 'Pronto! Enviamos um e-mail para ' + email + '. Abra, toque no link e escolha a sua senha.'; ok.classList.remove('oculto');
   } else if (modoLogin === 'esqueci') {
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: voltarAqui });
     if (error) return falha('Não foi possível enviar: ' + error.message);
@@ -3025,12 +3094,20 @@ $('#lg-entrar').onclick = entrar;
 ['lg-senha', 'lg-senha2', 'lg-email'].forEach((id) => ($('#' + id).onkeydown = (e) => { if (e.key === 'Enter') entrar(); }));
 $('#sair').onclick = () => sb.auth.signOut();
 $('#sem-acesso-sair').onclick = () => sb.auth.signOut();
+$('#sem-conexao-tentar').onclick = () => location.reload();
 
 async function mostrarTela(logado, sessao) {
   let liberado = false;
+  $('#duas-etapas').classList.add('oculto');
   if (logado) {
     estado.email = (sessao?.user?.email || (await sb.auth.getUser()).data.user?.email || '').toLowerCase();
-    const { data } = await sb.from('usuarios_autorizados').select('*').eq('email', estado.email);
+    const [{ data, error }, etapa] = await Promise.all([sb.from('usuarios_autorizados').select('*').eq('email', estado.email), etapaPendente().catch(() => 'erro')]);
+    if (error || etapa === 'erro') { // sem internet não dá para saber se a pessoa está liberada: não dizer que ela não tem acesso
+      ['#login', '#sem-acesso', '#app'].forEach((s) => $(s).classList.add('oculto'));
+      ['#sem-conexao', '#sair'].forEach((s) => $(s).classList.remove('oculto'));
+      return;
+    }
+    if (etapa) { const seguir = () => mostrarTela(true, sessao); return etapa === 'codigo' ? dePedirCodigo(seguir) : deLigar(seguir); }
     liberado = !!data?.length; estado.souMidia = !!data?.[0]?.midia;
     estado.souAdmin = !estado.souMidia && !!data?.[0]?.administrador; estado.souTesoureiro = !estado.souMidia && !!data?.[0]?.tesoureiro;
     document.body.classList.toggle('modo-midia', estado.souMidia);
@@ -3041,6 +3118,7 @@ async function mostrarTela(logado, sessao) {
     ['#nav-tesouraria', '#mais-tesouraria'].forEach((b) => $(b).classList.toggle('oculto', !estado.souTesoureiro));
     $('#sem-acesso-email').textContent = estado.email;
   }
+  $('#sem-conexao').classList.add('oculto');
   $('#login').classList.toggle('oculto', logado);
   $('#sem-acesso').classList.toggle('oculto', !logado || liberado);
   $('#app').classList.toggle('oculto', !liberado);
@@ -3049,17 +3127,26 @@ async function mostrarTela(logado, sessao) {
   if (liberado && estado.souMidia) { // Mídia: só a Agenda (o banco também só libera a agenda para ela)
     mostrarAba('agenda'); await carregarAgenda(); render(); return;
   }
-  if (liberado) { ajustaNav(); carregar(); if (/^#[a-z]+$/.test(location.hash)) { const a = location.hash.slice(1); if (document.querySelector('[data-aba="' + a + '"]')) mostrarAba(a); history.replaceState(null, '', location.pathname); } }
+  if (liberado) { ajustaNav(); carregar(); if (typeof ptPeloLink === 'function') ptPeloLink(); if (/^#[a-z]+$/.test(location.hash)) { const a = location.hash.slice(1); if (document.querySelector('[data-aba="' + a + '"]')) mostrarAba(a); history.replaceState(null, '', location.pathname); } }
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
+// Quem tem a proteção em duas etapas confirma o código do celular ANTES de trocar a senha (só o e-mail não basta)
+function pedirSenhaNova() {
+  const abrir = () => { modo('nova'); $('#duas-etapas').classList.add('oculto'); $('#login').classList.remove('oculto'); $('#app').classList.add('oculto'); };
+  setTimeout(async () => { (await etapaPendente().catch(() => '')) === 'codigo' ? dePedirCodigo(abrir) : abrir(); }, 0);
+}
+
 let telaMostradaPara; // id de quem está com a tela aberta (null = tela de login)
 sb.auth.onAuthStateChange((ev, sessao) => {
   if (ev === 'PASSWORD_RECOVERY') { // voltou pelo link de "Esqueci a senha"
-    modo('nova'); $('#login').classList.remove('oculto'); $('#app').classList.add('oculto'); return;
+    telaMostradaPara = sessao?.user?.id; pedirSenhaNova(); return;
   }
-  if (ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') return;
+  if (veioDoPrimeiroAcesso && sessao) {
+    veioDoPrimeiroAcesso = false; telaMostradaPara = sessao.user.id; pedirSenhaNova(); return;
+  }
+  if (ev === 'MFA_CHALLENGE_VERIFIED' || ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') return;
   // Ao abrir o app já logado, o supabase-js avisa duas vezes (INITIAL_SESSION e SIGNED_IN) com a mesma pessoa:
   // sem esta trava, o app carregava todos os dados duas vezes (o dobro de consultas ao banco a cada abertura).
   const quem = sessao?.user?.id || null;

@@ -385,6 +385,15 @@ test.describe('Entrar pelo celular (/eu)', () => {
     expect(banco.t.minha_recados).toHaveLength(1);
     expect(banco.t.minha_recados[0]).toMatchObject({ membro_id: ID.lucas, tipo: 'acesso', situacao: 'novo' });
   });
+  test('acabaram os e-mails do dia: oferece pedir o link para a secretaria', async ({ page, banco }) => {
+    const joao = banco.t.membros.find((m) => m.id === ID.joao);
+    banco.semCotaEmail = true;
+    await preencher(page, '41 99999-0001', br(joao.nascimento));
+    await expect(page.locator('#caixa-pedir')).toContainText('os códigos por e-mail acabaram');
+    await page.click('#pedir');
+    await expect(page.locator('#pedido-ok')).toBeVisible();
+    expect(banco.t.minha_recados[0]).toMatchObject({ membro_id: ID.joao, tipo: 'acesso' });
+  });
   test('"Não tenho esse e-mail" também pede para a secretaria', async ({ page, banco }) => {
     const joao = banco.t.membros.find((m) => m.id === ID.joao);
     await preencher(page, '41 99999-0001', br(joao.nascimento));
@@ -451,6 +460,51 @@ test.describe('Carteirinha digital', () => {
   });
 });
 
+test.describe('Avisos no iPhone sem o ícone instalado', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+  test('o sino leva ao passo a passo, mesmo depois de "Agora não"', async ({ page }) => {
+    await page.addInitScript(() => { delete window.PushManager; });
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#avisos-celular + #carteirinha')).toHaveCount(1);
+    await page.click('#inst-depois');
+    await expect(page.locator('#instalar .inst')).toHaveCount(0);
+    await page.click('#av-como');
+    await expect(page.locator('#instalar .inst')).toContainText('Adicionar à Tela de Início');
+  });
+});
+
+test.describe('Esta semana na igreja', () => {
+  const daqui = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d); };
+  test('semana vazia mostra o próximo evento; sem evento nenhum, só avisa', async ({ page, banco }) => {
+    banco.t.agenda.length = 0; banco.t.cultos.length = 0;
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#semana')).toHaveText('Nada marcado nesta semana.');
+    banco.t.agenda.push({ id: crypto.randomUUID(), tipo: 'evento', titulo: 'Culto da Virada', data: daqui(7), data_fim: null, dia_semana: null, semana_do_mes: null, hora: '22:00', local: '', descricao: '', culto: true, ativo: true, publico: true });
+    await page.reload();
+    await expect(page.locator('#semana')).toContainText('Próximo:');
+    await expect(page.locator('#semana')).toContainText('Culto da Virada');
+    await expect(page.locator('#semana')).toContainText('22h');
+  });
+});
+
+test.describe('Tema escuro na Minha Somos Um', () => {
+  test.use({ colorScheme: 'dark' });
+  test('nomes dos selos e botões "Posso te ajudar?" dão para ler', async ({ page }) => {
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('.se.on span').first()).toBeVisible();
+    // Contraste (WCAG) entre a letra e o primeiro fundo pintado atrás dela
+    const contraste = (sel) => page.locator(sel).first().evaluate((el) => {
+      const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+      const luz = (c) => rgb(c).slice(0, 3).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+      let f = el;
+      while (f.parentElement && rgb(getComputedStyle(f).backgroundColor)[3] === 0) f = f.parentElement;
+      const [a, b] = [luz(getComputedStyle(el).color), luz(getComputedStyle(f).backgroundColor)].sort((x, y) => y - x);
+      return (a + 0.05) / (b + 0.05);
+    });
+    for (const sel of ['.se.on span', '.se:not(.on) span', '.qu-bt span']) expect(await contraste(sel), sel).toBeGreaterThan(4.5);
+  });
+});
+
 test.describe('Avisos no celular', () => {
   test('liga os avisos e guarda a inscrição do celular', async ({ page, banco }) => {
     // O navegador de teste não fala com o serviço de push: simula a inscrição
@@ -463,8 +517,11 @@ test.describe('Avisos no celular', () => {
       Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => reg, ready: Promise.resolve(reg) } });
     });
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    // Quem ainda não ligou vê o sino antes da carteirinha; depois de ligar ele desce
+    await expect(page.locator('#avisos-celular + #carteirinha')).toHaveCount(1);
     await page.click('#av-ligar');
     await expect(page.locator('#avisos-celular')).toContainText('Avisos ligados');
+    await expect(page.locator('#avisos-celular + #checkin')).toHaveCount(1);
     expect(banco.t.push_inscricoes).toHaveLength(1);
     expect(banco.t.push_inscricoes[0]).toMatchObject({ membro_id: ID.joao, endpoint: 'https://push.teste.invalid/abc' });
     await page.click('#av-desligar');
@@ -472,9 +529,116 @@ test.describe('Avisos no celular', () => {
   });
 });
 
+test.describe('Banner do Culto da Virada', () => {
+  for (const pag of [`/minha.html?p=${ID.tokenJoao}`, '/agenda.html']) {
+    test(`aparece até a virada e some sozinho: ${pag.split('?')[0]} @celular`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2026-12-31T23:59:00'));
+      await page.goto(pag);
+      await expect(page.locator('#banner img')).toBeVisible();
+      expect(await page.locator('#banner img').evaluate((i) => i.decode().then(() => i.naturalWidth))).toBe(1024);
+      await page.clock.setFixedTime(new Date('2027-01-01T00:00:00'));
+      await page.goto(pag);
+      await expect(page.locator('#banner')).toBeEmpty();
+    });
+  }
+  test('convite leva a arte e não leva o link pessoal @celular', async ({ page }) => {
+    await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__enviado = { texto: d.text, nome: d.files[0].name, tamanho: d.files[0].size }; }; });
+    await page.clock.setFixedTime(new Date('2026-12-29T09:00:00'));
+    const arte = page.waitForResponse((r) => r.url().includes('banner-virada') && r.request().resourceType() === 'fetch');
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await (await arte).finished();
+    await page.click('#bn-enviar');
+    await expect.poll(() => page.evaluate(() => window.__enviado?.nome)).toBe('somos-um-virada-2026.jpg');
+    const env = await page.evaluate(() => window.__enviado);
+    expect(env.tamanho).toBeGreaterThan(50000);
+    expect(env.texto).toContain('às 21h');
+    expect(env.texto).not.toContain(ID.tokenJoao);
+  });
+});
+
+test.describe('Mensagens das datas festivas', () => {
+  const abrir = async (page, quando, extra = '') => {
+    await page.clock.setFixedTime(new Date(quando));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}${extra}`);
+    await expect(page.locator('#ola')).toContainText('João');
+  };
+  test('aparece só nos dias certos @celular', async ({ page }) => {
+    for (const [quando, titulo] of [['2026-12-23T23:59:00', null], ['2026-12-24T00:01:00', 'Feliz Natal, João!'], ['2026-12-26T23:59:00', 'Feliz Natal, João!'], ['2026-12-27T00:01:00', null],
+      ['2026-12-31T23:59:00', null], ['2027-01-01T00:00:00', 'Feliz 2027, João!'], ['2027-01-03T23:59:00', 'Feliz 2027, João!'], ['2027-01-04T00:01:00', null], ['2028-01-01T10:00:00', 'Feliz 2028, João!']]) {
+      await abrir(page, quando);
+      if (titulo) await expect(page.locator('#festa h3'), quando).toHaveText(titulo);
+      else await expect(page.locator('#festa'), quando).toBeEmpty();
+      await expect(page.locator('#festa')).toContainText(quando.startsWith('2027-01-01') ? 'Ano do Propósito' : '');
+      if (quando.startsWith('2028')) await expect(page.locator('#festa')).not.toContainText('Propósito');
+    }
+  });
+  test('datas do ano todo, com as que mudam de dia @celular', async ({ page }) => {
+    for (const [quando, titulo] of [['2027-03-25T12:00:00', null], ['2027-03-26T08:00:00', 'Foi por amor a você, João!'], ['2027-03-28T08:00:00', 'Feliz Páscoa, João!'], ['2027-03-30T08:00:00', null],
+      ['2027-05-09T08:00:00', 'Feliz Dia das Mães!'], ['2027-05-16T08:00:00', 'Feliz Pentecostes, João!'], ['2027-06-21T08:00:00', 'Somos Um faz 6 anos!'], ['2027-08-08T08:00:00', 'Feliz Dia dos Pais!'], ['2027-08-09T08:00:00', null]]) {
+      await abrir(page, quando);
+      if (titulo) await expect(page.locator('#festa h3'), quando).toHaveText(titulo);
+      else await expect(page.locator('#festa'), quando).toBeEmpty();
+    }
+    await abrir(page, '2027-08-09T08:00:00', '&festa=pascoa'); // ver antes da data
+    await expect(page.locator('#festa h3')).toHaveText('Feliz Páscoa, João!');
+  });
+  test('toda data tem desenho, texto e versículo, e a conta da Páscoa está certa', async ({ page }) => {
+    await abrir(page, '2027-02-01T08:00:00');
+    const r = await page.evaluate(() => ({
+      faltando: FESTAS.filter((f) => !FESTA_ARTE[f.id] || !f.frase || !f.verso || !f.ref).map((f) => f.id),
+      semDesenho: FESTAS.filter((f) => new DOMParser().parseFromString(FESTA_ARTE[f.id], 'image/svg+xml').querySelector('parsererror')).map((f) => f.id),
+      pascoas: [2026, 2027, 2028, 2030, 2038].map((a) => FESTAS.find((f) => f.id === 'pascoa').quando(a)).map((d) => `${d.getDate()}/${d.getMonth() + 1}`),
+      gracas: FESTAS.find((f) => f.id === 'gracas').quando(2027).getDate(),
+      avisos: ['2027-12-24', '2027-12-25', '2027-03-28', '2027-03-29'].map((d) => festaDoDia(new Date(d + 'T08:00:00')).avisar),
+    }));
+    expect(r).toEqual({ faltando: [], semDesenho: [], pascoas: ['5/4', '28/3', '16/4', '21/4', '25/4'], gracas: 25, avisos: [false, true, true, false] });
+  });
+  test('envia a imagem com convite para o Instagram e sem o link pessoal @celular', async ({ page }) => {
+    await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__enviado = { texto: d.text, nome: d.files[0].name, tamanho: d.files[0].size }; }; });
+    await abrir(page, '2026-12-25T09:00:00');
+    await page.click('#ft-enviar');
+    await expect.poll(() => page.evaluate(() => window.__enviado && window.__enviado.nome)).toBe('somos-um-natal.png');
+    const d = await page.evaluate(() => window.__enviado);
+    expect(d.tamanho).toBeGreaterThan(50000);
+    const link = decodeURIComponent(await page.locator('.ft-texto').getAttribute('href'));
+    for (const t of [d.texto, link]) { expect(t).toContain('instagram.com/mcsomosum'); expect(t).not.toContain(ID.tokenJoao); }
+    await expect(page.locator('.ft-seguir')).toHaveAttribute('href', 'https://www.instagram.com/mcsomosum');
+  });
+});
+
+test.describe('Largura da Minha Somos Um', () => {
+  // Quantas colunas aparecem: conta as posições (x) diferentes das partes da página
+  const colunas = (page) => page.locator('main .parte').evaluateAll((ps) => new Set(ps.map((p) => Math.round(p.getBoundingClientRect().left))).size);
+  for (const [largura, esperado] of [[390, 1], [820, 2], [1366, 3], [1920, 3]]) {
+    test(`tela de ${largura}px mostra ${esperado} coluna(s) e não rola para o lado`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 768 });
+      await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+      await expect(page.locator('#ct-cartao')).toBeVisible();
+      await expect(page.locator('#sm-bloco')).toBeVisible();
+      expect(await colunas(page)).toBe(esperado);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
+});
+
 test.describe('Ideias de 19/12 na Minha Somos Um', () => {
   const mural = (b, x) => b.t.mural.push({ id: crypto.randomUUID(), tipo: 'aviso', texto: '', versiculos: '', topicos: [], imagem: '', link: '', membro_id: null, inicio: diasAtras(1), fim: null, ativo: true, criado_por: '', ...x });
 
+  test('quadro AO VIVO aparece só durante a transmissão @celular', async ({ page, banco }) => {
+    const t = { id: crypto.randomUUID(), titulo: 'Culto da Virada', youtube: 'https://www.youtube.com/live/abc', instagram: '', inicio: new Date(Date.now() - 5 * 36e5).toISOString(), fim: null };
+    banco.t.transmissoes.push(t);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ola')).toContainText('João');
+    await expect(page.locator('#ao-vivo .vivo')).toHaveCount(0); // esqueceram de encerrar há 5 horas
+    t.inicio = new Date().toISOString();
+    await page.reload();
+    await expect(page.locator('#ao-vivo')).toContainText('Culto da Virada');
+    await expect(page.locator('#ao-vivo a')).toHaveCount(1);
+    await expect(page.locator('#ao-vivo a')).toHaveAttribute('href', 'https://www.youtube.com/live/abc');
+    t.fim = new Date().toISOString();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.locator('#ao-vivo .vivo')).toHaveCount(0);
+  });
   test('mural e Palavra de domingo com anotações guardadas no celular @celular', async ({ page, banco }) => {
     mural(banco, { titulo: 'Culto de Ano Novo dia 31', texto: 'Traga sua família!', link: 'https://ministeriocristaosomosum.com.br/agenda' });
     mural(banco, { titulo: 'Aviso vencido', fim: diasAtras(2) });

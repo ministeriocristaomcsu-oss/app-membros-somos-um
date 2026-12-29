@@ -3,11 +3,17 @@
 const { test, expect } = require('../apoio/fixtures');
 const { ID } = require('../apoio/dados');
 
-const ABAS = ['hoje', 'proximos', 'membros', 'kids', 'visitantes', 'presenca', 'painel', 'jornada', 'oracao', 'inscricoes', 'pedidos', 'agenda', 'certificados', 'escalas', 'mensagens', 'celulas'];
+const ABAS = ['hoje', 'proximos', 'membros', 'kids', 'visitantes', 'presenca', 'painel', 'jornada', 'oracao', 'inscricoes', 'pedidos', 'agenda', 'certificados', 'escalas', 'mensagens', 'celulas', 'patrimonio', 'uso'];
 const abrirApp = async (page) => { await page.goto('/index.html'); await expect(page.locator('#app')).toBeVisible(); await expect(page.locator('#aba-hoje')).not.toBeEmpty(); };
 const pediu = (banco, tabela) => banco.chamadas.some((c) => c.caminho === '/rest/v1/' + tabela && c.metodo === 'GET');
 
 test.describe('Tela de login', () => {
+  test('membro que cai aqui acha o caminho da Minha Somos Um @celular', async ({ page }) => {
+    await page.goto('/index.html');
+    await page.click('#lg-membro a');
+    await expect(page).toHaveURL(/\/eu(\.html)?$/);
+    await expect(page.locator('#tel')).toBeVisible();
+  });
   test('senha errada mostra aviso e não entra @celular', async ({ page }) => {
     await page.goto('/index.html');
     await page.fill('#lg-email', 'admin@teste.invalid');
@@ -30,31 +36,25 @@ test.describe('Tela de login', () => {
     await page.press('#lg-senha', 'Enter');
     await expect(page.locator('#app')).toBeVisible();
   });
-  test('primeiro acesso: senhas diferentes e senha curta são recusadas', async ({ page, banco }) => {
+  test('primeiro acesso: manda o link sem pedir senha e só cria a senha na volta', async ({ page, banco }) => {
     await page.goto('/index.html');
     await page.click('[data-modo=criar]');
-    await page.fill('#lg-email', 'novo@teste.invalid');
-    await page.fill('#lg-senha', '123');
-    await page.fill('#lg-senha2', '123');
+    await expect(page.locator('#lg-senha')).toBeHidden();
+    await page.fill('#lg-email', 'secretaria@teste.invalid');
     await page.click('#lg-entrar');
-    await expect(page.locator('#lg-erro')).toContainText('pelo menos 6');
-    await page.fill('#lg-senha', '123456');
-    await page.fill('#lg-senha2', '1234567');
-    await page.click('#lg-entrar');
+    await expect(page.locator('#lg-ok')).toContainText('escolha a sua senha');
+    expect(banco.emailsEnviados).toEqual([{ tipo: 'primeiro-acesso', para: 'secretaria@teste.invalid' }]);
+    const s = banco.sessao('secretaria@teste.invalid');
+    await page.goto('about:blank');
+    await page.goto(`/index.html#access_token=${s.access_token}&expires_in=3600&expires_at=${s.expires_at}&refresh_token=${s.refresh_token}&token_type=bearer&type=signup`);
+    await expect(page.locator('#lg-titulo')).toHaveText('Nova senha');
+    await expect(page.locator('#app')).toBeHidden();
+    await page.fill('#lg-senha', '123456789'); await page.fill('#lg-senha2', '123456789'); await page.click('#lg-entrar');
+    await expect(page.locator('#lg-erro')).toContainText('pelo menos 10');
+    await page.fill('#lg-senha', 'uma senha boa'); await page.fill('#lg-senha2', 'outra senha'); await page.click('#lg-entrar');
     await expect(page.locator('#lg-erro')).toContainText('diferentes');
-    await page.fill('#lg-senha2', '123456');
-    await page.click('#lg-entrar');
-    await expect(page.locator('#lg-ok')).toContainText('Enviamos um e-mail');
-    expect(banco.emailsEnviados).toEqual([{ tipo: 'confirmacao', para: 'novo@teste.invalid' }]);
-  });
-  test('primeiro acesso com e-mail que já tem senha', async ({ page }) => {
-    await page.goto('/index.html');
-    await page.click('[data-modo=criar]');
-    await page.fill('#lg-email', 'admin@teste.invalid');
-    await page.fill('#lg-senha', '123456');
-    await page.fill('#lg-senha2', '123456');
-    await page.click('#lg-entrar');
-    await expect(page.locator('#lg-erro')).toContainText('já tem senha');
+    await page.fill('#lg-senha2', 'uma senha boa'); await page.click('#lg-entrar');
+    await expect(page.locator('#app')).toBeVisible();
   });
   test('esqueci a senha manda o link', async ({ page, banco }) => {
     await page.goto('/index.html');
@@ -160,6 +160,18 @@ test.describe('Desempenho e erros de conexão', () => {
     await abrirApp(page);
     await page.waitForTimeout(800);
     expect(banco.gravacoes('membros', 'GET').length).toBe(1);
+  });
+  test('sem internet ao conferir o acesso: não diz que a pessoa não foi liberada @celular', async ({ page, banco, entrarComo }) => {
+    test.info().annotations.push({ type: 'erros-esperados' });
+    await entrarComo('secretaria@teste.invalid');
+    banco.falhas.push({ quando: (r) => r.caminho === '/rest/v1/usuarios_autorizados', abortar: true });
+    await page.goto('/index.html');
+    await expect(page.locator('#sem-conexao')).toBeVisible();
+    await expect(page.locator('#sem-acesso')).toBeHidden();
+    banco.falhas.length = 0;
+    await page.click('#sem-conexao-tentar');
+    await expect(page.locator('#app')).toBeVisible();
+    await expect(page.locator('#sem-conexao')).toBeHidden();
   });
   test('sem internet ao abrir: mostra aviso de erro', async ({ page, banco, entrarComo }) => {
     test.info().annotations.push({ type: 'erros-esperados' });

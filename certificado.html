@@ -178,6 +178,7 @@
 </div>
 
 <script src="lib/supabase-2.45.4.min.js"></script>
+<script src="duas-etapas.js?v=1"></script>
 <script>
 const SUPABASE_URL = 'https://kucctooazibqfzlmqsws.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4yxH3tJotLPLK3LDiYb01A_7dsS2xpn';
@@ -350,7 +351,7 @@ async function iniciar() {
   }
   render();
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { $('#salvar').classList.add('oculto'); return mostrarAviso('Entre no app primeiro para puxar os dados e guardar o certificado. Você ainda pode preencher os campos à mão e imprimir.'); }
+  if (!session || await etapaPendente().catch(() => '')) { $('#salvar').classList.add('oculto'); return mostrarAviso('Entre no app primeiro para puxar os dados e guardar o certificado. Você ainda pode preencher os campos à mão e imprimir.'); }
   logado = true;
   const { data: pastores } = await sb.from('membros').select('nome').eq('categoria', 'pastor').eq('situacao', 'ativo').order('nome');
   $('#lista-pastores').innerHTML = (pastores || []).map((p) => `<option value="${esc(p.nome)}">`).join('');

@@ -466,9 +466,9 @@ const VERSICULOS_RESERVA = [
     try {
       const f = await desenhar(v);
       if (navigator.canShare && navigator.canShare({ files: [f] })) {
-        await navigator.share({ files: [f], text: msg }).catch(() => {});
+        await navigator.share({ files: [f], text: msg }).then(() => minhaUso('versiculo'), () => {}); // cancelou: não conta
       } else { // computador sem compartilhar: baixa a imagem para anexar no WhatsApp
-        const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); minhaUso('versiculo');
         setTimeout(() => URL.revokeObjectURL(a.href), 3000);
         alert('A imagem foi baixada. Abra o WhatsApp e anexe a imagem "versiculo-do-dia".');
       }

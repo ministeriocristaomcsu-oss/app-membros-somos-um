@@ -61,14 +61,16 @@
   .alerta a { display: block; margin-top: 10px; background: var(--red); color: #fff; text-align: center; padding: 12px; border-radius: 10px; text-decoration: none; font-weight: 600; }
   .ok { background: var(--green-soft); color: var(--green); border-color: transparent; }
   .vazio { color: var(--muted); }
-  /* Lema "Resgatando Vidas": aparece como se estivesse sendo escrito, com um traço vermelho embaixo */
-  .lema { margin: 8px 0 0; }
-  .lema span { position: relative; display: inline-block; padding: 0 2px 6px; font-family: var(--serif, Georgia, serif); font-style: italic; font-weight: 500; font-size: 22px; color: var(--red);
-    animation: lema-escrever 1.8s .3s cubic-bezier(.6,.05,.3,1) both; }
-  .lema span::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: 0; height: 3px; border-radius: 3px; background: var(--red); opacity: .55; transform-origin: left; animation: lema-traco .9s 1.9s ease-out both; }
-  @keyframes lema-escrever { from { clip-path: inset(0 100% 0 0); opacity: .2; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
-  @keyframes lema-traco { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-  @media (prefers-reduced-motion: reduce) { .lema span, .lema span::after { animation: none; } }
+  /* Logo da igreja em destaque no topo: a mão "carimba" e o nome aparece como se estivesse sendo escrito.
+     Mão e texto são as duas partes da logo oficial (img/logo-somos-um.png), nas mesmas posições. */
+  body > header .logo-topo { position: relative; width: min(330px, 86vw); aspect-ratio: 704 / 258; margin: 0 auto; }
+  body > header .logo-topo img { position: absolute; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  body > header .logo-topo .lt-mao { left: 0; top: 0; width: 35.2%; animation: lt-carimbo .5s .1s cubic-bezier(.3,1.5,.5,1) both; }
+  body > header .logo-topo .lt-texto { left: 37.9%; top: 14%; width: 62.1%; filter: invert(.87); animation: lt-escrever 1.6s .5s cubic-bezier(.6,.05,.3,1) both; }
+  @keyframes lt-carimbo { from { transform: scale(1.35); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes lt-escrever { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @media (prefers-color-scheme: dark) { body > header .logo-topo .lt-texto { filter: none; } }
+  @media (prefers-reduced-motion: reduce) { body > header .logo-topo img { animation: none; } }
   .versiculo { border-left: 4px solid var(--red); }
   .vs-rotulo { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--green); margin-bottom: 8px; }
   .vs-texto { margin: 0; font-family: var(--serif, Georgia, 'Times New Roman', serif); font-style: italic; font-size: 19px; line-height: 1.45; color: var(--ink); }
@@ -238,6 +240,31 @@
   .ct-tela-dentro { width: min(560px, 100%); }
   @media (orientation: landscape) { .ct-tela-dentro { width: min(560px, 78vh * 1.586, 100%); } }
   .ct-tela .ct-qr { width: 84px; height: 84px; }
+  /* Mensagens das datas festivas (24/12/2026) */
+  .card.festa { padding: 0; overflow: hidden; text-align: center; }
+  .festa > svg { display: block; width: 100%; height: auto; }
+  .ft-corpo { padding: 18px 18px 16px; }
+  .festa h3 { margin: 0; font-family: var(--serif, Georgia, serif); font-size: 32px; font-weight: 600; line-height: 1.1; color: var(--red); }
+  .ft-frase { margin: 10px 0 0; font-size: 16.5px; line-height: 1.45; }
+  .ft-verso { margin: 14px 0 0; font-family: var(--serif, Georgia, serif); font-style: italic; font-size: 15.5px; line-height: 1.45; color: var(--muted); }
+  .ft-verso cite { display: block; margin-top: 6px; font-family: var(--sans, system-ui, sans-serif); font-style: normal; font-weight: 700; font-size: 13px; color: var(--green); }
+  .ft-bt, .ft-seguir { display: block; width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 12px; background: #CE0A0E; color: #fff; font: inherit; font-weight: 700; font-size: 16px; text-decoration: none; cursor: pointer; }
+  .ft-bt[disabled] { opacity: .7; }
+  .ft-seguir { margin-top: 10px; background: none; border: 1px solid var(--line); color: var(--ink); }
+  .ft-texto { display: inline-block; margin-top: 8px; padding: 6px 10px; font-size: 14px; color: var(--muted); }
+  .ft-pisca { animation: ft-pisca 3s calc(var(--i) * -.7s) ease-in-out infinite alternate; }
+  @keyframes ft-pisca { from { opacity: .2; } }
+  @media (prefers-reduced-motion: reduce) { .ft-pisca { animation: none; } }
+  /* Culto ao vivo (24/12/2026) */
+  .card.vivo { border: 2px solid var(--red); text-align: center; }
+  .vivo-selo { display: inline-flex; align-items: center; gap: 7px; background: #CE0A0E; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .1em; border-radius: 999px; padding: 5px 12px; }
+  .vivo-selo i { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: vivo-pisca 1.4s ease-in-out infinite; }
+  @keyframes vivo-pisca { 50% { opacity: .25; } }
+  .vivo-tit { display: block; margin-top: 10px; font-size: 20px; }
+  .vivo-bt { display: block; margin-top: 12px; padding: 13px; border-radius: 10px; font-weight: 700; font-size: 16px; text-decoration: none; }
+  .vivo-bt.yt { background: #CE0A0E; color: #fff; }
+  .vivo-bt.ig { border: 1px solid var(--line); color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { .vivo-selo i { animation: none; } }
   /* Avisos no celular (18/12/2026) */
   .av-card b { font-size: 16px; }
   .av-linha { display: flex; gap: 12px; align-items: flex-start; }
@@ -249,6 +276,29 @@
   @media (prefers-reduced-motion: reduce) { .av-sino { animation: none; } }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
   footer a { color: var(--red); }
+/* Telas largas (computador e tablet deitado): os blocos se espalham em 2 ou 3 colunas. No celular nada muda. */
+@media (min-width: 760px) {
+  body > header { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 36px; text-align: left; padding: 28px 32px 18px; }
+  body > header::after { display: none; }
+  body > header .logo-topo { width: clamp(340px, 34vw, 460px); margin: 0; }
+  body > header h1 { margin: 0; padding: 22px 0 22px 36px; border-left: 1px solid var(--line); font-size: clamp(30px, 3vw, 40px); }
+  body > main { max-width: 1360px; padding: 8px 32px 48px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; gap: 0 24px; align-items: start; }
+  body > main > * { grid-column: 1 / -1; }
+  body > main > .grade { order: -1; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 10px 0 0; }
+  body > main > .grade .atalho { min-height: 0; justify-content: flex-start; padding: 14px; font-size: 16px; }
+  body > main > .parte-1 { grid-area: 2 / 1; }
+  body > main > .parte-2 { grid-area: 3 / 1; }
+  body > main > .lado { grid-area: 2 / 2 / span 2; }
+  /* blocos sem título (avisos, versículo, Semeie) com o mesmo respiro dos que têm título */
+  .parte > div > .card:first-child, .parte > div > .semear:first-child { margin-top: 28px; }
+}
+@media (min-width: 1100px) {
+  body > main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body > main > .lado { display: contents; }
+  body > main > .parte-2 { grid-area: 2 / 2 / span 2; }
+  body > main > .lado > .parte-3 { grid-area: 2 / 3 / span 2; }
+  body > main > .lado > .parte-4 { grid-area: 3 / 1; } /* completa a primeira coluna, que é a mais curta */
+}
 /* Ideias 19/12: mural, palavra, quero, leitura, selos, kids */
 .mu-item{padding:0;overflow:hidden}
 .mu-item>*:not(.mu-img){margin-left:16px;margin-right:16px}
@@ -257,30 +307,30 @@
 .mu-img{display:block;width:100%;max-height:420px;object-fit:cover}
 .mu-txt{white-space:pre-line;margin-top:6px;line-height:1.45}
 .mu-test{border-left:4px solid #CE0A0E}
-.mu-selo{margin-top:12px;font-size:12px;font-weight:700;color:#CE0A0E;text-transform:uppercase;letter-spacing:.5px}
-.pa-data{font-size:12px;color:#777;text-transform:uppercase;letter-spacing:.5px}
+.mu-selo{margin-top:12px;font-size:12px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:.5px}
+.pa-data{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 .pa-tema{display:block;font-size:19px;margin:2px 0 6px}
-.pa-vers{font-weight:600;color:#CE0A0E}
+.pa-vers{font-weight:600;color:var(--red)}
 .pa-top{margin:8px 0;padding-left:22px;line-height:1.5}
 .pa-lab{display:block;font-weight:600;margin:12px 0 4px;font-size:14px}
-.pa-lab span{font-weight:400;color:#777;font-size:12px}
-.pa textarea,#qu-form textarea,#dn-outro{width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:10px;padding:10px;font:inherit;font-size:15px}
+.pa-lab span{font-weight:400;color:var(--muted);font-size:12px}
+.pa textarea,#qu-form textarea,#dn-outro{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px;font:inherit;font-size:15px}
 .qu-grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.qu-bt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1px solid #e3e3e3;border-radius:12px;background:#fff;font:inherit;font-size:22px;cursor:pointer}
-.qu-bt span{font-size:13px;font-weight:600;color:#222}
-.qu-bt.on{border-color:#CE0A0E;background:#fff5f5}
+.qu-bt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:22px;cursor:pointer}
+.qu-bt span{font-size:13px;font-weight:600;color:var(--ink)}
+.qu-bt.on{border-color:var(--red);background:var(--red-soft)}
 #qu-form:not(:empty){margin-top:10px}
 .le-topo{display:flex;gap:12px;align-items:center}
 .le-planta{font-size:38px;line-height:1}
-.le-barra{height:8px;background:#eee;border-radius:8px;margin:12px 0 10px;overflow:hidden}
-.le-barra span{display:block;height:100%;background:#CE0A0E;border-radius:8px}
+.le-barra{height:8px;background:var(--line);border-radius:8px;margin:12px 0 10px;overflow:hidden}
+.le-barra span{display:block;height:100%;background:var(--red);border-radius:8px}
 .le-hoje{margin-bottom:4px}
-.le-desfazer{background:none;border:0;color:#999;font-size:12px;text-decoration:underline;margin-top:8px;padding:0;cursor:pointer}
+.le-desfazer{background:none;border:0;color:var(--muted);font-size:12px;text-decoration:underline;margin-top:8px;padding:0;cursor:pointer}
 .se-grade{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.se{text-align:center;font-size:11px;color:#aaa;line-height:1.2}
-.se i{display:flex;align-items:center;justify-content:center;width:46px;height:46px;margin:0 auto 4px;border-radius:50%;background:#f2f2f2;font-style:normal;font-size:22px;filter:grayscale(1);opacity:.6}
-.se.on{color:#222;font-weight:600}
-.se.on i{background:#fff5f5;border:2px solid #CE0A0E;filter:none;opacity:1}
+.se{text-align:center;font-size:11px;color:var(--muted);line-height:1.2}
+.se i{display:flex;align-items:center;justify-content:center;width:46px;height:46px;margin:0 auto 4px;border-radius:50%;background:var(--line);font-style:normal;font-size:22px;filter:grayscale(1);opacity:.6}
+.se.on{color:var(--ink);font-weight:600}
+.se.on i{background:var(--red-soft);border:2px solid var(--red);filter:none;opacity:1}
 .ki-cod{text-align:center;background:#111;color:#fff;border-radius:14px;padding:14px;margin-bottom:10px}
 .ki-cod span{font-size:12px;text-transform:uppercase;letter-spacing:1px;opacity:.8}
 .ki-cod b{display:block;font-size:44px;letter-spacing:10px;margin:4px 0}
@@ -312,12 +362,14 @@ textarea.ca-texto:focus { outline: 2px solid #CE0A0E; outline-offset: 6px; borde
 </head>
 <body>
 <header>
-  <img src="icone-192.png" alt="">
+  <div class="logo-topo" role="img" aria-label="Ministério Cristão Somos Um, Resgatando Vidas"><img class="lt-mao" src="img/mao-somos-um.png" alt=""><img class="lt-texto" src="img/texto-somos-um-branco.png" alt=""></div>
   <h1 id="ola">Minha Somos Um</h1>
-  <div class="lema" aria-label="Resgatando Vidas"><span>Resgatando Vidas</span></div>
-  <p>Ministério Cristão Somos Um · Colombo-PR</p>
 </header>
 <main>
+  <div class="parte parte-1">
+  <div id="ao-vivo"></div>
+  <div id="banner"></div>
+  <div id="festa"></div>
   <div id="aniver"></div>
   <div id="cadastro"></div>
   <div id="carteirinha"></div>
@@ -328,11 +380,16 @@ textarea.ca-texto:focus { outline: 2px solid #CE0A0E; outline-offset: 6px; borde
   <div id="retro"></div>
   <div id="bloco-enquetes" hidden><h2>📊 Vote</h2><div id="enquetes"></div></div>
   <div id="bloco-kids" hidden><h2>🧸 Check-in Kids</h2><div class="card" id="kids"></div></div>
+  </div>
+  <div class="parte parte-2">
   <div id="bloco-palavra" hidden><h2>Palavra de domingo</h2><div class="card pa" id="palavra"></div></div>
   <div id="bloco-mural" hidden><h2>Mural da semana</h2><div id="mural"></div></div>
   <div id="versiculo"></div>
   <div id="bloco-leitura" hidden><h2>📖 Leitura FRUTIFICAR</h2><div class="card" id="leitura"></div></div>
   <div id="semear"></div>
+  </div>
+  <div class="lado">
+  <div class="parte parte-3">
   <div id="bloco-escalas" hidden><h2>Minhas escalas</h2><div class="card" id="escalas"></div></div>
   <div id="bloco-inscricoes" hidden><h2>Minhas inscrições</h2><div class="card" id="inscricoes"></div></div>
   <div id="bloco-caminhada" hidden><h2>Minha caminhada</h2><div class="card" id="caminhada"></div></div>
@@ -340,6 +397,8 @@ textarea.ca-texto:focus { outline: 2px solid #CE0A0E; outline-offset: 6px; borde
   <div id="bloco-conversa" hidden><h2>🗓️ Conversar com o pastor</h2><div class="card" id="conversa"></div></div>
   <div id="bloco-dons" hidden><h2>🎁 Meus dons</h2><div class="card" id="dons"></div></div>
   <div id="bloco-quero" hidden><h2>Posso te ajudar?</h2><div class="card" id="quero"></div></div>
+  </div>
+  <div class="parte parte-4">
   <div id="bloco-celula" hidden><h2>Minha célula</h2><div class="card" id="celula"></div></div>
   <div id="bloco-familia" hidden><h2>Minha família</h2><div class="card" id="familia"></div></div>
   <div id="bloco-oracao" hidden><h2>Meus pedidos de oração</h2><div class="card" id="oracoes"></div></div>
@@ -347,6 +406,8 @@ textarea.ca-texto:focus { outline: 2px solid #CE0A0E; outline-offset: 6px; borde
   <h2>Esta semana na igreja</h2>
   <div class="card" id="semana"><span class="vazio">Carregando…</span></div>
   <div id="bloco-convite" hidden><h2>Convide alguém</h2><div class="card" id="convite"></div></div>
+  </div>
+  </div>
   <div class="grade">
     <a class="atalho" href="agenda.html"><span>📅</span>Agenda completa</a>
     <a class="atalho" href="pix.html"><span>💝</span>Dízimos e ofertas</a>
@@ -363,13 +424,18 @@ textarea.ca-texto:focus { outline: 2px solid #CE0A0E; outline-offset: 6px; borde
 <script src="agenda.js"></script>
 <script src="culto.js"></script>
 <script src="eventos-valores.js"></script>
-<script src="versiculo.js?v=2"></script>
-<script src="instalar.js?v=1"></script>
+<script src="versiculo.js?v=3"></script>
+<script src="instalar.js?v=2"></script>
 <script src="calendario.js?v=1"></script>
-<script src="minha.js?v=3"></script>
+<script src="minha.js?v=4"></script>
 <script src="frequenta.js?v=2"></script>
 <script src="carteirinha.js?v=2"></script>
-<script src="avisos.js?v=2"></script>
+<script src="avisos.js?v=4"></script>
+<script src="aovivo.js?v=1"></script>
+<script src="banner.js?v=1"></script>
+<script src="festas-datas.js?v=1"></script>
+<script src="festas-arte.js?v=1"></script>
+<script src="festas.js?v=2"></script>
 <script src="ideias.js?v=2"></script>
 <script src="retro-minha.js?v=1"></script>
 <script src="dons.js?v=1"></script>
@@ -404,8 +470,11 @@ async function carregarPessoa() {
   }
   // Marca que a pessoa abriu (quadro "Quem já usa o app" no Painel). Se falhar, não atrapalha nada.
   sb.rpc('minha_visto', { p_token: id }).then(() => {}, () => {});
+  minhaUso('abriu');
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) minhaUso('instalado');
   const primeiro = data.nome.split(' ')[0];
   $('#ola').textContent = `Olá, ${primeiro}! 👋`;
+  minhaFesta(primeiro);
   document.title = `${primeiro} · Minha Somos Um`;
   const h = hoje(), dm = `${String(h.getDate()).padStart(2, '0')}/${String(h.getMonth() + 1).padStart(2, '0')}`;
   if (data.aniversario === dm) $('#aniver').innerHTML = `<div class="card ok" style="text-align:center;font-size:17px">🎉 <b>Feliz aniversário, ${esc(primeiro)}!</b><br><span style="font-size:14px">Toda a família Somos Um celebra a sua vida hoje.</span></div>`;
@@ -420,14 +489,22 @@ async function carregarPessoa() {
   minhaIdeias(data);
 }
 
+// Semana sem nada marcado: mostra o próximo compromisso da Agenda (até 60 dias à frente)
+function semanaVazia(ag) {
+  const e = expandirAgenda(ag.itens, ag.cultos, hoje(), 60)[0];
+  if (!e) return '<span class="vazio">Nada marcado nesta semana.</span>';
+  return `<span class="vazio">Nada marcado nos próximos 7 dias.</span>
+    <div style="margin-top:10px"><span class="sub">Próximo: </span><b>${esc(e.titulo)}</b><div class="sub" style="color:var(--red);font-weight:600">${esc(agFmtData(e.data))}${e.hora ? ', às ' + esc(agHora(e.hora)) : ''}</div></div>`;
+}
+
 async function carregarSemana() {
   const { data, error } = await sb.rpc('agenda_publica');
   if (error || !data) { $('#semana').innerHTML = '<span class="vazio">Não foi possível carregar agora.</span>'; return; }
   minhaConvite(data);
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
-  $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || '<span class="vazio">Nada marcado nesta semana.</span>';
+  $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || semanaVazia(data);
 }
-carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons(); minhaEnquetes(); minhaConversa(); minhaCarta();
+minhaAoVivo(); minhaFesta(); carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons(); minhaEnquetes(); minhaConversa(); minhaCarta();
 </script>
 </body>
 </html>

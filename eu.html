@@ -131,6 +131,9 @@ function lerFormulario() {
   return { telefone: tel, nascimento: nasc };
 }
 
+// O plano grátis do e-mail tem um limite por dia: quando acaba, a pessoa pede o link para a secretaria
+function semCodigoHoje() { $('#pedir-motivo').textContent = 'Muita gente está entrando hoje e os códigos por e-mail acabaram.'; mostra('#caixa-pedir'); }
+
 async function pedirCodigo(botao) {
   botao.disabled = true;
   let r = null;
@@ -153,6 +156,7 @@ $('#form').addEventListener('submit', async (e) => {
   if (!r) return erro('#erro', 'Não foi possível continuar agora. Confira a internet e tente de novo.');
   if (r.ok) { pedido = r.pedido; $('#email-mask').textContent = r.email; mostra('#form-codigo'); $('#codigo').focus(); return; }
   if (r.motivo === 'espera') return erro('#erro', ESPERA);
+  if (r.motivo === 'limite') { semCodigoHoje(); return; }
   if (r.motivo === 'sem_email') { $('#pedir-motivo').textContent = 'Seu cadastro ainda não tem e-mail.'; mostra('#caixa-pedir'); return; }
   if (r.motivo === 'nao_achou') return erro('#erro', '<b>Não encontramos</b> esse WhatsApp com essa data de nascimento. Confira os números.<br><br>Se você trocou de número ou ainda não tem cadastro, <a href="atualizar.html">atualize seu cadastro aqui</a> e a secretaria confere.');
   erro('#erro', 'Não foi possível continuar agora. Tente de novo em instantes.');
@@ -181,6 +185,7 @@ $('#reenviar').addEventListener('click', async (e) => {
   e.preventDefault();
   const r = await pedirCodigo($('#confirmar'));
   if (r && r.ok) { pedido = r.pedido; $('#codigo').value = ''; erro('#erro-codigo', ''); mostrarAviso('Mandamos um código novo. Use o mais recente.'); return; }
+  if (r && r.motivo === 'limite') { semCodigoHoje(); return; }
   erro('#erro-codigo', r && r.motivo === 'espera' ? ESPERA : 'Não foi possível mandar agora. Tente de novo em instantes.');
 });
 function mostrarAviso(t) { const el = $('#erro-codigo'); el.innerHTML = t; el.classList.remove('oculto'); }
