@@ -94,6 +94,8 @@ function dadosIniciais() {
     enquetes: [],
     enquete_votos: [],
     conversa_horarios: [],
+    propositos: [],
+    biblia_marcas: [],
     cartas_proposito: [],
     leitura_marcas: [],
     kids_checkin: [],

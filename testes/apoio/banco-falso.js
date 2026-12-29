@@ -144,6 +144,8 @@ class BancoFalso {
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
       case 'agenda': case 'mural': case 'transmissoes': return aut || c.midia;
+      case 'biblia_marcas': return false; // só a própria pessoa, pela função
+      case 'propositos': return false; // só a própria pessoa, pelas funções
       case 'cartas_proposito': return false; // carta lacrada: só pelas funções
       case 'enquete_votos': return false; // voto secreto: só pelas funções
       case 'atividades': return aut || (op === 'select' && linha.tipo === 'celula' && !!linha.lider_email && linha.lider_email.toLowerCase() === c.email);
@@ -424,6 +426,18 @@ class BancoFalso {
         const l = minhas();
         return { lidos: l.length, hoje: l.filter((x) => x.lido_em === hoje).length, dias: [...new Set(l.map((x) => x.lido_em))] };
       }
+      case 'minha_biblia': {
+        if (this.semBiblia) throw new Error('função não existe');
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const meu = (x) => x.membro_id === m.id && x.dia === a.p_dia;
+        if (a.p_dia >= 1 && a.p_dia <= 365) {
+          if (a.p_lido === false) this.t.biblia_marcas = this.t.biblia_marcas.filter((x) => !meu(x));
+          else if (!this.t.biblia_marcas.some(meu)) this.t.biblia_marcas.push({ membro_id: m.id, ano: 2027, dia: a.p_dia, lido_em: hoje });
+        }
+        const l = this.t.biblia_marcas.filter((x) => x.membro_id === m.id);
+        return { dias: l.map((x) => x.dia).sort((x, y) => x - y), datas: [...new Set(l.map((x) => x.lido_em))] };
+      }
       case 'minha_kids_checkin': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
         if (!m) return { ok: false, motivo: 'link' };
@@ -525,6 +539,29 @@ class BancoFalso {
         const pub = (h) => ({ id: h.id, inicio: h.inicio, local: h.local, com_quem: h.com_quem });
         const meu = fut.find((h) => h.membro_id === m.id);
         return { meu: meu ? pub(meu) : null, livres: fut.filter((h) => !h.membro_id && new Date(h.inicio) > agora + 3600e3).map(pub) };
+      }
+      case 'meu_proposito': case 'meu_proposito_salvar': case 'meu_proposito_mes': case 'meu_proposito_alcancado': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        const dia = this.diaProposito || hoje, aberto = dia.startsWith('2027'); // os testes escolhem o dia
+        const p = m && this.t.propositos.find((x) => x.membro_id === m.id && x.ano === 2027);
+        if (nome === 'meu_proposito') {
+          if (!m || dia < '2027-01-01' || dia > '2028-01-31') return null;
+          return { aberto, mes: aberto ? Number(dia.slice(5, 7)) : 12, proposito: p ? { area: p.area, alvo: p.alvo, passo: p.passo, meses: p.meses, alcancado_em: p.alcancado_em } : null };
+        }
+        if (!m) return { erro: 'link' };
+        if (!aberto) return { erro: 'prazo' };
+        if (nome === 'meu_proposito_salvar') {
+          const alvo = String(a.p_alvo || '').trim(), passo = String(a.p_passo || '').trim();
+          if (!['deus', 'familia', 'caminhada', 'servir', 'alcancar', 'outro'].includes(a.p_area) || alvo.length < 3 || alvo.length > 300 || passo.length > 200) return { erro: 'texto' };
+          if (p) Object.assign(p, { area: a.p_area, passo, alcancado_em: p.alvo === alvo ? p.alcancado_em : null, alvo });
+          else this.t.propositos.push({ membro_id: m.id, ano: 2027, area: a.p_area, alvo, passo, meses: {}, alcancado_em: null });
+          return { ok: true };
+        }
+        if (nome === 'meu_proposito_mes' && !['avancei', 'firme', 'recomecar'].includes(a.p_como)) return { erro: 'como' };
+        if (!p) return { erro: 'nada' };
+        if (nome === 'meu_proposito_mes') p.meses[Number(dia.slice(5, 7))] = { como: a.p_como, nota: String(a.p_nota || '').trim().slice(0, 500) };
+        else p.alcancado_em = a.p_sim ? dia : null;
+        return { ok: true };
       }
       case 'minha_carta': case 'minha_carta_guardar': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');

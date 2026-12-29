@@ -980,6 +980,142 @@ test.describe('Conversa com o pastor na Minha (20/12)', () => {
   });
 });
 
+test.describe('Meu propósito 2027 (23/12)', () => {
+  test('registra o alvo, acompanha por mês, muda e marca como alcançado @celular', async ({ page, banco }) => {
+    page.on('dialog', (d) => d.accept());
+    banco.diaProposito = '2027-01-18';
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#pp-comecar');
+    await page.click('#pp-salvar');
+    await expect(page.locator('#toast')).toContainText('Escolha uma área');
+    await page.click('[data-area="servir"]');
+    await page.fill('#pp-alvo', 'Servir <b>no Kids</b>');
+    await page.fill('#pp-passo', 'Falar com a líder');
+    await page.click('#pp-salvar');
+    await expect(page.locator('.pp-alvo')).toHaveText('Servir <b>no Kids</b>');
+    await expect(page.locator('#pp-ajuda')).toHaveText('Marcar meus dons');
+    await expect(page.locator('#pp-ajuda')).toBeVisible();
+    await page.click('[data-como="recomecar"]');
+    await page.fill('#pp-nota', 'Mês <i>corrido</i>');
+    await page.click('#pp-registrar');
+    await expect(page.locator('#pp-mes')).toContainText('Janeiro registrado: Quero recomeçar');
+    // o mês seguinte pergunta de novo e guarda o anterior
+    banco.diaProposito = '2027-02-10';
+    await page.reload();
+    await expect(page.locator('#pp-mes')).toContainText('Como está indo em fevereiro?');
+    await page.click('[data-como="avancei"]');
+    await page.click('#pp-registrar');
+    await page.click('.pp-hist summary');
+    await expect(page.locator('.pp-hist')).toContainText('Mês <i>corrido</i>');
+    expect(banco.t.propositos[0].meses).toEqual({ 1: { como: 'recomecar', nota: 'Mês <i>corrido</i>' }, 2: { como: 'avancei', nota: '' } });
+    await page.click('#pp-alcancei');
+    await expect(page.locator('#proposito')).toContainText('Alvo alcançado em 10/02');
+    // alvo novo começa sem o "alcançado", mas as anotações ficam
+    await page.click('#pp-mudar');
+    await page.fill('#pp-alvo', 'Liderar uma turma');
+    await page.click('#pp-salvar');
+    await expect(page.locator('.pp-alvo')).toHaveText('Liderar uma turma');
+    await expect(page.locator('#proposito')).not.toContainText('Alvo alcançado');
+    await expect(page.locator('.pp-feito')).toHaveCount(2);
+    banco.diaProposito = '2028-01-05';
+    await page.reload();
+    await expect(page.locator('.pp-alvo')).toBeVisible();
+    await expect(page.locator('#pp-mudar')).toHaveCount(0);
+  });
+  test('antes de 2027 o bloco não aparece', async ({ page, banco }) => {
+    banco.diaProposito = '2026-12-31';
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#bloco-proposito')).toBeHidden();
+  });
+});
+
+test.describe('Visual e tema do ano (28/12)', () => {
+  test('em 2026 fica o FRUTIFICAR; em 01/01/2027 entra o Ano do Propósito sozinho @celular', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-31T23:59:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('.sm-rot')).toHaveText('Frutificar');
+    await expect(page.locator('.ano-tema')).toHaveCount(0);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}&ano=2027`); // prévia antes da data
+    await expect(page.locator('.ano-tema')).toContainText('2027, o Ano do Propósito');
+    await page.clock.setFixedTime(new Date('2027-01-01T00:01:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('.ano-tema')).toContainText('Janeiro Profético');
+    await expect(page.locator('.sm-rot')).toHaveText('Ano do Propósito');
+    await expect(page.locator('body')).not.toContainText(/frutificar/i);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.clock.setFixedTime(new Date('2027-02-01T10:00:00'));
+    await page.goto('/agenda.html');
+    await expect(page.locator('.ano-tema')).toHaveText('2027, o Ano do Propósito');
+    expect(await page.evaluate(() => [anoTema(2026).nome, anoTema(2027).nome, anoTema(2028).nome])).toEqual(['FRUTIFICAR', 'Ano do Propósito', 'Ano do Propósito']);
+  });
+});
+
+test.describe('A Bíblia em um ano (29/12)', () => {
+  test('marca, retoma, guarda no cadastro e some o plano antigo de quem não começou @celular', async ({ page, banco }) => {
+    const la = page.locator('.la'), li = la.locator('.la-li');
+    await page.clock.setFixedTime(new Date('2027-01-01T10:00:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(la.locator('h3')).toHaveText('Gênesis 1-3');
+    await expect(la).toContainText('dia 1 de 365');
+    await li.click();
+    await expect(li).toHaveText('✓ Lida');
+    await expect.poll(() => banco.t.biblia_marcas.map((x) => x.dia)).toEqual([1]);
+    await expect(page.locator('#bloco-leitura')).toBeHidden();
+    // outro aparelho, dias depois: a marca vem do cadastro e oferece retomar
+    await page.evaluate(() => localStorage.clear());
+    await page.clock.setFixedTime(new Date('2027-01-05T10:00:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(la).toContainText('1 de 365 leituras feitas');
+    await la.locator('.la-retomar').click();
+    await expect(la.locator('h3')).toHaveText('Gênesis 4-7');
+    await li.click();
+    await expect.poll(() => banco.t.biblia_marcas.length).toBe(2);
+    await li.click(); // marcou sem querer
+    await expect.poll(() => banco.t.biblia_marcas.length).toBe(1);
+    await la.locator('summary').click();
+    await la.locator('.la-mes').selectOption('12');
+    await la.locator('.la-lista button').last().click();
+    await expect(la.locator('h3')).toHaveText('Apocalipse 19-22');
+    await la.locator('.la-hoje').click();
+    await expect(la).toContainText('Leitura de hoje');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+  test('sem banco fica no aparelho e vai para o cadastro depois', async ({ page, banco }) => {
+    await page.clock.setFixedTime(new Date('2027-03-10T10:00:00'));
+    banco.semBiblia = true;
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('.la-li');
+    await page.reload();
+    await expect(page.locator('.la-li')).toHaveText('✓ Lida');
+    await expect(page.locator('.la-retomar')).toHaveCount(0); // começou hoje: sem dívida
+    expect(banco.t.biblia_marcas).toEqual([]);
+    banco.semBiblia = false;
+    await page.reload();
+    await expect.poll(() => banco.t.biblia_marcas.map((x) => x.dia)).toEqual([69]);
+  });
+  test('em 2026 não aparece; quem já lia o plano antigo continua; a prévia não grava', async ({ page, banco }) => {
+    banco.t.leitura_marcas.push({ membro_id: ID.joao, n: 1, lido_em: '2026-12-20' });
+    await page.clock.setFixedTime(new Date('2026-12-31T10:00:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#bloco-leitura')).toBeVisible();
+    await expect(page.locator('.la')).toHaveCount(0);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}&ano=2027&dia=2027-06-18`);
+    await expect(page.locator('.la h3')).toContainText('Salmos 1');
+    await expect(page.locator('#le-titulo')).toHaveText('📖 Meu plano de 365 capítulos');
+    await page.click('.la-li');
+    await page.waitForLoadState('networkidle');
+    expect(banco.t.biblia_marcas).toEqual([]);
+  });
+  test('o plano cobre a Bíblia inteira, na ordem, em 365 dias', async ({ page }) => {
+    await page.goto('/plano-biblia.html');
+    await expect(page.locator('li')).toHaveCount(365);
+    expect(await page.evaluate(() => [BP_LIVROS.length, BP_LIVROS.reduce((s, l) => s + l[1], 0), BP_PLANO.reduce((s, x) => s + x.caps, 0), BP_PLANO[0].ref, BP_PLANO[364].ref, BP_PLANO[364].dia]))
+      .toEqual([66, 1189, 1189, 'Gênesis 1-3', 'Apocalipse 19-22', '2027-12-31']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+});
+
 test.describe('Carta do Propósito (22/12)', () => {
   test('escreve, guarda lacrada, escreve de novo e só abre em 31/12/2027 @celular', async ({ page, banco }) => {
     page.on('dialog', (d) => d.accept());

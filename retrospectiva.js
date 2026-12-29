@@ -42,7 +42,7 @@ function rtMontar(ano, c, b) {
   const jov = c.faixas.filter((f) => f.n);
   if (jov.length) s.push({ ico: '🌱', num: jov.reduce((t, f) => t + f.n, 0), rot: 'crianças, adolescentes e jovens', sub: jov.map((f) => `${FAIXAS[f.k].emoji} ${rtNum(f.n)} ${FAIXAS[f.k].nome}`).join('   ') });
   if (b.oracoes) s.push({ ico: '🙏', num: b.oracoes, rot: rtPlural(b.oracoes, 'pedido de oração', 'pedidos de oração'), sub: b.oracoes_respondidas ? `${rtNum(b.oracoes_respondidas)} já ${rtPlural(b.oracoes_respondidas, 'respondido', 'respondidos')} por Deus` : 'Levados ao Pai em oração' });
-  if (b.capitulos) s.push({ ico: '📖', num: b.capitulos, rot: 'capítulos lidos no plano FRUTIFICAR', sub: `${rtNum(b.leitores)} ${rtPlural(b.leitores, 'pessoa lendo', 'pessoas lendo')} a Palavra` });
+  if (b.capitulos) s.push({ ico: '📖', num: b.capitulos, rot: 'capítulos lidos no plano de leitura', sub: `${rtNum(b.leitores)} ${rtPlural(b.leitores, 'pessoa lendo', 'pessoas lendo')} a Palavra` });
   if (b.testemunhos) s.push({ ico: '✨', num: b.testemunhos, rot: rtPlural(b.testemunhos, 'testemunho', 'testemunhos'), sub: 'Deus agindo na vida da Sua igreja' });
   s.push({ fim: true });
   return s;
@@ -65,7 +65,7 @@ async function rtDesenhar(sl, ano, n, total) {
     if (sl.capa) {
       x.font = `600 46px ${F}`; x.fillText('RETROSPECTIVA', W / 2, 530);
       x.font = `800 230px ${F}`; x.fillText(String(ano), W / 2, 760);
-      x.fillStyle = RT_VERM; x.font = `800 64px ${F}`; x.fillText('FRUTIFICAR', W / 2, 870);
+      x.fillStyle = RT_VERM; x.font = `800 64px ${F}`; x.fillText(anoTema(ano).nome.toUpperCase(), W / 2, 870);
       x.fillStyle = '#bbb'; x.font = `500 36px ${F}`; x.fillText('Ministério Cristão Somos Um · Resgatando Vidas', W / 2, 960);
     } else {
       x.font = `italic 600 64px Georgia, serif`; x.fillText('"Até aqui o Senhor nos ajudou."', W / 2, 560);
@@ -81,7 +81,7 @@ async function rtDesenhar(sl, ano, n, total) {
   x.fillStyle = RT_VERM; x.font = `800 300px ${F}`; x.fillText(rtNum(sl.num), W / 2, 590);
   x.fillStyle = '#111'; x.font = `700 76px ${F}`; x.fillText(sl.rot, W / 2, 720);
   x.fillStyle = '#555'; x.font = `500 42px ${F}`; x.fillText(sl.sub || '', W / 2, 810, W - 240);
-  x.fillStyle = '#999'; x.font = `600 30px ${F}`; x.textAlign = 'left'; x.fillText(`RETROSPECTIVA ${ano} · FRUTIFICAR`, 90, H - 70);
+  x.fillStyle = '#999'; x.font = `600 30px ${F}`; x.textAlign = 'left'; x.fillText(`RETROSPECTIVA ${ano} · ${anoTema(ano).nome.toUpperCase()}`, 90, H - 70);
   x.textAlign = 'right'; x.fillText(`${n} / ${total}`, W - 90, H - 70);
   if (RT_LOGO.naturalWidth) { const h = 110, w = RT_LOGO.naturalWidth * h / RT_LOGO.naturalHeight; x.drawImage(RT_LOGO, W - 90 - w, 50, w, h); }
   return cv;
