@@ -144,7 +144,9 @@ class BancoFalso {
       case 'minha_recados': return aut; // o público só manda pela função minha_recado
       case 'resumos_enviados': return op === 'select' && aut;
       case 'agenda': case 'mural': case 'transmissoes': return aut || c.midia;
+      case 'biblia_marcas': return false; // só a própria pessoa, pela função
       case 'propositos': return false; // só a própria pessoa, pelas funções
+      case 'cartas_proposito': return false; // carta lacrada: só pelas funções
       case 'enquete_votos': return false; // voto secreto: só pelas funções
       case 'atividades': return aut || (op === 'select' && linha.tipo === 'celula' && !!linha.lider_email && linha.lider_email.toLowerCase() === c.email);
       case 'presencas': case 'celula_membros': case 'celula_relatorios': return aut || c.lider(linha.atividade_id);
@@ -424,6 +426,18 @@ class BancoFalso {
         const l = minhas();
         return { lidos: l.length, hoje: l.filter((x) => x.lido_em === hoje).length, dias: [...new Set(l.map((x) => x.lido_em))] };
       }
+      case 'minha_biblia': {
+        if (this.semBiblia) throw new Error('função não existe');
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        if (!m) return null;
+        const meu = (x) => x.membro_id === m.id && x.dia === a.p_dia;
+        if (a.p_dia >= 1 && a.p_dia <= 365) {
+          if (a.p_lido === false) this.t.biblia_marcas = this.t.biblia_marcas.filter((x) => !meu(x));
+          else if (!this.t.biblia_marcas.some(meu)) this.t.biblia_marcas.push({ membro_id: m.id, ano: 2027, dia: a.p_dia, lido_em: hoje });
+        }
+        const l = this.t.biblia_marcas.filter((x) => x.membro_id === m.id);
+        return { dias: l.map((x) => x.dia).sort((x, y) => x - y), datas: [...new Set(l.map((x) => x.lido_em))] };
+      }
       case 'minha_kids_checkin': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
         if (!m) return { ok: false, motivo: 'link' };
@@ -547,6 +561,25 @@ class BancoFalso {
         if (!p) return { erro: 'nada' };
         if (nome === 'meu_proposito_mes') p.meses[Number(dia.slice(5, 7))] = { como: a.p_como, nota: String(a.p_nota || '').trim().slice(0, 500) };
         else p.alcancado_em = a.p_sim ? dia : null;
+        return { ok: true };
+      }
+      case 'minha_carta': case 'minha_carta_guardar': {
+        const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
+        const dia = this.diaCarta || hoje, noPrazo = dia >= '2026-12-31' && dia <= '2027-01-31'; // os testes escolhem o dia
+        const carta = m && this.t.cartas_proposito.find((x) => x.membro_id === m.id && x.ano === 2027);
+        if (nome === 'minha_carta') {
+          if (!m || (!carta && !noPrazo)) return null;
+          if (!carta) return { situacao: 'escrever', nome: m.nome };
+          if (dia >= '2027-12-31') return { situacao: 'aberta', nome: m.nome, guardada_em: carta.guardada_em, texto: carta.texto };
+          return { situacao: 'lacrada', nome: m.nome, guardada_em: carta.guardada_em, pode_refazer: noPrazo };
+        }
+        if (!m) return { erro: 'link' };
+        if (!noPrazo) return { erro: 'prazo' };
+        const texto = String(a.p_texto || '').trim();
+        if (texto.length < 3 || texto.length > 4000) return { erro: 'texto' };
+        if (carta && !a.p_trocar) return { erro: 'ja_tem' };
+        const guardada_em = dia + 'T23:30:00-03:00';
+        if (carta) Object.assign(carta, { texto, guardada_em }); else this.t.cartas_proposito.push({ membro_id: m.id, ano: 2027, texto, guardada_em });
         return { ok: true };
       }
       case 'minha_reservar': {

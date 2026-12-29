@@ -336,17 +336,21 @@
 .ki-cod b{display:block;font-size:44px;letter-spacing:10px;margin:4px 0}
 .ki-cod small{opacity:.8}
 .ki-lin input{width:22px;height:22px}
-/* Leitura do Ano do Propósito (28/12/2026) */
+/* A Bíblia em um ano (29/12/2026) */
 .la-tema { color: var(--red); font-weight: 700; font-size: 14px; }
 .la-rot { color: var(--muted); font-size: 14px; margin-top: 12px; }
 .la h3 { margin: 2px 0 0; font-family: var(--serif, Georgia, serif); font-weight: 600; font-size: 29px; line-height: 1.2; }
-.la-guardar { margin: 6px 0 0; font-size: 16px; line-height: 1.45; }
 .la-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.la-dias { display: flex; gap: 6px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.la-dias { display: flex; gap: 6px; margin: 16px 0 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .la-dias button { flex: 1; max-width: 52px; min-width: 0; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .la-dias .ok { background: var(--red-soft); color: var(--red); }
 .la-dias .on { border: 2px solid var(--red); }
-.la-dias button:disabled { color: var(--muted); opacity: .55; cursor: default; }
+.la-retomar { display: block; margin-top: 6px; padding: 8px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-align: left; text-decoration: underline; cursor: pointer; }
+.la details { margin-top: 10px; } .la summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 8px 0; }
+.la-mes { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px; }
+.la-lista { max-height: 320px; overflow: auto; margin: 8px 0 12px; }
+.la-lista button { display: flex; gap: 12px; width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0 !important; background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.la-lista b { width: 22px; color: var(--muted); } .la-lista span { flex: 1; } .la-lista i { color: var(--red); font-style: normal; font-weight: 700; }
 /* Meu propósito 2027 (23/12/2026): a linha do ano que termina na mão */
 #proposito h3 { margin: 0; font-family: var(--serif, Georgia, serif); font-weight: 600; font-size: 23px; line-height: 1.25; overflow-wrap: anywhere; }
 #proposito .sub { margin: 8px 0 0; }
@@ -360,6 +364,27 @@
 .pp-hist { margin-top: 14px; } .pp-hist summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 6px 0; } .pp-hist .lin { overflow-wrap: anywhere; }
 .pp-hist b { text-transform: capitalize; } #pp-trocar { margin-left: 6px; font-family: inherit; font-size: 13px; color: var(--muted); }
 .pp-acoes { margin-top: 6px; }
+/* Carta do Propósito (22/12/2026): papel branco também no tema escuro, igual ao cartão impresso */
+#carta { background: #fff; color: #171313; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--sombra); margin-bottom: 10px; }
+#carta p { margin: 0; }
+.ca-capa { position: relative; padding: 20px 20px 22px; }
+.ca-linha { position: absolute; left: 0; top: -30px; width: 100%; height: 200px; pointer-events: none; }
+#carta .ca-k { display: block; color: #CE0A0E; font-weight: 700; font-size: 15px; }
+.ca-mao { position: relative; display: block; height: 118px; margin: 4px 6% 0 auto; }
+#carta h3 { position: relative; margin: 34px 0 0; font-family: var(--serif, Georgia, serif); font-weight: 600; font-size: 34px; line-height: 1.05; letter-spacing: -.01em; }
+#carta .ca-de { margin-top: 10px; font-size: 15px; }
+#carta .ca-s { margin-top: 10px; font-size: 14.5px; line-height: 1.5; color: #4a4242; }
+#carta .ca-lacre { margin-top: 14px; font-weight: 700; }
+.ca-bt { display: block; width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 12px; background: #CE0A0E; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.ca-bt:disabled { opacity: .6; }
+.ca-link { display: block; margin: 6px auto 0; padding: 10px; border: 0; background: none; color: #4a4242; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
+.ca-dentro { padding: 22px 20px; border-top: 1px dashed #bbb; }
+#carta .ca-v { font-family: var(--serif, Georgia, serif); font-size: 18px; line-height: 1.5; margin-bottom: 8px; } .ca-v b { color: #CE0A0E; font-weight: 600; }
+#carta h4 { margin: 28px 0 0; font-family: var(--serif, Georgia, serif); font-weight: 600; font-size: 23px; line-height: 1.25; }
+#carta label.ca-k { margin-top: 24px; }
+.ca-texto { display: block; width: 100%; margin-top: 4px; padding: 0; border: 0; border-radius: 0; resize: none; overflow: hidden; color: #171313; font-family: var(--serif, Georgia, serif); font-size: 18px; line-height: 36px; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: repeating-linear-gradient(transparent 0 35px, #b9afaa 35px 36px); }
+textarea.ca-texto:focus { outline: 2px solid #CE0A0E; outline-offset: 6px; border-radius: 2px; }
 </style>
 <link rel="stylesheet" href="tema-membros.css?v=1">
 <link rel="stylesheet" href="tema-2027.css?v=1">
@@ -381,6 +406,7 @@
   <div id="instalar"></div>
   <div id="avisos-celular"></div>
   <div id="checkin"></div>
+  <div id="bloco-carta" hidden><h2>Carta do Propósito</h2><div id="carta"></div></div>
   <div id="retro"></div>
   <div id="bloco-enquetes" hidden><h2>📊 Vote</h2><div id="enquetes"></div></div>
   <div id="bloco-kids" hidden><h2>🧸 Check-in Kids</h2><div class="card" id="kids"></div></div>
@@ -388,7 +414,7 @@
   <div class="parte parte-2">
   <div id="bloco-palavra" hidden><h2>Palavra de domingo</h2><div class="card pa" id="palavra"></div></div>
   <div id="bloco-mural" hidden><h2>Mural da semana</h2><div id="mural"></div></div>
-  <div id="leitura-ano"></div>
+  <div id="biblia-ano"></div>
   <div id="versiculo"></div>
   <div id="bloco-proposito" hidden><h2>Meu propósito 2027</h2><div class="card" id="proposito"></div></div>
   <div id="bloco-leitura" hidden><h2 id="le-titulo">📖 Leitura FRUTIFICAR</h2><div class="card" id="leitura"></div></div>
@@ -448,7 +474,9 @@
 <script src="enquetes.js?v=1"></script>
 <script src="conversa.js?v=1"></script>
 <script src="proposito.js?v=1"></script>
-<script src="leitura-ano.js?v=1"></script>
+<script src="biblia-plano.js?v=1"></script>
+<script src="biblia-ano.js?v=1"></script>
+<script src="carta.js?v=1"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="pix.js"></script>
 <script src="semear.js?v=4"></script>
@@ -511,7 +539,7 @@ async function carregarSemana() {
   const lista = expandirAgenda(data.itens, data.cultos, hoje(), 7);
   $('#semana').innerHTML = lista.map((e) => `<div class="ev"><b>${esc(agFmtData(e.data).split(',')[0])} ${esc(agHora(e.hora))}</b>${esc(e.titulo)}</div>`).join('') || semanaVazia(data);
 }
-minhaAoVivo(); minhaFesta(); carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons(); minhaEnquetes(); minhaConversa(); meuProposito();
+minhaAoVivo(); minhaFesta(); carregarPessoa(); carregarSemana(); minhaSemear(); minhaCarteirinha(); minhaAvisos(); minhaMural(); minhaRetro(); minhaDons(); minhaEnquetes(); minhaConversa(); minhaCarta(); minhaBiblia(); meuProposito();
 </script>
 </body>
 </html>

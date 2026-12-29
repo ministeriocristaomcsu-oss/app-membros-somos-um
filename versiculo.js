@@ -409,7 +409,7 @@ const VERSICULOS_RESERVA = [
         <button type="button" class="vs-zap vs-img">📲 Enviar imagem no WhatsApp</button>
         <a class="vs-zap vs-txt" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Só o texto</a>
       </div>
-      ${leitura ? `<a class="vs-leitura" href="#bloco-leitura">📖 ${window.leituraAnoAtiva ? 'Plano de 365 capítulos' : 'Sua leitura de hoje'}: <b>${escV(leitura)}</b> →</a>` : ''}
+      ${leitura ? `<a class="vs-leitura" href="#bloco-leitura">📖 ${window.bibliaAno ? 'Meu plano de 365 capítulos' : 'Sua leitura de hoje'}: <b>${escV(leitura)}</b> →</a>` : ''}
     </div>`;
     caixa.querySelector('.vs-img').onclick = (e) => enviarImagem(v, msg, e.currentTarget);
   }

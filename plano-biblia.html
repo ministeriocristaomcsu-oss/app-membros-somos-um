@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Bíblia em um ano · Somos Um</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/mao-somos-um.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Instrument+Sans:wght@400;600;700&display=swap">
+<style>
+  @page { size: A4; margin: 9mm 9mm 8mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F4F3F2; color: #171313; font-family: 'Instrument Sans', system-ui, sans-serif; }
+  .barra { display: flex; gap: 10px; max-width: 192mm; margin: 0 auto; padding: 14px 12px 0; }
+  .barra a, .barra button { border: 1px solid #ccc4c1; border-radius: 999px; background: #fff; color: #171313; padding: 11px 18px; font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .barra button { background: #CE0A0E; border-color: #CE0A0E; color: #fff; }
+  .folha { max-width: 192mm; margin: 14px auto; background: #fff; padding: 12px; }
+  header { display: flex; align-items: center; gap: 14px; }
+  header img { height: 19mm; }
+  h1 { margin: 0; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 25px; line-height: 1.1; }
+  header p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.4; }
+  .meses { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 14px; margin-top: 12px; }
+  h2 { margin: 0 0 4px; padding-bottom: 3px; border-bottom: 1.5px solid #CE0A0E; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 15px; color: #CE0A0E; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: baseline; gap: 5px; font-size: 12px; line-height: 1.55; }
+  li::before { content: ''; flex: none; width: 8px; height: 8px; border: 1px solid #171313; border-radius: 2px; }
+  li b { flex: none; width: 16px; text-align: right; }
+  footer { margin-top: 10px; font-size: 11px; text-align: center; color: #4a4242; }
+  @media print {
+    body { background: #fff; } .barra { display: none; } .folha { margin: 0; padding: 0; max-width: none; }
+    .meses { grid-template-columns: repeat(3, 1fr); gap: 5mm 6mm; margin-top: 4mm; }
+    section { break-inside: avoid; } section:nth-child(7) { break-before: page; }
+    li { font-size: 10.1px; line-height: 1.4; } li::before { width: 7px; height: 7px; } li b { width: 13px; } h2 { font-size: 13.5px; margin-bottom: 2px; }
+  }
+</style>
+</head>
+<body>
+<div class="barra"><button type="button" onclick="print()">🖨️ Imprimir</button><a href="minha.html">← Voltar</a></div>
+<div class="folha">
+  <header><img src="img/logo-somos-um.png" alt="Ministério Cristão Somos Um, Resgatando Vidas">
+    <div><h1>A Bíblia em um ano</h1><p>De Gênesis a Apocalipse em 2027, o Ano do Propósito. Uma leitura por dia, de 10 a 15 minutos. Perdeu um dia? Retome de onde parou.</p></div></header>
+  <div class="meses" id="meses"></div>
+  <footer>Ministério Cristão Somos Um · @mcsomosum</footer>
+</div>
+<script src="biblia-plano.js?v=1"></script>
+<script>
+const NOMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+document.getElementById('meses').innerHTML = NOMES.map((m, i) => `<section><h2>${m}</h2><ol>${BP_PLANO.filter((x) => +x.dia.slice(5, 7) === i + 1).map((x) => `<li><b>${+x.dia.slice(8)}</b><span>${x.ref}</span></li>`).join('')}</ol></section>`).join('');
+</script>
+</body>
+</html>

@@ -101,8 +101,10 @@ async function minhaLeitura(acao = 'ver') {
   const { data: l, error } = await sb.rpc('minha_leitura', { p_token: id, p_acao: acao });
   if (error || !l) return;
   ID.leitura = l;
+  if (anoNovoVisual()) $('#le-titulo').textContent = window.bibliaAno ? '📖 Meu plano de 365 capítulos' : '📖 Leitura da Palavra';
+  // Em 2027 a leitura da igreja é a Bíblia em um ano (biblia-ano.js): o plano antigo só segue para quem já tinha começado
+  if (window.bibliaAno && !l.lidos) { idSelos(); return; }
   $('#bloco-leitura').hidden = false;
-  if (anoNovoVisual()) $('#le-titulo').textContent = window.leituraAnoAtiva ? '📖 Plano de 365 capítulos' : '📖 Leitura da Palavra';
   const lidos = l.lidos, seq = idSequencia(l.dias), prox = ID_PLANO[lidos];
   if (window.versiculoLeitura) window.versiculoLeitura(prox && !l.hoje ? prox : '');
   const etapa = [...ID_ETAPAS].reverse().find((e) => lidos >= e[0]);
@@ -111,7 +113,7 @@ async function minhaLeitura(acao = 'ver') {
   $('#leitura').innerHTML = `<div class="le-topo"><div class="le-planta">${etapa ? etapa[1] : anoNovoVisual() ? '📖' : '🌰'}</div>
       <div><b>${lidos ? `${lidos} de 365 capítulos` : 'Um capítulo por dia'}</b><div class="sub">${seq ? `🔥 ${seq} ${seq === 1 ? 'dia seguido' : 'dias seguidos'}` : anoNovoVisual() ? 'Comece hoje, um passo por dia.' : 'Comece hoje e veja a sua planta crescer.'}${etapa ? ` · ${etapa[2]}` : ''}</div></div></div>
     <div class="le-barra"><span style="width:${Math.max(pct, lidos ? 2 : 0)}%"></span></div>
-    ${prox ? `<div class="le-hoje">${window.leituraAnoAtiva ? 'Próximo capítulo' : `Leitura ${l.hoje ? 'de agora' : 'de hoje'}`}: <b>${esc(prox)}</b></div>
+    ${prox ? `<div class="le-hoje">${window.bibliaAno ? 'Próximo capítulo' : `Leitura ${l.hoje ? 'de agora' : 'de hoje'}`}: <b>${esc(prox)}</b></div>
       <div><a class="bt" href="${esc(idLink(prox))}" target="_blank" rel="noopener">📖 Ler ${esc(prox)}</a><button type="button" class="bt r" id="le-li">✓ Já li</button></div>`
       : '<div class="feito">🍎 Você leu os 365 capítulos do plano! Glória a Deus!</div>'}
     ${proxEtapa ? `<div class="sub" style="margin-top:8px">Faltam ${proxEtapa[0] - lidos} para ${proxEtapa[1]} ${proxEtapa[2]}.</div>` : ''}
@@ -126,7 +128,7 @@ const ID = { leitura: null };
 function idSelos() {
   const d = MN.dados;
   if (!d || d.jornada?.menor || !ID.leitura) return;
-  const j = d.jornada || {}, sem = d.presenca?.semanas || [], lidos = ID.leitura?.lidos || 0, seq = ID.leitura ? idSequencia(ID.leitura.dias) : 0;
+  const j = d.jornada || {}, sem = d.presenca?.semanas || [], bib = window.bibliaAno, lidos = Math.max(ID.leitura?.lidos || 0, bib?.capitulos || 0), seq = Math.max(idSequencia(ID.leitura.dias), idSequencia(bib?.datas));
   let seguidas = 0; for (let i = sem.length - 1; i >= 0 && sem[i]; i--) seguidas++;
   const selos = [
     ['✝️', 'Nova vida', !!(j.aceitou_jesus || j.membro || j.batizado || j.lideranca)],

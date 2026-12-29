@@ -7,7 +7,7 @@
 
 // área: [rótulo, exemplo de alvo, exemplo de passo, bloco da página que ajuda, texto do atalho]
 const PP_AREAS = {
-  deus: ['Vida com Deus', 'Ler a Bíblia e orar todos os dias', 'Separar 10 minutos antes do trabalho', '#bloco-leitura', 'Abrir a leitura de hoje'],
+  deus: ['Vida com Deus', 'Ler a Bíblia e orar todos os dias', 'Separar 10 minutos antes do trabalho', '#biblia-ano', 'Abrir a leitura de hoje'],
   familia: ['Família', 'Orar junto com a minha família', 'Combinar um dia da semana em casa', '#bloco-familia', 'Ver minha família'],
   caminhada: ['Discipulado e batismo', 'Fazer o discipulado e me batizar', 'Falar com a liderança neste mês', '#bloco-caminhada', 'Ver minha caminhada'],
   servir: ['Servir', 'Servir em um ministério da igreja', 'Marcar os meus dons no app', '#bloco-dons', 'Marcar meus dons'],

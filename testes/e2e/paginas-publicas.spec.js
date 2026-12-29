@@ -1051,37 +1051,110 @@ test.describe('Visual e tema do ano (28/12)', () => {
   });
 });
 
-test.describe('Leitura do Ano do Propósito (28/12)', () => {
-  test('fica desligada até o pastor aprovar', async ({ page }) => {
+test.describe('A Bíblia em um ano (29/12)', () => {
+  test('marca, retoma, guarda no cadastro e some o plano antigo de quem não começou @celular', async ({ page, banco }) => {
+    const la = page.locator('.la'), li = la.locator('.la-li');
+    await page.clock.setFixedTime(new Date('2027-01-01T10:00:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(la.locator('h3')).toHaveText('Gênesis 1-3');
+    await expect(la).toContainText('dia 1 de 365');
+    await li.click();
+    await expect(li).toHaveText('✓ Lida');
+    await expect.poll(() => banco.t.biblia_marcas.map((x) => x.dia)).toEqual([1]);
+    await expect(page.locator('#bloco-leitura')).toBeHidden();
+    // outro aparelho, dias depois: a marca vem do cadastro e oferece retomar
+    await page.evaluate(() => localStorage.clear());
     await page.clock.setFixedTime(new Date('2027-01-05T10:00:00'));
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
-    await expect(page.locator('#ola')).toContainText('Olá');
-    await expect(page.locator('.la')).toHaveCount(0);
-  });
-  test('leitura do dia em janeiro, da semana depois, e "Já li" fica guardado @celular', async ({ page }) => {
-    const abrir = (dia) => page.goto(`/minha.html?p=${ID.tokenJoao}&ano=2027&leitura=1&dia=${dia}`), la = page.locator('.la');
-    await abrir('2027-01-05');
-    await expect(la).toContainText('Janeiro Profético · Deus fala');
-    await expect(la.locator('h3')).toHaveText('Jeremias 1:4-12');
-    await expect(page.locator('#le-titulo')).toHaveText('📖 Plano de 365 capítulos');
-    await expect(page.locator('.vs-leitura')).not.toContainText('leitura de hoje');
-    await la.getByRole('button', { name: 'Já li' }).click();
-    await expect(la.locator('.la-li')).toHaveText('✓ Lida');
-    await expect(la.locator('.la-dias button')).toHaveCount(7);
-    await expect(la.locator('.la-dias button:disabled')).toHaveCount(5);
-    await la.locator('.la-dias button').first().click(); // volta para a que perdeu
-    await expect(la).toContainText('Leitura do dia 04/01');
-    await expect(la.locator('.la-li')).toHaveText('Já li');
-    await abrir('2027-01-05');
-    await expect(la.locator('.la-li')).toHaveText('✓ Lida');
-    await abrir('2027-03-28'); // Páscoa
-    await expect(la).toContainText('Março · A morte foi vencida');
-    await expect(la).toContainText('Leitura da semana');
-    await expect(la.locator('h3')).toHaveText('Mateus 27:45-28:10');
+    await expect(la).toContainText('1 de 365 leituras feitas');
+    await la.locator('.la-retomar').click();
+    await expect(la.locator('h3')).toHaveText('Gênesis 4-7');
+    await li.click();
+    await expect.poll(() => banco.t.biblia_marcas.length).toBe(2);
+    await li.click(); // marcou sem querer
+    await expect.poll(() => banco.t.biblia_marcas.length).toBe(1);
+    await la.locator('summary').click();
+    await la.locator('.la-mes').selectOption('12');
+    await la.locator('.la-lista button').last().click();
+    await expect(la.locator('h3')).toHaveText('Apocalipse 19-22');
+    await la.locator('.la-hoje').click();
+    await expect(la).toContainText('Leitura de hoje');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    // datas que não podem escorregar
-    expect(await page.evaluate(() => [LA_LISTA.length, LA_LISTA.at(-1).dia, ...['2027-01-18', '2027-02-07', '2027-02-08', '2027-05-03', '2027-10-11', '2027-12-20'].map((d) => LA_LISTA.find((x) => x.dia === d)?.ref)]))
-      .toEqual([85, '2027-12-27', '2 Timóteo 1:3-14', '1 Coríntios 11:23-29', 'Tito 3:3-8', '2 Timóteo 1:3-7', 'Marcos 10:13-16', 'Lucas 2:1-20']);
+  });
+  test('sem banco fica no aparelho e vai para o cadastro depois', async ({ page, banco }) => {
+    await page.clock.setFixedTime(new Date('2027-03-10T10:00:00'));
+    banco.semBiblia = true;
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('.la-li');
+    await page.reload();
+    await expect(page.locator('.la-li')).toHaveText('✓ Lida');
+    await expect(page.locator('.la-retomar')).toHaveCount(0); // começou hoje: sem dívida
+    expect(banco.t.biblia_marcas).toEqual([]);
+    banco.semBiblia = false;
+    await page.reload();
+    await expect.poll(() => banco.t.biblia_marcas.map((x) => x.dia)).toEqual([69]);
+  });
+  test('em 2026 não aparece; quem já lia o plano antigo continua; a prévia não grava', async ({ page, banco }) => {
+    banco.t.leitura_marcas.push({ membro_id: ID.joao, n: 1, lido_em: '2026-12-20' });
+    await page.clock.setFixedTime(new Date('2026-12-31T10:00:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#bloco-leitura')).toBeVisible();
+    await expect(page.locator('.la')).toHaveCount(0);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}&ano=2027&dia=2027-06-18`);
+    await expect(page.locator('.la h3')).toContainText('Salmos 1');
+    await expect(page.locator('#le-titulo')).toHaveText('📖 Meu plano de 365 capítulos');
+    await page.click('.la-li');
+    await page.waitForLoadState('networkidle');
+    expect(banco.t.biblia_marcas).toEqual([]);
+  });
+  test('o plano cobre a Bíblia inteira, na ordem, em 365 dias', async ({ page }) => {
+    await page.goto('/plano-biblia.html');
+    await expect(page.locator('li')).toHaveCount(365);
+    expect(await page.evaluate(() => [BP_LIVROS.length, BP_LIVROS.reduce((s, l) => s + l[1], 0), BP_PLANO.reduce((s, x) => s + x.caps, 0), BP_PLANO[0].ref, BP_PLANO[364].ref, BP_PLANO[364].dia]))
+      .toEqual([66, 1189, 1189, 'Gênesis 1-3', 'Apocalipse 19-22', '2027-12-31']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+});
+
+test.describe('Carta do Propósito (22/12)', () => {
+  test('escreve, guarda lacrada, escreve de novo e só abre em 31/12/2027 @celular', async ({ page, banco }) => {
+    page.on('dialog', (d) => d.accept());
+    banco.diaCarta = '2026-12-31';
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#ca-abrir');
+    await expect(page.locator('#carta')).toContainText('Para o que Deus está me chamando em 2027?');
+    await page.click('#ca-guardar');
+    await expect(page.locator('#toast')).toContainText('Escreva a sua carta');
+    await page.fill('#ca-txt', 'Quero servir\n<b>com alegria</b>');
+    // o rascunho fica no aparelho, não no banco
+    await page.reload();
+    await expect(page.locator('#ca-abrir')).toHaveText('Continuar minha carta');
+    expect(banco.t.cartas_proposito).toHaveLength(0);
+    await page.click('#ca-abrir');
+    await expect(page.locator('#ca-txt')).toHaveValue('Quero servir\n<b>com alegria</b>');
+    await page.click('#ca-guardar');
+    await expect(page.locator('#carta')).toContainText('Guardada em 31/12/2026');
+    await expect(page.locator('#carta')).not.toContainText('Quero servir');
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('carta_')))).toEqual([]);
+    await page.click('#ca-refazer');
+    await expect(page.locator('#ca-txt')).toHaveValue('');
+    await page.fill('#ca-txt', 'Quero servir <b>as crianças</b>');
+    await page.click('#ca-guardar');
+    await expect(page.locator('#ca-refazer')).toBeVisible();
+    expect(banco.t.cartas_proposito.map((x) => x.texto)).toEqual(['Quero servir <b>as crianças</b>']);
+    banco.diaCarta = '2027-06-10';
+    await page.reload();
+    await expect(page.locator('#carta')).toContainText('Guardada em');
+    await expect(page.locator('#ca-refazer')).toHaveCount(0);
+    banco.diaCarta = '2027-12-31';
+    await page.reload();
+    await expect(page.locator('#carta .ca-texto')).toHaveText('Quero servir <b>as crianças</b>');
+  });
+  test('fora do prazo e sem carta, o bloco não aparece', async ({ page, banco }) => {
+    banco.diaCarta = '2026-12-30';
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#bloco-carta')).toBeHidden();
   });
 });
 
