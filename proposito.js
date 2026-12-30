@@ -45,7 +45,7 @@ async function meuProposito() {
 
 function ppVazio() {
   $('#proposito').innerHTML = `<h3>O que você quer viver com Deus neste ano?</h3>
-    <p class="sub">Escreva um alvo e acompanhe mês a mês. Você pode mudar quando quiser, e só você vê.</p>
+    <p class="sub">Escreva um alvo e acompanhe mês a mês. Você pode mudar quando quiser. Fica guardado só no seu link pessoal.</p>
     ${pp.d.aberto ? '<button type="button" class="inst-btn" id="pp-comecar">Escrever meu propósito</button>' : ''}`;
   if (pp.d.aberto) $('#pp-comecar').onclick = ppForm;
 }
@@ -56,7 +56,7 @@ function ppForm() {
     <div class="dn-grade" role="group" aria-labelledby="pp-area-lab">${Object.entries(PP_AREAS).map(([k, a]) => `<button type="button" class="dn-chip${k === p.area ? ' on' : ''}" data-area="${k}" aria-pressed="${k === p.area}">${a[0]}</button>`).join('')}</div>
     <label class="pa-lab" for="pp-alvo">Em 2027 eu quero...</label><textarea id="pp-alvo" class="sm-in" rows="3" maxlength="300"></textarea>
     <label class="pa-lab" for="pp-passo">Meu próximo passo (opcional)</label><input id="pp-passo" class="sm-in" maxlength="200">
-    <p class="sub">🔒 Só você vê. Não aparece para a secretaria nem para o pastor.</p>
+    <p class="sub">🔒 É entre você e Deus: não aparece nas telas da secretaria nem do pastor. Quem abrir o seu link pessoal consegue ver, por isso não compartilhe o link.</p>
     <button type="button" class="inst-btn" id="pp-salvar">Salvar meu propósito</button>
     <button type="button" class="inst-depois" id="pp-voltar">Voltar sem salvar</button>`;
   let area = p.area;
