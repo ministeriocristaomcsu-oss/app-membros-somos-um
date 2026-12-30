@@ -661,6 +661,7 @@ test.describe('Ideias de 19/12 na Minha Somos Um', () => {
   test('versículo da semana da igreja fica no lugar do versículo do dia, com atalho da leitura @celular', async ({ page, banco }) => {
     mural(banco, { tipo: 'versiculo', titulo: 'Gálatas 5:22-23', texto: 'Mas o fruto do Espírito é amor, alegria, paz.', versiculos: 'NVI', inicio: diasAtras(1), fim: diasAtras(-5) });
     mural(banco, { tipo: 'versiculo', titulo: 'Salmos 1:3', texto: 'Versículo vencido', inicio: diasAtras(9), fim: diasAtras(3) });
+    await page.clock.setFixedTime(new Date('2026-12-28T10:00:00')); // plano antigo: em 2027 quem entra é a Bíblia em um ano
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
     await expect(page.locator('#versiculo')).toContainText('Versículo da semana');
     await expect(page.locator('#versiculo')).toContainText('Gálatas 5:22-23');
@@ -695,7 +696,7 @@ test.describe('Ideias de 19/12 na Minha Somos Um', () => {
 
   test('plano de leitura: "Já li" avança o capítulo, conta os dias e libera selo @celular', async ({ page, banco }) => {
     for (let i = 1; i <= 6; i++) banco.t.leitura_marcas.push({ membro_id: ID.joao, n: i, lido_em: diasAtras(7 - i) });
-    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.goto(`/minha.html?p=${ID.tokenJoao}&ano=2026`); // plano antigo: em 2027 quem entra é a Bíblia em um ano
     await expect(page.locator('#leitura')).toContainText('6 de 365');
     await expect(page.locator('#leitura')).toContainText('Mateus 7');
     await expect(page.locator('#leitura a[href*="biblegateway"]')).toHaveAttribute('href', /Mateus%207.*NVI-PT/);
@@ -722,6 +723,7 @@ test.describe('Ideias de 19/12 na Minha Somos Um', () => {
 
   test('quem não tem filho pequeno não vê o check-in Kids', async ({ page, banco }) => {
     const lucas = banco.t.membros.find((m) => m.id === ID.lucas);
+    await page.clock.setFixedTime(new Date('2026-12-28T10:00:00')); // plano antigo: em 2027 quem entra é a Bíblia em um ano
     await page.goto(`/minha.html?p=${lucas.token_link}`);
     await expect(page.locator('#leitura')).toContainText('Um capítulo por dia');
     await expect(page.locator('#bloco-kids')).toBeHidden();
@@ -1031,6 +1033,22 @@ test.describe('Meu propósito 2027 (23/12)', () => {
 });
 
 test.describe('Visual e tema do ano (28/12)', () => {
+  test('página guardada aberta de um dia para o outro se atualiza sozinha, sem perder o que foi escrito @celular', async ({ page }) => {
+    const voltar = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.clock.setFixedTime(new Date('2026-12-31T22:00:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('html')).not.toHaveClass(/a27/);
+    await page.click('.qu-bt[data-q="conversa"]');
+    await page.fill('#qu-txt', 'Quero conversar');
+    await page.clock.setFixedTime(new Date('2027-01-01T09:00:00'));
+    await voltar();
+    await page.waitForTimeout(500);
+    await expect(page.locator('#qu-txt')).toHaveValue('Quero conversar'); // tinha texto: não recarrega
+    await page.fill('#qu-txt', '');
+    await voltar();
+    await expect(page.locator('html')).toHaveClass(/a27/);
+    await expect(page.locator('#biblia-ano')).toContainText('Gênesis 1-3');
+  });
   test('em 2026 fica o FRUTIFICAR; em 01/01/2027 entra o Ano do Propósito sozinho @celular', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-31T23:59:00'));
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);

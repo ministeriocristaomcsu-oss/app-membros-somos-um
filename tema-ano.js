@@ -28,3 +28,17 @@ if (anoNovoVisual() && document.querySelector('link[href^="tema-2027.css"]')) {
     cab.querySelector('.logo-topo')?.insertAdjacentHTML('afterbegin', '<svg class="ano-linha" viewBox="0 0 1000 120" aria-hidden="true"><path d="M1000 42 C 700 42 420 52 220 44 C 90 40 16 32 6 4"/></svg>');
   });
 }
+
+// Celular guarda a página aberta de um dia para o outro: ao voltar em outro dia, abre de novo para trazer a leitura do dia
+// e o visual do ano (30/12/2026). Só na Minha Somos Um e na agenda, e nunca se a pessoa deixou algo escrito sem enviar
+// (a Carta do Propósito não conta: o rascunho dela já fica guardado no aparelho).
+if (/\/(minha|agenda)(\.html)?$/.test(location.pathname)) {
+  const dia = new Date().toDateString();
+  let campo = null;
+  document.addEventListener('input', (e) => { if (!e.target.closest('#bloco-carta')) campo = e.target; }, true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || new Date().toDateString() === dia || !navigator.onLine) return;
+    if (campo && campo.isConnected && campo.value) return;
+    location.reload();
+  });
+}
