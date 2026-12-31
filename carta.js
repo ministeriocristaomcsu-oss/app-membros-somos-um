@@ -29,6 +29,11 @@ async function minhaCarta() {
   const { data: c, error } = await sb.rpc('minha_carta', { p_token: id });
   $('#bloco-carta').hidden = !!error || !c;
   if (error || !c) return;
+  // Começou pela entrada rápida do Culto da Virada (/carta) e não terminou: continua daqui, no mesmo aparelho
+  if (c.situacao === 'escrever' && !caRascunho()) try {
+    const k = 'carta_2027_rapida_' + String(c.nome).trim().split(' ')[0], r = localStorage.getItem(k);
+    if (r && !id.startsWith('rapida_')) { caRascunho(r); localStorage.removeItem(k); }
+  } catch (e) { /* sem localStorage */ }
   if (c.situacao === 'aberta') {
     $('#carta').innerHTML = caCapa(c.nome, '<p class="ca-s">A sua carta voltou para você. Leia com calma e agradeça a Deus.</p>')
       + `<div class="ca-dentro"><p class="ca-k">Senhor, em 2027 eu quero viver...</p><div class="ca-texto">${esc(c.texto)}</div><p class="ca-s">Escrita em ${esc(caData(c.guardada_em))}</p></div>`;

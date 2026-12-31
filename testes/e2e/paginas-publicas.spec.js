@@ -328,6 +328,59 @@ test.describe('Presença pelo QR', () => {
   });
 });
 
+test.describe('Carta do Propósito: entrada rápida do Culto da Virada (/carta)', () => {
+  const noCulto = async (page, quando = '2026-12-31T22:00:00-03:00') => { await page.clock.setFixedTime(new Date(quando)); await page.goto('/carta.html'); };
+  const entrar = async (page, banco) => {
+    const [a, m, d] = banco.t.membros.find((x) => x.id === ID.joao).nascimento.split('-');
+    await page.fill('#tel', '41 99999-0001');
+    await page.fill('#nasc', d + m + a);
+    await page.click('#entrar');
+  };
+  test('sem e-mail no cadastro, abre a carta, guarda e não mostra o link pessoal nem o texto @celular', async ({ page, banco }) => {
+    banco.t.membros.find((x) => x.id === ID.joao).email = '';
+    await noCulto(page);
+    await entrar(page, banco);
+    await page.click('#ca-abrir');
+    await page.fill('#ca-txt', 'Quero servir com alegria');
+    page.on('dialog', (d) => d.accept());
+    await page.click('#ca-guardar');
+    await expect(page.locator('#carta')).toContainText('Guardada em');
+    await expect(page.locator('#ca-refazer')).toHaveCount(0);
+    expect(banco.t.cartas_proposito.map((x) => [x.membro_id, x.texto])).toEqual([[ID.joao, 'Quero servir com alegria']]);
+    await page.reload();
+    await entrar(page, banco);
+    await expect(page.locator('#carta')).toContainText('Guardada em');
+    await expect(page.locator('#ca-abrir')).toHaveCount(0);
+    expect(await page.content()).not.toContain(ID.tokenJoao);
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  });
+  test('rascunho começado no culto continua na Minha Somos Um', async ({ page, banco }) => {
+    banco.diaCarta = '2026-12-31';
+    await noCulto(page);
+    await entrar(page, banco);
+    await page.click('#ca-abrir');
+    await page.fill('#ca-txt', 'Vou terminar em casa');
+    await page.click('#ca-depois');
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('#ca-abrir');
+    await expect(page.locator('#ca-txt')).toHaveValue('Vou terminar em casa');
+    expect(await page.evaluate(() => localStorage.getItem('carta_2027_rapida_João'))).toBeNull();
+  });
+  test('dados errados avisam, e depois do culto manda para a Minha Somos Um', async ({ page, banco }) => {
+    await noCulto(page);
+    await page.fill('#tel', '41 98888-7777');
+    await page.fill('#nasc', '01011990');
+    await page.click('#entrar');
+    await expect(page.locator('#erro')).toContainText('Não encontramos');
+    banco.cartaRapidaFim = true;
+    await page.click('#entrar');
+    await expect(page.locator('#fim')).toBeVisible();
+    await noCulto(page, '2027-01-01T07:00:00-03:00');
+    await expect(page.locator('#fim a')).toHaveAttribute('href', 'eu.html');
+    await expect(page.locator('#form')).toBeHidden();
+  });
+});
+
 test.describe('Entrar pelo celular (/eu)', () => {
   const br = (iso) => iso.split('-').reverse().join('/');
   const preencher = async (page, tel, nasc) => { await page.goto('/eu'); await page.fill('#tel', tel); await page.fill('#nasc', nasc); await page.click('#entrar'); };

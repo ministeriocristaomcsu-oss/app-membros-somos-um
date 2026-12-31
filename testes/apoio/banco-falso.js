@@ -563,6 +563,18 @@ class BancoFalso {
         else p.alcancado_em = a.p_sim ? dia : null;
         return { ok: true };
       }
+      case 'carta_rapida_abrir': case 'carta_rapida_guardar': { // só no Culto da Virada (31/12/2026)
+        const abrir = nome === 'carta_rapida_abrir', texto = String(a.p_texto || '').trim();
+        if (this.cartaRapidaFim) return abrir ? { ok: false, motivo: 'fim' } : { erro: 'prazo' };
+        if (!abrir && (texto.length < 3 || texto.length > 4000)) return { erro: 'texto' };
+        const r = this.entrarAchar(a.p_telefone, a.p_nascimento);
+        if (!r.ok) return abrir ? r : { erro: r.motivo };
+        const m = this.t.membros.find((x) => x.id === r.membro_id), carta = this.t.cartas_proposito.find((x) => x.membro_id === m.id && x.ano === 2027);
+        if (abrir) return { ok: true, nome: m.nome.trim().split(' ')[0], guardada_em: carta?.guardada_em || null };
+        if (carta) return { erro: 'ja_tem' };
+        this.t.cartas_proposito.push({ membro_id: m.id, ano: 2027, texto, guardada_em: '2026-12-31T23:30:00-03:00' });
+        return { ok: true };
+      }
       case 'minha_carta': case 'minha_carta_guardar': {
         const m = this.t.membros.find((x) => x.token_link === a.p_token && x.situacao === 'ativo');
         const dia = this.diaCarta || hoje, noPrazo = dia >= '2026-12-31' && dia <= '2027-01-31'; // os testes escolhem o dia
