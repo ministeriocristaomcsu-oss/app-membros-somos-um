@@ -174,6 +174,7 @@ function renderTesouraria() {
   }
   const t = tsTotais(ts.lanc);
   const saldo = t.e - t.s;
+  const veio = ts.saldoAnt.dinheiro + ts.saldoAnt.banco; // veio + saldo do mês = saldo em caixa
   const ac = { dinheiro: ts.saldoAnt.dinheiro + t.dinheiro, banco: ts.saldoAnt.banco + t.banco };
   const dias = {};
   for (const x of ts.lanc) (dias[x.data] = dias[x.data] || []).push(x);
@@ -196,9 +197,10 @@ function renderTesouraria() {
       <div class="linha" style="gap:18px;margin-top:6px;font-size:14px"><span>💵 Dinheiro <b>${tsMoeda(ac.dinheiro)}</b></span><span>🏦 Banco <b>${tsMoeda(ac.banco)}</b></span></div>
     </div>
     <div class="kpis ts-kpis">
+      <div class="card kpi ts-veio"><div class="num"${veio < 0 ? ' style="color:var(--red)"' : ''}>${tsMoeda(veio)}</div><div class="rot">Veio de ${tsMesNome(tsMudaMes(ts.mes, -1)).split(' ')[0].toLowerCase()}</div></div>
       <div class="card kpi"><div class="num" style="color:var(--green)">${tsMoeda(t.e)}</div><div class="rot">Entradas</div></div>
       <div class="card kpi"><div class="num">${tsMoeda(t.s)}</div><div class="rot">Saídas</div></div>
-      <div class="card kpi ts-saldo"><div class="num" style="color:${saldo >= 0 ? 'var(--green)' : 'var(--red)'}">${tsMoeda(saldo)}</div><div class="rot">Saldo do mês</div></div>
+      <div class="card kpi ts-saldo"><div class="num" style="color:${saldo >= 0 ? 'var(--green)' : 'var(--red)'}">${tsMoeda(saldo)}</div><div class="rot">Saldo do mês<br><small>entradas menos saídas</small></div></div>
     </div>
     ${tsAvisosHtml()}
     ${ts.mostrarPct === null ? '' : `<div class="card" style="display:flex;gap:12px;align-items:center"><div class="info" style="flex:1"><b>🌳 Mostrar a % da meta na Minha Somos Um</b>

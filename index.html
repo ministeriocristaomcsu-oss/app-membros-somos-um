@@ -221,6 +221,8 @@
   .ts-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 10px; }
   .ts-kpis .kpi { padding: 10px 12px; }
   .ts-kpis .num { font-size: 20px; white-space: nowrap; }
+  .ts-kpis .ts-veio { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; }
+  .ts-kpis .ts-veio .rot { margin: 0; }
   /* No celular os três valores não cabem lado a lado: Entradas e Saídas em cima, Saldo do mês na linha de baixo */
   @media (max-width: 639px) {
     .ts-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }

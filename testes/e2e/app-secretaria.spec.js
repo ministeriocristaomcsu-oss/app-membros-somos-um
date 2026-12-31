@@ -736,6 +736,7 @@ test.describe('Tesouraria', () => {
     await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
     await page.click('#nav-tesouraria');
     await expect(page.locator('#aba-tesouraria')).toContainText('1.259,50'); // 1.200 antigos + 100 - 40,50 do mês
+    await expect(page.locator('.ts-veio')).toContainText('1.200,00'); // o que veio dos meses anteriores
     await expect(page.locator('#aba-tesouraria')).toContainText('200,00');
     expect(banco.chamadas.filter((c) => c.caminho === '/rest/v1/tesouraria_lancamentos' && c.metodo === 'GET')).toHaveLength(1);
   });
