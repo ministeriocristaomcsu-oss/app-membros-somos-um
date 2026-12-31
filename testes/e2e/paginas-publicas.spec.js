@@ -609,6 +609,27 @@ test.describe('Banner do Culto da Virada', () => {
   });
 });
 
+test.describe('Vídeo da retrospectiva 2026', () => {
+  test('só baixa ao tocar, aparece até 31/01/2027 e some sozinho @celular', async ({ page }) => {
+    const baixou = [];
+    page.on('request', (r) => { if (r.url().endsWith('.mp4')) baixou.push(r.url()); });
+    await page.clock.setFixedTime(new Date('2027-01-31T23:59:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ola')).toContainText('João');
+    await expect(page.locator('#video-ano video')).toBeVisible();
+    expect(baixou).toHaveLength(0);
+    const capa = await page.request.get('/' + await page.locator('#video-ano video').getAttribute('poster'));
+    expect(capa.status()).toBe(200);
+    const pedido = page.waitForResponse((r) => r.url().endsWith('.mp4'));
+    await page.locator('#video-ano video').evaluate((v) => { v.play().catch(() => {}); });
+    expect([200, 206]).toContain((await pedido).status());
+    await page.clock.setFixedTime(new Date('2027-02-01T00:00:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await expect(page.locator('#ola')).toContainText('João');
+    await expect(page.locator('#video-ano')).toBeEmpty();
+  });
+});
+
 test.describe('Mensagens das datas festivas', () => {
   const abrir = async (page, quando, extra = '') => {
     await page.clock.setFixedTime(new Date(quando));
