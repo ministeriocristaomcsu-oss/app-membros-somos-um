@@ -196,9 +196,9 @@ function renderTesouraria() {
       <div class="linha" style="gap:18px;margin-top:6px;font-size:14px"><span>💵 Dinheiro <b>${tsMoeda(ac.dinheiro)}</b></span><span>🏦 Banco <b>${tsMoeda(ac.banco)}</b></span></div>
     </div>
     <div class="kpis ts-kpis">
-      <div class="card kpi"><div class="num" style="font-size:clamp(14px,4.2vw,20px);color:var(--green)">${tsMoeda(t.e)}</div><div class="rot">Entradas</div></div>
-      <div class="card kpi"><div class="num" style="font-size:clamp(14px,4.2vw,20px)">${tsMoeda(t.s)}</div><div class="rot">Saídas</div></div>
-      <div class="card kpi"><div class="num" style="font-size:clamp(14px,4.2vw,20px);color:${saldo >= 0 ? 'var(--green)' : 'var(--red)'}">${tsMoeda(saldo)}</div><div class="rot">Saldo do mês</div></div>
+      <div class="card kpi"><div class="num" style="color:var(--green)">${tsMoeda(t.e)}</div><div class="rot">Entradas</div></div>
+      <div class="card kpi"><div class="num">${tsMoeda(t.s)}</div><div class="rot">Saídas</div></div>
+      <div class="card kpi ts-saldo"><div class="num" style="color:${saldo >= 0 ? 'var(--green)' : 'var(--red)'}">${tsMoeda(saldo)}</div><div class="rot">Saldo do mês</div></div>
     </div>
     ${tsAvisosHtml()}
     ${ts.mostrarPct === null ? '' : `<div class="card" style="display:flex;gap:12px;align-items:center"><div class="info" style="flex:1"><b>🌳 Mostrar a % da meta na Minha Somos Um</b>
