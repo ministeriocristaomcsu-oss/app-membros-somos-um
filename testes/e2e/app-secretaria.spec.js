@@ -673,7 +673,8 @@ test.describe('Tesouraria', () => {
     await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
     await aba(page, 'tesouraria');
     await expect(page.locator('.ts-kpis')).toContainText('3.135,96');
-    for (const width of [320, 375, 393, 430, 560, 800]) {
+    await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' }); // letra larga: o pior caso
+    for (const width of [320, 375, 393, 430, 560, 640, 800]) {
       await page.setViewportSize({ width, height: 850 });
       const vazando = await page.evaluate(() => [...document.querySelectorAll('.ts-kpis .num, .ts-barras .n')].filter((n) => {
         const r = document.createRange(); r.selectNodeContents(n);

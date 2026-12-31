@@ -222,9 +222,9 @@
   .ts-kpis .kpi { padding: 10px 12px; }
   .ts-kpis .num { font-size: 20px; white-space: nowrap; }
   /* No celular os três valores não cabem lado a lado: Entradas e Saídas em cima, Saldo do mês na linha de baixo */
-  @media (max-width: 559px) {
+  @media (max-width: 639px) {
     .ts-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ts-kpis .num { font-size: clamp(15px, 4.8vw, 20px); }
+    .ts-kpis .num { font-size: clamp(13px, 4.2vw, 20px); }
     .ts-kpis .ts-saldo { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; }
     .ts-kpis .ts-saldo .rot { margin: 0; }
   }
@@ -232,7 +232,11 @@
   .ts-barras .preench { display: block; } /* sem isto a barra colorida não aparecia */
   .ts-barras .item { grid-template-columns: 150px 1fr 112px; }
   .ts-barras .item > span:first-child { overflow-wrap: anywhere; line-height: 1.2; }
-  @media (max-width: 400px) { .ts-barras .item { grid-template-columns: 94px 1fr 102px; } }
+  /* No celular: nome e valor em cima, barra na linha de baixo (cabe qualquer valor e qualquer tamanho de letra) */
+  @media (max-width: 559px) {
+    .ts-barras .item { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; margin: 10px 0; }
+    .ts-barras .trilho { grid-column: 1 / -1; grid-row: 2; }
+  }
   .es-topo { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 6px 0 10px; }
   .es-topo select { width: auto; }
   .es-abas { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; }
