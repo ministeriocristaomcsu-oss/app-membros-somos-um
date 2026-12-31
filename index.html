@@ -87,7 +87,7 @@
     nav button span:not(.tag) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     nav button.ativo { color: var(--red); border-bottom-color: var(--red); }
     nav button.sec { display: none; }
-    nav button { min-width: 0; }
+    nav button { min-width: 0; flex: 1 1 auto; } /* cada aba ocupa o espaço do seu nome (senão "Kids e Jovens" sai cortado) */
     nav button svg { width: 22px; height: 22px; }
     #btn-mais { display: flex; }
     nav .tag { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; padding: 0 5px; font-size: 10px; line-height: 16px; background: var(--red); color: #fff; }
@@ -218,11 +218,27 @@
   #aba-painel a { color: var(--red); }
   @media (min-width: 560px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
   @media (max-width: 400px) { .hbarras .item { grid-template-columns: 96px 1fr 58px; font-size: 13px; } }
-  .ts-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  .ts-kpis .kpi { padding: 10px; }
-  .ts-barras .item { grid-template-columns: 150px 1fr 96px; }
+  .ts-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 10px; }
+  .ts-kpis .kpi { padding: 10px 12px; }
+  .ts-kpis .num { font-size: 20px; white-space: nowrap; }
+  .ts-kpis .ts-veio { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; }
+  .ts-kpis .ts-veio .rot { margin: 0; }
+  /* No celular os três valores não cabem lado a lado: Entradas e Saídas em cima, Saldo do mês na linha de baixo */
+  @media (max-width: 639px) {
+    .ts-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ts-kpis .num { font-size: clamp(13px, 4.2vw, 20px); }
+    .ts-kpis .ts-saldo { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; }
+    .ts-kpis .ts-saldo .rot { margin: 0; }
+  }
+  .ts-barras .n { white-space: nowrap; }
+  .ts-barras .preench { display: block; } /* sem isto a barra colorida não aparecia */
+  .ts-barras .item { grid-template-columns: 150px 1fr 112px; }
   .ts-barras .item > span:first-child { overflow-wrap: anywhere; line-height: 1.2; }
-  @media (max-width: 400px) { .ts-barras .item { grid-template-columns: 110px 1fr 84px; } }
+  /* No celular: nome e valor em cima, barra na linha de baixo (cabe qualquer valor e qualquer tamanho de letra) */
+  @media (max-width: 559px) {
+    .ts-barras .item { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; margin: 10px 0; }
+    .ts-barras .trilho { grid-column: 1 / -1; grid-row: 2; }
+  }
   .es-topo { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 6px 0 10px; }
   .es-topo select { width: auto; }
   .es-abas { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; }
@@ -388,7 +404,7 @@
 <script src="foto.js?v=20261129"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="agenda.js?v=20261212"></script>
-<script src="tesouraria.js?v=20261223"></script>
+<script src="tesouraria.js?v=20261231"></script>
 <script src="escalas.js?v=20261212"></script>
 <script src="oracao.js?v=20261128"></script>
 <script src="frequenta.js?v=2"></script>

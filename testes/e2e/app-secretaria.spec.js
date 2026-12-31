@@ -667,6 +667,25 @@ test.describe('Escalas', () => {
 });
 
 test.describe('Tesouraria', () => {
+  test('valores altos cabem nos quadros em qualquer celular @celular', async ({ page, banco, entrarComo }) => {
+    const [e, s] = banco.t.tesouraria_lancamentos;
+    e.valor = 111055.94; s.valor = 114191.9;
+    await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
+    await aba(page, 'tesouraria');
+    await expect(page.locator('.ts-kpis')).toContainText('3.135,96');
+    await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' }); // letra larga: o pior caso
+    for (const width of [320, 375, 393, 430, 560, 640, 800]) {
+      await page.setViewportSize({ width, height: 850 });
+      const vazando = await page.evaluate(() => [...document.querySelectorAll('.ts-kpis .num, .ts-barras .n')].filter((n) => {
+        const r = document.createRange(); r.selectNodeContents(n);
+        const t = r.getBoundingClientRect(), q = n.closest('.card').getBoundingClientRect();
+        return t.right > q.right - 4 || t.left < q.left + 4 || r.getClientRects().length > 1 || n.scrollWidth > n.clientWidth + 1;
+      }).map((n) => n.textContent));
+      expect(vazando, `largura ${width}`).toEqual([]);
+      const abas = await page.evaluate(() => [...document.querySelectorAll('nav button span:not(.tag)')].filter((x) => x.offsetParent && x.scrollWidth > x.clientWidth).map((x) => x.textContent));
+      if (width < 720) expect(abas, `menu em ${width}`).toEqual([]);
+    }
+  });
   test('aviso "Já fiz o Pix" da Minha Somos Um vira lançamento ligado ao membro', async ({ page, banco, entrarComo }) => {
     banco.arquivos['comprovantes-semear/c0000000-0000-4000-8000-000000000001.jpg'] = true;
     banco.t.minha_semeaduras.push({ id: crypto.randomUUID(), membro_id: ID.maria, tipo: 'dizimo', valor: 320, forma_pagamento: 'pix', comprovante: 'c0000000-0000-4000-8000-000000000001.jpg', criado_em: new Date().toISOString(), situacao: 'novo', lancamento_id: null, resolvido_por: '' });
@@ -717,6 +736,7 @@ test.describe('Tesouraria', () => {
     await abrirApp(page, entrarComo, 'tesoureiro@teste.invalid');
     await page.click('#nav-tesouraria');
     await expect(page.locator('#aba-tesouraria')).toContainText('1.259,50'); // 1.200 antigos + 100 - 40,50 do mês
+    await expect(page.locator('.ts-veio')).toContainText('1.200,00'); // o que veio dos meses anteriores
     await expect(page.locator('#aba-tesouraria')).toContainText('200,00');
     expect(banco.chamadas.filter((c) => c.caminho === '/rest/v1/tesouraria_lancamentos' && c.metodo === 'GET')).toHaveLength(1);
   });
