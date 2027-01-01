@@ -773,7 +773,8 @@ test.describe('Ideias de 19/12 na Minha Somos Um', () => {
 
   test('plano de leitura: "Já li" avança o capítulo, conta os dias e libera selo @celular', async ({ page, banco }) => {
     for (let i = 1; i <= 6; i++) banco.t.leitura_marcas.push({ membro_id: ID.joao, n: i, lido_em: diasAtras(7 - i) });
-    await page.goto(`/minha.html?p=${ID.tokenJoao}&ano=2026`); // plano antigo: em 2027 quem entra é a Bíblia em um ano
+    await page.route('**/biblia-ano.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.bibliaAno = null; function minhaBiblia() {}' })); // plano antigo: só existe quando a Bíblia em um ano não está valendo
+    await page.goto(`/minha.html?p=${ID.tokenJoao}&ano=2026`);
     await expect(page.locator('#leitura')).toContainText('6 de 365');
     await expect(page.locator('#leitura')).toContainText('Mateus 7');
     await expect(page.locator('#leitura a[href*="biblegateway"]')).toHaveAttribute('href', /Mateus%207.*NVI-PT/);
@@ -1189,7 +1190,7 @@ test.describe('A Bíblia em um ano (29/12)', () => {
     await page.reload();
     await expect.poll(() => banco.t.biblia_marcas.map((x) => x.dia)).toEqual([69]);
   });
-  test('em 2026 não aparece; quem já lia o plano antigo continua; a prévia não grava', async ({ page, banco }) => {
+  test('em 2026 não aparece; em 2027 some o plano antigo até de quem já tinha começado; a prévia não grava', async ({ page, banco }) => {
     banco.t.leitura_marcas.push({ membro_id: ID.joao, n: 1, lido_em: '2026-12-20' });
     await page.clock.setFixedTime(new Date('2026-12-31T10:00:00'));
     await page.goto(`/minha.html?p=${ID.tokenJoao}`);
@@ -1197,10 +1198,56 @@ test.describe('A Bíblia em um ano (29/12)', () => {
     await expect(page.locator('.la')).toHaveCount(0);
     await page.goto(`/minha.html?p=${ID.tokenJoao}&ano=2027&dia=2027-06-18`);
     await expect(page.locator('.la h3')).toContainText('Salmos 1');
-    await expect(page.locator('#le-titulo')).toHaveText('📖 Meu plano de 365 capítulos');
+    await expect(page.locator('#selos')).toBeVisible();
+    await expect(page.locator('#bloco-leitura')).toBeHidden();
+    await expect(page.locator('.vs-leitura')).toHaveCount(0);
     await page.click('.la-li');
     await page.waitForLoadState('networkidle');
     expect(banco.t.biblia_marcas).toEqual([]);
+  });
+  test('"Ler agora" abre o texto na própria página, troca a versão e marca como lida @celular', async ({ page, banco }) => {
+    await page.clock.setFixedTime(new Date('2027-01-01T10:00:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    await page.click('.la-ler');
+    const d = page.locator('#ler-biblia'), texto = page.locator('#lb-texto');
+    await expect(texto.locator('h3')).toHaveText(['Gênesis 1', 'Gênesis 2', 'Gênesis 3']);
+    await expect(texto).toContainText('No princípio Deus criou os céus e a terra.');
+    await d.getByText('Almeida (Bíblia Livre)').click();
+    await expect(texto).toContainText('No princípio criou Deus os céus e a terra.');
+    expect(await page.evaluate(() => document.querySelector('.lb-rolagem').scrollWidth <= innerWidth)).toBe(true);
+    await page.goBack(); // o "voltar" do celular fecha a leitura e fica na página
+    await expect(d).toBeHidden();
+    await expect(page.locator('.la h3')).toHaveText('Gênesis 1-3');
+    await page.click('.la-ler');
+    await expect(texto).toContainText('No princípio criou Deus'); // lembra a versão
+    await page.click('#lb-li');
+    await expect(d).toBeHidden();
+    await expect(page.locator('.la-li')).toHaveText('✓ Lida');
+    await expect.poll(() => banco.t.biblia_marcas.map((x) => x.dia)).toEqual([1]);
+    await page.click('.la-ler');
+    await expect(page.locator('#lb-li')).toBeHidden();
+    await page.click('#lb-voltar');
+    await expect(d).toBeHidden();
+  });
+  test('as 365 leituras têm texto nas duas versões; sem internet avisa e tenta de novo', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2027-01-01T10:00:00'));
+    await page.goto(`/minha.html?p=${ID.tokenJoao}`);
+    const r = await page.evaluate(async () => {
+      const ruins = []; let caps = 0;
+      for (const v of LB_VERSOES) for (const x of BP_PLANO) for (const c of lbCapitulos(x.ref)) {
+        const h = lbCapHtml(c, (await lbLivro(v.k, c.i))[c.cap - 1]); caps++;
+        if (h.length < 150 || h.includes('undefined')) ruins.push(v.k + ' ' + c.l + ' ' + c.cap);
+      }
+      lb.livros = {};
+      return { ruins, caps };
+    });
+    expect(r).toEqual({ ruins: [], caps: 1189 * 2 });
+    await page.route('**/biblia/**', (x) => x.abort());
+    await page.click('.la-ler');
+    await expect(page.locator('#lb-texto')).toContainText('Confira a internet');
+    await page.unroute('**/biblia/**');
+    await page.click('#lb-denovo');
+    await expect(page.locator('#lb-texto')).toContainText('No princípio');
   });
   test('o plano cobre a Bíblia inteira, na ordem, em 365 dias', async ({ page }) => {
     await page.goto('/plano-biblia.html');
