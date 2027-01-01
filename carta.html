@@ -13,8 +13,8 @@
 <meta name="theme-color" content="#111111">
 <link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<!-- 31/12/2026 · Entrada rápida da Carta do Propósito no Culto da Virada: WhatsApp + nascimento, sem código.
-     Só abre a carta (nunca a página pessoal). Desliga sozinha em 01/01/2027 às 6h: supabase/sql/2026-12-31-carta-rapida.sql -->
+<!-- 31/12/2026 · Entrada rápida da Carta do Propósito (começou no Culto da Virada): WhatsApp + nascimento, sem código.
+     Só abre a carta (nunca a página pessoal). Fica até 31/01/2027, como a carta: supabase/sql/2027-01-01-carta-rapida-ate-31-01.sql -->
 <style>
   :root { --bg: #f6f5f3; --card: #fff; --ink: #1b1b1b; --muted: #6b6b6b; --line: #e4e1dc; --red: #c4161c; --red-soft: #fbe9e9; --green: #1f7a3d; --green-soft: #e6f4ea; }
   @media (prefers-color-scheme: dark) {
@@ -85,12 +85,12 @@ textarea.ca-texto:focus { outline: 2px solid #CE0A0E; outline-offset: 6px; borde
     <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="41 99999-9999" maxlength="20">
     <label for="nasc">Sua data de nascimento</label>
     <input id="nasc" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="bday">
-    <p class="dica">Os mesmos dados do seu cadastro na igreja. Hoje não precisa de código.</p>
+    <p class="dica">Os mesmos dados do seu cadastro na igreja. Não precisa de código.</p>
     <div id="erro" class="aviso oculto" role="alert" style="margin:16px 0 0"></div>
     <button id="entrar" type="submit" style="margin-top:16px">Abrir minha carta</button>
   </form>
   <div id="fim" class="card oculto">
-    <p class="boas"><b>A entrada rápida foi só no Culto da Virada.</b><br>Você ainda pode guardar a sua carta até 31/01/2027, pela Minha Somos Um.</p>
+    <p class="boas"><b>O prazo para escrever a carta terminou em 31/01/2027.</b><br>Se você guardou a sua, ela abre na Minha Somos Um em 31/12/2027.</p>
     <p style="margin:16px 0 0"><a href="eu.html" style="color:var(--red);font-weight:700">Entrar na Minha Somos Um</a></p>
   </div>
   <div id="bloco-carta" hidden><div id="carta"></div></div>
@@ -150,7 +150,7 @@ $('#form').addEventListener('submit', async (e) => {
   $('#depois').hidden = false;
   scrollTo(0, 0);
 });
-if (Date.now() >= Date.parse('2027-01-01T06:00:00-03:00')) acabou();
+if (Date.now() >= Date.parse('2027-02-01T00:00:00-03:00')) acabou();
 </script>
 <script src="carta.js?v=2"></script>
 </body>

@@ -366,7 +366,7 @@ test.describe('Carta do Propósito: entrada rápida do Culto da Virada (/carta)'
     await expect(page.locator('#ca-txt')).toHaveValue('Vou terminar em casa');
     expect(await page.evaluate(() => localStorage.getItem('carta_2027_rapida_João'))).toBeNull();
   });
-  test('dados errados avisam, e depois do culto manda para a Minha Somos Um', async ({ page, banco }) => {
+  test('dados errados avisam, e depois de 31/01 a página avisa que o prazo terminou', async ({ page, banco }) => {
     await noCulto(page);
     await page.fill('#tel', '41 98888-7777');
     await page.fill('#nasc', '01011990');
@@ -375,7 +375,10 @@ test.describe('Carta do Propósito: entrada rápida do Culto da Virada (/carta)'
     banco.cartaRapidaFim = true;
     await page.click('#entrar');
     await expect(page.locator('#fim')).toBeVisible();
-    await noCulto(page, '2027-01-01T07:00:00-03:00');
+    await noCulto(page, '2027-01-31T23:00:00-03:00');
+    await expect(page.locator('#form')).toBeVisible();
+    await noCulto(page, '2027-02-01T00:05:00-03:00');
+    await expect(page.locator('#fim')).toContainText('terminou em 31/01/2027');
     await expect(page.locator('#fim a')).toHaveAttribute('href', 'eu.html');
     await expect(page.locator('#form')).toBeHidden();
   });
