@@ -2,7 +2,7 @@
 // Plano: biblia-plano.js. As marcas ficam no cadastro da pessoa (SQL 2026-12-29-biblia-em-um-ano.sql, função minha_biblia)
 // e também no aparelho: sem internet (ou sem o SQL) o "Já li" funciona e vai para o banco depois.
 // Só a própria pessoa vê. Prévia antes da data: minha.html?ano=2027 (e &dia=2027-05-03); a prévia não grava no banco.
-// Usa do minha.html: sb, $, esc, id. Usa do tema-ano.js: anoHoje. Usa do agenda.js: MESES_AG. Usa do ideias.js: idSelos.
+// "Ler agora" abre o texto aqui mesmo (ler-biblia.js). Usa do minha.html: sb, $, esc, id. Usa do tema-ano.js: anoHoje. Usa do agenda.js: MESES_AG. Usa do ideias.js: idSelos.
 const bb = { dias: [], datas: [], fila: {}, ver: null, mes: null };
 const BB_HOJE = (() => {
   const d = new Date(), real = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -11,7 +11,7 @@ const BB_HOJE = (() => {
   const q = new URLSearchParams(location.search).get('dia');
   return anoHoje() === BP_ANO ? (BP_PLANO.some((x) => x.dia === q) ? q : '2027-01-01') : null;
 })();
-window.bibliaAno = BB_HOJE ? { datas: [], capitulos: 0 } : null; // o ideias.js usa nos selos e no plano antigo
+window.bibliaAno = BB_HOJE ? { datas: [], capitulos: 0 } : null; // o ideias.js usa nos selos e para esconder o plano antigo
 const bbDm = (x) => `${x.dia.slice(8)}/${x.dia.slice(5, 7)}`;
 const bbChave = () => `biblia_2027_${(id || '').slice(0, 8)}`; // duas pessoas no mesmo celular não se misturam
 const bbGuardar = () => { if (!bb.previa) try { localStorage.setItem(bbChave(), JSON.stringify({ dias: bb.dias, fila: bb.fila })); } catch (e) { /* sem localStorage */ } };
@@ -27,7 +27,7 @@ function bbDesenhar(foco) {
     <div class="la-tema">A Bíblia em um ano</div>
     <div class="la-rot">${v === hoje ? 'Leitura de hoje' : `Leitura de ${bbDm(v)}`} · dia ${v.n} de 365</div>
     <h3>${esc(v.ref)}</h3>
-    <div class="la-acoes"><a class="bt r" href="${esc(bpLink(v.ref))}" target="_blank" rel="noopener">Ler agora</a>
+    <div class="la-acoes"><a class="bt r la-ler" href="${esc(bpLink(v.ref))}" target="_blank" rel="noopener">Ler agora</a>
       <button type="button" class="bt la-li" aria-pressed="${lido(v)}">${lido(v) ? '✓ Lida' : 'Já li'}</button>
       ${v !== hoje ? '<button type="button" class="bt la-hoje">Voltar para hoje</button>' : ''}</div>
     <div class="la-dias" role="group" aria-label="Leituras da semana">${semana.map((x) => `<button type="button" data-n="${x.n}" class="${lido(x) ? 'ok' : ''}${x === v ? ' on' : ''}" aria-label="${bbDm(x)}: ${esc(x.ref)}${lido(x) ? ', lida' : ''}" ${x === v ? 'aria-current="true"' : ''}>${lido(x) ? '✓' : x.dia.slice(8)}</button>`).join('')}</div>
@@ -45,6 +45,12 @@ function bbDesenhar(foco) {
     bb.dias = sim ? [...bb.dias, v.n] : bb.dias.filter((n) => n !== v.n);
     bb.fila[v.n] = sim;
     bbGuardar(); bbDesenhar('.la-li'); bbEnviar();
+  };
+  // Lê aqui mesmo; segurar o botão ou abrir em outra aba ainda leva ao Bible Gateway
+  cx.querySelector('.la-ler').onclick = (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || typeof HTMLDialogElement === 'undefined') return;
+    e.preventDefault();
+    lerBiblia(v.ref, lido(v) ? null : () => { cx.querySelector('.la-li').click(); mnToast('Glória a Deus! Mais um passo na Palavra. 🙌'); });
   };
   if (v !== hoje) cx.querySelector('.la-hoje').onclick = () => { abrir(hoje.n); };
   cx.querySelectorAll('.la-dias button, .la-retomar').forEach((b) => { b.onclick = () => abrir(+b.dataset.n); });

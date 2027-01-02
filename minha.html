@@ -351,6 +351,23 @@
 .la-lista { max-height: 320px; overflow: auto; margin: 8px 0 12px; }
 .la-lista button { display: flex; gap: 12px; width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0 !important; background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .la-lista b { width: 22px; color: var(--muted); } .la-lista span { flex: 1; } .la-lista i { color: var(--red); font-style: normal; font-weight: 700; }
+/* Ler a Bíblia dentro da página (ler-biblia.js) */
+#ler-biblia { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--card); color: var(--ink); }
+#ler-biblia[open] { display: flex; flex-direction: column; }
+.lb-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--line); }
+.lb-topo b { min-width: 0; text-align: center; font-size: 15px; line-height: 1.2; overflow-wrap: anywhere; } .lb-topo span { display: flex; }
+.lb-topo button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.lb-rolagem { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.lb-folha { max-width: 640px; margin: 0 auto; padding: 16px 20px calc(40px + env(safe-area-inset-bottom)); }
+.lb-versoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.lb-versoes button { min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.lb-versoes [aria-pressed="true"] { border: 2px solid var(--red); font-weight: 600; }
+#lb-texto { font-family: var(--serif, Georgia, serif); line-height: 1.65; margin-bottom: 24px; overflow-wrap: break-word; }
+#lb-texto h3 { margin: 28px 0 10px; font-size: 1.5em; font-weight: 600; line-height: 1.2; }
+#lb-texto p { margin: 0 0 .8em; } #lb-texto .lb-sub { font-style: italic; color: var(--muted); font-size: .88em; }
+#lb-texto sup { margin-right: 3px; color: var(--red); font-family: 'Instrument Sans', system-ui, sans-serif; font-size: .6em; font-weight: 600; line-height: 0; }
+#lb-li[hidden] { display: none; }
+.lb-folha > p { margin: 16px 0 0; font-size: 14px; } .lb-folha > p a { color: var(--red); } #lb-credito { color: var(--muted); font-size: 12px !important; line-height: 1.5; }
 /* Meu propósito 2027 (23/12/2026): a linha do ano que termina na mão */
 #proposito h3 { margin: 0; font-family: var(--serif, Georgia, serif); font-weight: 600; font-size: 23px; line-height: 1.25; overflow-wrap: anywhere; }
 #proposito .sub { margin: 8px 0 0; }
@@ -457,7 +474,7 @@ textarea.ca-texto:focus { outline: 2px solid #CE0A0E; outline-offset: 6px; borde
 <script src="agenda.js"></script>
 <script src="culto.js"></script>
 <script src="eventos-valores.js"></script>
-<script src="versiculo.js?v=4"></script>
+<script src="versiculo.js?v=5"></script>
 <script src="instalar.js?v=2"></script>
 <script src="calendario.js?v=1"></script>
 <script src="minha.js?v=4"></script>
@@ -470,14 +487,15 @@ textarea.ca-texto:focus { outline: 2px solid #CE0A0E; outline-offset: 6px; borde
 <script src="festas-datas.js?v=1"></script>
 <script src="festas-arte.js?v=1"></script>
 <script src="festas.js?v=2"></script>
-<script src="ideias.js?v=3"></script>
+<script src="ideias.js?v=4"></script>
 <script src="retro-minha.js?v=2"></script>
 <script src="dons.js?v=1"></script>
 <script src="enquetes.js?v=1"></script>
 <script src="conversa.js?v=1"></script>
 <script src="proposito.js?v=2"></script>
 <script src="biblia-plano.js?v=1"></script>
-<script src="biblia-ano.js?v=1"></script>
+<script src="ler-biblia.js?v=1"></script>
+<script src="biblia-ano.js?v=2"></script>
 <script src="carta.js?v=2"></script>
 <script src="lib/qrcode-generator-1.4.4.js"></script>
 <script src="pix.js"></script>
